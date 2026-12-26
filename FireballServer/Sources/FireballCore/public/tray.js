@@ -1,32 +1,50 @@
 // The dice tray: recent rolls, and rolls typed in by hand.
 import { h, signed, toast } from "./dom.js";
-import { combineModes, rollD20, rollDice } from "./dice.js";
+import { rollD20, rollDice } from "./dice.js";
 
 const historyLimit = 50;
 const popupDuration = 6000;
-let mode = "normal";
 let log;
 let tray;
 let popup;
 let popupTimer;
 
-function show(label, detail, total, note) {
-  const className = note ? `roll ${note.kind}` : "roll";
-  const parts = () => [
-    h("span", { class: "roll-label" }, label),
-    h("strong", { class: "roll-total" }, String(total)),
-    h("span", { class: "roll-detail" }, detail),
-    note && h("span", { class: "roll-note" }, note.text),
-  ];
-  log.prepend(h("li", { class: className }, parts()));
+// Shows a roll in the tray, and in a popup if that's closed. `describe` returns
+// its parts, and is called again with a function to update them if it changes.
+function show(describe) {
+  const item = h("li", {});
+  const inPopup = h("div", {});
+  const update = (focused) => {
+    const { label, detail, total, note, controls } = describe(update);
+    const className = note ? `roll ${note.kind}` : "roll";
+    for (const element of [item, inPopup]) {
+      const hadFocus = element.contains(document.activeElement);
+      element.className = className;
+      element.replaceChildren(...[
+        h("span", { class: "roll-label" }, label),
+        h("strong", { class: "roll-total" }, String(total)),
+        h("span", { class: "roll-detail" }, detail),
+        note && h("span", { class: "roll-note" }, note.text),
+        controls?.(),
+      ].filter(Boolean));
+      if (hadFocus) element.querySelector(`[value="${focused}"]`)?.focus();
+    }
+    if (log.firstChild === item) document.querySelector(".tray-latest").textContent = ` · ${label}: ${total}`;
+    if (popup.contains(inPopup)) hideLater();
+  };
+  log.prepend(item);
   while (log.children.length > historyLimit) log.lastChild.remove();
-  document.querySelector(".tray-latest").textContent = ` · ${label}: ${total}`;
-  if (tray.classList.contains("open")) return;
-  popup.replaceChildren(h("button", {
-    type: "button", class: className, title: "Show recent rolls", onclick: () => setOpen(true),
-  }, parts()));
+  if (!tray.classList.contains("open")) popup.replaceChildren(inPopup);
+  update();
+}
+
+// Waits while the player is on it.
+function hideLater() {
   clearTimeout(popupTimer);
-  popupTimer = setTimeout(() => popup.replaceChildren(), popupDuration);
+  popupTimer = setTimeout(() => {
+    if (popup.matches(":hover, :has(:focus-visible)")) hideLater();
+    else popup.replaceChildren();
+  }, popupDuration);
 }
 
 function setOpen(isOpen) {
@@ -38,20 +56,38 @@ function setOpen(isOpen) {
   popup.replaceChildren();
 }
 
-// Rolls a d20 test with the tray's advantage setting, then resets it. `rollMode`
-// is the sheet's own. Only attacks have `criticalFrom`.
+// Rolls a d20 test. `rollMode` is the sheet's own, which the player can change
+// afterwards. Only attacks have `criticalFrom`.
 export function rollTest(label, bonus, { rollMode, criticalFrom } = {}) {
-  const combined = combineModes(rollMode?.mode ?? "normal", mode);
-  const result = rollD20(bonus, { mode: combined });
-  const rolls = result.rolls.length === 1 ? `${result.kept}` : `${result.rolls.join(", ")} → ${result.kept}`;
-  const suffix = combined === "normal" ? "" : ` with ${combined}`;
-  let note = null;
-  if (criticalFrom && result.kept >= criticalFrom) note = { kind: "good", text: "Critical hit!" };
-  if (criticalFrom && result.kept === 1) note = { kind: "bad", text: "Miss" };
+  let mode = rollMode?.mode ?? "normal";
+  let result = rollD20(bonus, { mode });
   const extra = rollMode?.bonus ? rollDice(rollMode.bonus) : null;
-  const detail = [`d20 (${rolls})`, signed(bonus), extra && `+ ${rollMode.bonus} (${extra.total})`];
-  show(`${label}${suffix}`, detail.filter(Boolean).join(" "), result.total + (extra?.total ?? 0), note);
-  setMode("normal");
+  show((update) => {
+    const { rolls, kept, total } = result;
+    let note = null;
+    if (criticalFrom && kept >= criticalFrom) note = { kind: "good", text: "Critical hit!" };
+    if (criticalFrom && kept === 1) note = { kind: "bad", text: "Miss" };
+    const keptIndex = rolls.indexOf(kept);
+    const dice = mode === "normal" ? `(${kept})` : [
+      h("span", { class: "sr-only" }, `(${rolls.join(" and ")}, keeping ${kept})`),
+      h("span", { "aria-hidden": "true" }, rolls.map((x, index) => h("span", { class: index === keptIndex ? "die kept" : "die" }, String(x)))),
+    ];
+    const setMode = (value) => {
+      mode = mode === value ? "normal" : value;
+      result = rollD20(bonus, { mode, rolls });
+      update(value);
+    };
+    return {
+      label: mode === "normal" ? label : `${label} with ${mode}`,
+      detail: ["d20 ", dice, ` ${signed(bonus)}`, extra && ` + ${rollMode.bonus} (${extra.total})`].flat().filter(Boolean),
+      total: total + (extra?.total ?? 0),
+      note,
+      controls: () => h("div", { class: "roll-modes", role: "group", "aria-label": "Roll a second d20" },
+        ["advantage", "disadvantage"].map((value) => h("button", {
+          type: "button", value, "aria-pressed": String(mode === value), onclick: () => setMode(value),
+        }, value[0].toUpperCase() + value.slice(1)))),
+    };
+  });
 }
 
 export function rollAmount(label, amount, options = {}) {
@@ -64,15 +100,8 @@ export function rollAmount(label, amount, options = {}) {
     `${sign < 0 ? "−" : ""}${rolls.length}d${sides} (${rolls.join(", ")})`).join(" + ");
   const bonus = result.bonus ? signed(result.bonus) : "";
   const note = options.critical ? { kind: "good", text: "Critical" } : null;
-  show(label, [dice, bonus].filter(Boolean).join(" "), result.total, note);
+  show(() => ({ label, detail: [dice, bonus].filter(Boolean).join(" "), total: result.total, note }));
   return result;
-}
-
-function setMode(value) {
-  mode = value;
-  for (const input of document.querySelectorAll(".tray input[name=mode]")) {
-    input.checked = input.value === value;
-  }
 }
 
 export function createTray() {
@@ -83,10 +112,6 @@ export function createTray() {
   const roll = (text) => {
     if (rollAmount(text, text)) input.value = "";
   };
-  const modes = ["normal", "advantage", "disadvantage"].map((value) => h("label", {},
-    h("input", {
-      type: "radio", name: "mode", value, checked: value === "normal", onchange: () => setMode(value),
-    }), value[0].toUpperCase() + value.slice(1)));
   popup = h("div", { class: "roll-popup", role: "status" });
   tray = h("aside", { class: "tray", "aria-label": "Dice" },
     popup,
@@ -95,7 +120,6 @@ export function createTray() {
       onclick: () => setOpen(!tray.classList.contains("open")),
     }, "Dice", h("span", { class: "tray-latest" })),
     h("div", { class: "tray-body" },
-      h("fieldset", { class: "modes" }, h("legend", {}, "Next d20"), modes),
       h("div", { class: "quick" }, [4, 6, 8, 10, 12, 20, 100].map((sides) => h("button", {
         type: "button",
         onclick: () => (sides === 20 ? rollTest("d20", 0) : roll(`1d${sides}`)),

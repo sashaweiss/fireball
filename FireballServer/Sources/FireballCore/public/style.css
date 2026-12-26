@@ -734,30 +734,14 @@ dialog > header button.plain:hover { background: var(--soft); }
   text-align: left;
 }
 
-.modes {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font-size: var(--size-small);
-}
-
-.modes legend { padding: 0 0 var(--space-1); color: var(--muted); }
-
-.modes label {
-  flex: 1 1 auto;
-  justify-content: center;
-  min-height: 28px;
-  border: 1px solid var(--field-border);
-  cursor: pointer;
-}
-
-.modes label + label { margin-left: -1px; }
-.modes label:first-of-type { border-radius: var(--radius) 0 0 var(--radius); }
-.modes label:last-of-type { border-radius: 0 var(--radius) var(--radius) 0; }
-.modes label:has(:checked) { background: var(--text); color: var(--bg); font-weight: 600; }
-.modes label:has(:focus-visible) { z-index: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
-.modes input { position: absolute; opacity: 0; pointer-events: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.roll-modes { display: flex; grid-column: 1 / -1; gap: var(--space-1); margin-top: 6px; }
+.roll-modes button { flex: 1; min-height: 28px; font-size: var(--size-small); }
+.roll-modes button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); font-weight: 600; }
+/* Older rolls are settled. */
+.roll:not(:first-child) .roll-modes { display: none; }
+.die { padding: 0 6px; color: var(--muted); text-decoration: line-through; }
+.die.kept { border-radius: var(--radius); background: var(--text); color: var(--bg); font-weight: 700; text-decoration: none; }
 
 .quick {
   display: flex;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { combineModes, parseDice, randomRoll, rollD20, rollDice } from "../FireballServer/Sources/FireballCore/public/dice.js";
+import { parseDice, randomRoll, rollD20, rollDice } from "../FireballServer/Sources/FireballCore/public/dice.js";
 
 // Returns the given rolls in order.
 const fixed = (...rolls) => () => rolls.shift();
@@ -35,10 +35,16 @@ test("advantage and disadvantage", () => {
   assert.equal(rollD20(5, { mode: "advantage", random: fixed(3, 17) }).total, 22);
   assert.equal(rollD20(5, { mode: "disadvantage", random: fixed(3, 17) }).total, 8);
   assert.equal(rollD20(5, { random: fixed(20) }).kept, 20);
-  assert.equal(combineModes("advantage", "disadvantage"), "normal");
-  assert.equal(combineModes("advantage", "advantage"), "advantage");
-  assert.equal(combineModes("normal", "disadvantage"), "disadvantage");
-  assert.equal(combineModes("disadvantage", "normal"), "disadvantage");
+});
+
+test("changing the mode keeps the same dice", () => {
+  const random = fixed(12, 5);
+  const first = rollD20(2, { random });
+  assert.equal(first.total, 14);
+  const second = rollD20(2, { mode: "disadvantage", rolls: first.rolls, random });
+  assert.deepEqual([second.rolls, second.kept], [[12, 5], 5]);
+  assert.equal(rollD20(2, { mode: "advantage", rolls: second.rolls, random }).kept, 12);
+  assert.equal(rollD20(2, { rolls: second.rolls, random }).kept, 12);
 });
 
 test("random rolls stay in range and hit every side", () => {

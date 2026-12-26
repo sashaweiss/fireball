@@ -59,7 +59,7 @@ export function redraw(page, children) {
   // Number fields don't say what's selected.
   const selection = active?.type === "text" ? [active.selectionStart, active.selectionEnd] : undefined;
   const open = new Set([...page.querySelectorAll("details[open][data-key]")].map((x) => x.dataset.key));
-  page.replaceChildren(...children.filter(Boolean));
+  page.replaceChildren(...children.flat(Infinity).filter(Boolean));
   for (const details of page.querySelectorAll("details")) {
     if (open.has(details.dataset.key)) details.open = true;
   }
