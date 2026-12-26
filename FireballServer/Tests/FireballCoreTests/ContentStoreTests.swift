@@ -94,7 +94,7 @@ struct ContentStoreTests {
               "id": "\(id)/feat", "name": "Feat", "text": "", "details": {"kind": "feat"},
               "grants": [{"type": "entry", "entry": "\(grants)"}], "isFullyAutomated": true}]}
             """
-            return try PackReader.parse(Pack.self, data: Data(json.utf8))
+            return try StrictJSON.read(Pack.self, data: Data(json.utf8))
         }
         let a = try pack(id: "a", grants: "b/feat")
         let b = try pack(id: "b", grants: "srd:feat/defense")

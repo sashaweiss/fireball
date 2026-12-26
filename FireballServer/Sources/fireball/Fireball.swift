@@ -8,7 +8,7 @@ struct Fireball: AsyncParsableCommand {
         commandName: "fireball",
         abstract: "Fireball: local DnD character sheets",
         version: version,
-        subcommands: [Start.self, Open.self],
+        subcommands: [Start.self, Open.self, Import.self],
     )
 }
 
@@ -42,6 +42,21 @@ struct Open: AsyncParsableCommand {
     func run() async throws {
         try await exiting {
             try await App.open(port: server.port, version: version, verbose: server.verbose)
+        }
+    }
+}
+
+struct Import: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Add a character from a JSON file.",
+    )
+
+    @Argument(completion: .file(extensions: ["json"]))
+    var file: String
+
+    func run() async throws {
+        try await exiting {
+            try await App.importCharacter(path: file)
         }
     }
 }

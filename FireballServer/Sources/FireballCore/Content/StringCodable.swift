@@ -1,5 +1,18 @@
 import Foundation
 
+private struct StringCodingKey: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+
+    init(stringValue: String) {
+        self.stringValue = stringValue
+    }
+
+    init?(intValue: Int) {
+        return nil
+    }
+}
+
 struct ParseError: Error, CustomStringConvertible {
     let description: String
 
@@ -9,13 +22,20 @@ struct ParseError: Error, CustomStringConvertible {
 }
 
 /// A value written as a single string in JSON.
-protocol StringCodable: Codable, Hashable, Sendable {
+protocol StringCodable: Codable, CodingKeyRepresentable, Hashable, Sendable {
     /// Throws a `ParseError` if `string` is invalid.
     init(string: String) throws
     var string: String { get }
 }
 
 extension StringCodable {
+    // Lets dictionaries with these keys be written as objects.
+    var codingKey: any CodingKey { StringCodingKey(stringValue: string) }
+
+    init?(codingKey: some CodingKey) {
+        try? self.init(string: codingKey.stringValue)
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         do {

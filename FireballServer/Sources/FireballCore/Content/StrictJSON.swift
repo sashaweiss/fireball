@@ -14,40 +14,45 @@ struct ContentError: Error, CustomStringConvertible {
     var description: String { issues.map { $0.description }.joined(separator: "\n") }
 }
 
-enum PackReader {
+/// A file that says which version of its format it uses.
+protocol VersionedFile: Codable {
+    static var currentSchemaVersion: Int { get }
+    var schemaVersion: Int { get }
+}
+
+/// Reads JSON without ignoring anything in it, so that a typo is an error and
+/// saving a file again never loses data. Throws `ContentError`s.
+enum StrictJSON {
     private struct Version: Decodable {
         let schemaVersion: Int
     }
 
-    /// Reads and validates a pack, which may refer to `otherEntries` from
-    /// other packs. Throws a `ContentError` if anything is wrong.
-    static func read(data: Data, otherEntries: [EntryID: Entry] = [:]) throws -> Pack {
-        let pack = try parse(Pack.self, data: data)
-        let issues = ContentValidator.issues(pack: pack, otherEntries: otherEntries)
-        guard issues.isEmpty else { throw ContentError(issues: issues) }
-        return pack
-    }
-
-    /// Reads a file with a `schemaVersion`, without checking references.
-    static func parse<T: Codable>(_ type: T.Type, data: Data) throws -> T {
-        let version = try decode(Version.self, data: data).schemaVersion
-        guard version == Pack.currentSchemaVersion else {
+    static func read<T: VersionedFile>(_ type: T.Type, data: Data) throws -> T {
+        let version = try decodeLeniently(Version.self, data: data).schemaVersion
+        guard version == T.currentSchemaVersion else {
             throw ContentError(issues: [
                 ContentIssue(path: "schemaVersion", message: "unsupported version \(version)"),
             ])
         }
-        return try decodeStrictly(type, data: data)
+        return try decode(type, data: data)
+    }
+
+    /// How files are written: readable, and in a stable order.
+    static func write(_ value: some Encodable) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(value) + Data("\n".utf8)
     }
 
     /// Decodes a value, and rejects fields it doesn't have.
-    static func decodeStrictly<T: Codable>(_ type: T.Type, data: Data) throws -> T {
-        let value = try decode(type, data: data)
+    static func decode<T: Codable>(_ type: T.Type, data: Data) throws -> T {
+        let value = try decodeLeniently(type, data: data)
         let issues = try unknownFields(data: data, value: value)
         guard issues.isEmpty else { throw ContentError(issues: issues) }
         return value
     }
 
-    private static func decode<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
+    private static func decodeLeniently<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch let error as DecodingError {

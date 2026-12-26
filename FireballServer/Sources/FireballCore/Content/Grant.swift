@@ -242,6 +242,10 @@ enum ChoiceSource: Codable, Equatable, Sendable {
     struct EntryFilter: Codable, Equatable, Sendable {
         var kind: Details.Kind
         var tag: String?
+
+        func matches(_ entry: Entry) -> Bool {
+            entry.details.kind == kind && (tag == nil || entry.tags.contains { $0 == tag })
+        }
     }
 
     struct AbilityScores: Codable, Equatable, Sendable {
@@ -253,6 +257,11 @@ enum ChoiceSource: Codable, Equatable, Sendable {
         var categories: [WeaponCategory]
         /// Nil allows both.
         var range: AttackRange?
+
+        func matches(_ weapon: Weapon) -> Bool {
+            weapon.mastery != nil && categories.contains(weapon.category)
+                && (range == nil || weapon.range == range)
+        }
     }
 
     struct Option: Codable, Equatable, Sendable {

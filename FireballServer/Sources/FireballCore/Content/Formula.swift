@@ -38,6 +38,20 @@ struct Formula: StringCodable {
         expression = try parser.parse()
     }
 
+    /// Which of two rolls is larger isn't known until they're rolled.
+    var hasDiceInMaximum: Bool {
+        func check(_ expression: Expression, isInMaximum: Bool) -> Bool {
+            switch expression {
+            case .constant, .variable, .abilityModifier, .scaling: false
+            case .dice: isInMaximum
+            case .sum(let parts): parts.contains { check($0, isInMaximum: isInMaximum) }
+            case .maximum(let parts): parts.contains { check($0, isInMaximum: true) }
+            case .negative(let part), .product(_, let part): check(part, isInMaximum: isInMaximum)
+            }
+        }
+        return check(expression, isInMaximum: false)
+    }
+
     /// The scaling values this refers to.
     var scalings: [PartReference] {
         func collect(_ expression: Expression) -> [PartReference] {

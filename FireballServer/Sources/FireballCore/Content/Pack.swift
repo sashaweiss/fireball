@@ -1,7 +1,7 @@
 import Foundation
 
 /// A set of rules content: the SRD, or someone's homebrew.
-struct Pack: Codable, Equatable, Sendable {
+struct Pack: VersionedFile, Equatable, Sendable {
     static let currentSchemaVersion = 1
 
     let schemaVersion: Int
@@ -13,6 +13,15 @@ struct Pack: Codable, Equatable, Sendable {
     /// Credit the license requires, shown as written.
     var attribution: String?
     var entries: [Entry]
+
+    /// Reads and validates a pack, which may refer to `otherEntries` from
+    /// other packs. Throws a `ContentError` if anything is wrong.
+    static func read(data: Data, otherEntries: [EntryID: Entry] = [:]) throws -> Pack {
+        let pack = try StrictJSON.read(Pack.self, data: data)
+        let issues = ContentValidator.issues(pack: pack, otherEntries: otherEntries)
+        guard issues.isEmpty else { throw ContentError(issues: issues) }
+        return pack
+    }
 }
 
 /// One piece of rules content, such as an item, a class, or a feature.
@@ -28,6 +37,18 @@ struct Entry: Codable, Equatable, Sendable {
     var grants: [LeveledGrant]
     /// False if the text has rules that the grants don't cover.
     var isFullyAutomated: Bool
+
+    /// A feature that only has grants.
+    init(id: EntryID, name: String, grants: [LeveledGrant]) {
+        self.id = id
+        self.name = name
+        text = ""
+        details = .feature
+        tags = []
+        scaling = []
+        self.grants = grants
+        isFullyAutomated = true
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)

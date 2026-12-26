@@ -160,11 +160,7 @@ struct ContentValidator {
     ) {
         switch source {
         case .entries(let filter):
-            let matches = entries.values.contains {
-                $0.details.kind == filter.kind
-                    && (filter.tag == nil || $0.tags.contains { $0 == filter.tag })
-            }
-            if !matches { report(path, "matches no entries") }
+            if !entries.values.contains(where: { filter.matches($0) }) { report(path, "matches no entries") }
         case .proficiencies(let proficiencies):
             if proficiencies.isEmpty { report("\(path).proficiencies", "must not be empty") }
         case .abilityScores(let scores):
@@ -205,6 +201,7 @@ struct ContentValidator {
     }
 
     private mutating func check(formula: Formula?, entry: Entry, path: String) {
+        if formula?.hasDiceInMaximum == true { report(path, "max() can't contain dice") }
         for reference in formula?.scalings ?? [] {
             let target = reference.entry.map { entries[$0] } ?? entry
             if target?.scaling.contains(where: { $0.id == reference.part }) != true {

@@ -45,6 +45,16 @@ enum Details: Codable, Equatable, Sendable {
         }
     }
 
+    /// The fields all items have, if this is one.
+    var item: Item? {
+        switch self {
+        case .weapon(let weapon): weapon.item
+        case .armor(let armor): armor.item
+        case .gear(let item): item
+        case .characterClass, .subclass, .species, .background, .feat, .feature, .spell, .rule: nil
+        }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case kind
     }

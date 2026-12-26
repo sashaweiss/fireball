@@ -12,6 +12,11 @@ private func isIdentifier(_ string: String, punctuation: String) -> Bool {
 struct EntryID: StringCodable {
     let string: String
 
+    /// For IDs in code, which are known to be valid.
+    init(trusted string: String) {
+        self.string = string
+    }
+
     init(string: String) throws {
         guard isIdentifier(string, punctuation: ":/-") else {
             throw ParseError("invalid entry ID '\(string)'")
@@ -39,6 +44,11 @@ struct PartReference: StringCodable {
     /// Nil for the entry that contains the reference.
     let entry: EntryID?
     let part: PartID
+
+    init(entry: EntryID?, part: PartID) {
+        self.entry = entry
+        self.part = part
+    }
 
     init(string: String) throws {
         if let hash = string.firstIndex(of: "#") {

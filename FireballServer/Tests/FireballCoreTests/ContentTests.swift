@@ -11,8 +11,8 @@ struct ContentTests {
     func fixturesRoundTrip() throws {
         let srdData = try fixture("srd-sample")
         let homebrewData = try fixture("homebrew")
-        let srd = try PackReader.read(data: srdData)
-        let homebrew = try PackReader.read(data: homebrewData, otherEntries: entries(srd))
+        let srd = try Pack.read(data: srdData)
+        let homebrew = try Pack.read(data: homebrewData, otherEntries: entries(srd))
         #expect(srd.entries.count == 8)
 
         // Reading what we wrote gives the same JSON, so nothing is lost.
@@ -20,7 +20,7 @@ struct ContentTests {
         encoder.outputFormatting = .sortedKeys
         for (pack, others) in [(srd, [:]), (homebrew, entries(srd))] {
             let written = try encoder.encode(pack)
-            let reread = try PackReader.read(data: written, otherEntries: others)
+            let reread = try Pack.read(data: written, otherEntries: others)
             #expect(try encoder.encode(reread) == written)
         }
     }
@@ -55,7 +55,7 @@ struct ContentTests {
         let range = try #require(json.range(of: original))
         let broken = json.replacingCharacters(in: range, with: replacement)
         let error = #expect(throws: ContentError.self) {
-            try PackReader.read(data: Data(broken.utf8))
+            try Pack.read(data: Data(broken.utf8))
         }
         #expect(error?.issues.first?.path == path, "\(String(describing: error))")
     }
@@ -63,9 +63,9 @@ struct ContentTests {
     @Test
     func rejectsIDsFromOtherPacks() throws {
         let data = try fixture("srd-sample")
-        let srd = try PackReader.read(data: data)
+        let srd = try Pack.read(data: data)
         let error = #expect(throws: ContentError.self) {
-            try PackReader.read(data: data, otherEntries: entries(srd))
+            try Pack.read(data: data, otherEntries: entries(srd))
         }
         #expect(error?.issues.count == srd.entries.count)
     }

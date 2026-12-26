@@ -1,6 +1,6 @@
 import Foundation
 
-enum Ability: String, Codable, CaseIterable, Sendable {
+enum Ability: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
     case str
     case dex
     case con

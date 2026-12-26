@@ -41,6 +41,26 @@ public enum App {
         await server.serve()
     }
 
+    public static func importCharacter(path: String) async throws {
+        do {
+            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let character = try StrictJSON.read(PlayerCharacter.self, data: data)
+            try await CharacterStore(directory: directory).add(character)
+            say("imported \(character.name)")
+        } catch {
+            throw ExitError("error: cannot import \(path): \(error)")
+        }
+    }
+
+    /// `$XDG_CONFIG_HOME/fireball`, defaulting to `~/.config/fireball`.
+    static var directory: URL {
+        let config = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? ""
+        let base = config.isEmpty
+            ? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config")
+            : URL(fileURLWithPath: config)
+        return base.appendingPathComponent("fireball")
+    }
+
     private static func url(port: Int) -> String { "http://127.0.0.1:\(port)/" }
 
     private static func bind(port: Int, version: String, verbose: Bool) async throws -> Server {

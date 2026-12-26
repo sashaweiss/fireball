@@ -1,0 +1,84 @@
+{
+  "answers" : {
+    "srd:background/soldier#abilities" : [
+      "str",
+      "str",
+      "con"
+    ],
+    "srd:background/soldier#gaming-set" : [
+      "tool.Dice"
+    ],
+    "srd:class/fighter#skills" : [
+      "skill.perception",
+      "skill.survival"
+    ],
+    "srd:feature/fighter-weapon-mastery#weapons" : [
+      "srd:weapon/longsword"
+    ],
+    "srd:feature/fighting-style#style" : [
+      "srd:feat/defense"
+    ]
+  },
+  "background" : "srd:background/soldier",
+  "baseAbilities" : {
+    "cha" : 10,
+    "con" : 13,
+    "dex" : 14,
+    "int" : 8,
+    "str" : 15,
+    "wis" : 12
+  },
+  "classes" : [
+    {
+      "id" : "srd:class/fighter",
+      "level" : 1
+    }
+  ],
+  "copper" : 400,
+  "damageTaken" : 0,
+  "grants" : [
+    {
+      "proficiency" : "language.Common",
+      "type" : "proficiency"
+    },
+    {
+      "proficiency" : "language.Dwarvish",
+      "type" : "proficiency"
+    }
+  ],
+  "hitDiceUsed" : {
+
+  },
+  "id" : "7E0D1D0A-3C0B-4E0E-9C55-0B0F6B1B7A01",
+  "inventory" : [
+    {
+      "id" : "7E0D1D0A-3C0B-4E0E-9C55-0B0F6B1B7A02",
+      "isAttuned" : false,
+      "isEquipped" : true,
+      "item" : "srd:armor/chain-mail",
+      "quantity" : 1
+    },
+    {
+      "id" : "7E0D1D0A-3C0B-4E0E-9C55-0B0F6B1B7A03",
+      "isAttuned" : false,
+      "isEquipped" : true,
+      "item" : "srd:armor/shield",
+      "quantity" : 1
+    },
+    {
+      "id" : "7E0D1D0A-3C0B-4E0E-9C55-0B0F6B1B7A04",
+      "isAttuned" : false,
+      "isEquipped" : true,
+      "item" : "srd:weapon/longsword",
+      "quantity" : 1
+    }
+  ],
+  "name" : "Brunna Ironvow",
+  "notes" : "",
+  "resourcesUsed" : {
+
+  },
+  "schemaVersion" : 1,
+  "species" : "srd:species/dwarf",
+  "temporaryHitPoints" : 0
+}

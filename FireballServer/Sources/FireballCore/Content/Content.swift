@@ -124,7 +124,9 @@ struct ContentEdit: Codable, Equatable, Sendable {
     var id: EntryID { original.id }
 }
 
-struct ContentEdits: Codable, Sendable {
+struct ContentEdits: VersionedFile, Sendable {
+    static let currentSchemaVersion = 1
+
     let schemaVersion: Int
     var edits: [ContentEdit]
 }

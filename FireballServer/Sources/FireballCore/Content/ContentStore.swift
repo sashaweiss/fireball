@@ -4,7 +4,7 @@ import Foundation
 actor ContentStore {
     static let srd: Pack = {
         do {
-            return try PackReader.read(data: Data(PackageResources.srd_json))
+            return try Pack.read(data: Data(PackageResources.srd_json))
         } catch {
             fatalError("the bundled SRD is invalid: \(error)")
         }
@@ -37,9 +37,9 @@ actor ContentStore {
             do {
                 let data = try Data(contentsOf: file)
                 if file == editsFile {
-                    edits = try PackReader.parse(ContentEdits.self, data: data).edits
+                    edits = try StrictJSON.read(ContentEdits.self, data: data).edits
                 } else {
-                    homebrew.append(try PackReader.parse(Pack.self, data: data))
+                    homebrew.append(try StrictJSON.read(Pack.self, data: data))
                 }
             } catch {
                 let issues = (error as? ContentError)?.issues
