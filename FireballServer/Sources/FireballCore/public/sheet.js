@@ -1,26 +1,15 @@
 // The character sheet.
 import { get, post } from "./api.js";
 import { h, showDialog, signed, toast } from "./dom.js";
+import { openEntry } from "./entry.js";
 import { renderMarkdown } from "./markdown.js";
+import { capitalize } from "./schema.js";
 import { rollAmount, rollTest } from "./tray.js";
 
 const activationNames = {
   action: "Action", bonusAction: "Bonus Action", reaction: "Reaction", free: "No action", minutes: "Takes minutes",
 };
 const triggerNames = { shortRest: "Short Rest", longRest: "Long Rest", dawn: "dawn", initiative: "Initiative roll" };
-const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
-
-export async function openEntry(id) {
-  try {
-    const { entry, pack } = await get(`entries/${id}`);
-    showDialog(entry.name, () => [
-      entry.text ? renderMarkdown(entry.text, openEntry) : h("p", { class: "muted" }, "No description."),
-      h("p", { class: "muted small" }, pack),
-    ]);
-  } catch (error) {
-    toast(error.message);
-  }
-}
 
 // A number that shows what it's made of on hover or focus.
 function value({ total, parts }, { text = String(total), label, onclick, rollMode } = {}) {

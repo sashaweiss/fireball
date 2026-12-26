@@ -1,0 +1,387 @@
+// Builds a form from a type in `schema.js`. It changes the value it's given as
+// the player types, so there's nothing to collect afterwards.
+import { h } from "./dom.js";
+import { openEntry } from "./entry.js";
+import { renderMarkdown } from "./markdown.js";
+import { pick } from "./picker.js";
+import { blank, blankCase, title } from "./schema.js";
+
+let lastID = 0;
+
+export class Form {
+  // `context.kind` is the kind of entry. `onChange` is called after each change.
+  constructor({ type, value, catalog, context, onChange }) {
+    Object.assign(this, { type, value, catalog, context, onChange });
+    // List items stay open when the list is drawn again.
+    this.opened = new WeakSet();
+    this.element = h("div", { class: "form" }, this.object(type, value, ""));
+    this.element.addEventListener("input", () => this.changed());
+    this.element.addEventListener("change", () => this.changed());
+  }
+
+  changed() {
+    this.onChange();
+    for (const card of this.element.querySelectorAll("details.card")) card.updateTitle();
+  }
+
+  // Shows issues from the server next to their fields. Returns those that
+  // don't belong to any.
+  showIssues(issues) {
+    for (const element of this.element.querySelectorAll(".issue")) element.remove();
+    const fields = [...this.element.querySelectorAll("[data-path]")].filter((x) => x.dataset.path);
+    const unplaced = [];
+    let first;
+    for (const issue of issues) {
+      const isInside = (path) => issue.path.startsWith(path) && /^$|^[.[]/.test(issue.path.slice(path.length));
+      const matches = fields.filter((x) => isInside(x.dataset.path));
+      const field = matches.reduce((best, x) => (x.dataset.path.length > (best?.dataset.path.length ?? 0) ? x : best), undefined);
+      if (!field) {
+        unplaced.push(issue);
+        continue;
+      }
+      const message = h("p", { class: "issue", role: "alert" }, issue.message);
+      // Inside a card, so that it's under the title.
+      if (field.matches("details")) field.querySelector("summary").after(message);
+      else field.append(message);
+      for (let parent = field; parent; parent = parent.parentElement?.closest("details")) {
+        if (parent.matches("details")) parent.open = true;
+      }
+      first ??= field;
+    }
+    first?.scrollIntoView({ block: "center" });
+    first?.querySelector("input, select, textarea, button")?.focus({ preventScroll: true });
+    return unplaced;
+  }
+
+  // MARK: Objects
+
+  object(type, value, path) {
+    return this.fields(() => type.fields, value, path);
+  }
+
+  fields(getFields, value, path) {
+    const element = h("div", { class: "fields" });
+    const render = () => element.replaceChildren(...getFields()
+      .filter((x) => value[x.key] !== undefined || !x.when || x.when(this.context, value))
+      .filter((x) => x.type.is !== "partID")
+      .map((x) => this.field(x, value, path ? `${path}.${x.key}` : x.key, () => {
+        render();
+        element.querySelector(`[data-path="${CSS.escape(path ? `${path}.${x.key}` : x.key)}"] select`)?.focus();
+      })));
+    render();
+    return element;
+  }
+
+  field(field, parent, path, rerender) {
+    const { key, label, type, hint, optional } = field;
+    if (type.isPlain) {
+      parent[key] ??= blank(type);
+      return h("div", { "data-path": path, class: "plain-field" }, this.object(type, parent[key], path));
+    }
+    const id = `field-${++lastID}`;
+    const set = (value) => {
+      if (value === undefined) delete parent[key];
+      else parent[key] = value;
+      if (field.rerenders) rerender();
+    };
+    const hintElement = hint && h("p", { class: "muted small", id: `${id}-hint` }, hint);
+    const attributes = { id, "aria-describedby": hint && `${id}-hint` };
+
+    if (type.is === "flag") {
+      return h("div", { class: "field wide", "data-path": path },
+        h("label", {}, h("input", {
+          ...attributes, type: "checkbox", checked: parent[key], onchange: (event) => set(event.target.checked),
+        }), label), hintElement);
+    }
+    const isGroup = ["object", "list", "union", "levels", "checks", "picks"].includes(type.is);
+    if (optional && (type.is === "object" || type.is === "list")) {
+      return this.toggle(field, parent, path, attributes, hintElement);
+    }
+    if (isGroup) {
+      if (parent[key] === undefined) parent[key] = blank(type);
+      return h("fieldset", { class: "field wide", "data-path": path, "aria-describedby": attributes["aria-describedby"] },
+        h("legend", {}, label), hintElement, this.group(type, parent, key, path, label));
+    }
+    return h("div", { class: `field${type.is === "markdown" ? " wide" : ""}`, "data-path": path },
+      h("label", { for: id }, label), this.control(type, parent[key], set, attributes, label, optional), hintElement);
+  }
+
+  // An object or list that might not be there.
+  toggle({ key, label, type }, parent, path, attributes, hint) {
+    const body = h("div", {});
+    const render = () => body.replaceChildren(...(parent[key] === undefined ? [] : [this.group(type, parent, key, path, label)]));
+    const input = h("input", {
+      ...attributes, type: "checkbox", checked: parent[key] !== undefined,
+      onchange: () => {
+        if (input.checked) parent[key] = blank(type);
+        else delete parent[key];
+        render();
+      },
+    });
+    render();
+    return h("div", { class: "field wide", "data-path": path }, h("label", {}, input, label), hint, body);
+  }
+
+  group(type, parent, key, path, label) {
+    switch (type.is) {
+      case "object": return h("div", { class: "nested" }, this.object(type, parent[key], path));
+      case "list": return this.list(type, parent[key], path);
+      case "union": return this.union(type, parent, key, path, label);
+      case "levels": return this.levels(parent, key);
+      case "checks": return this.checks(type, parent, key);
+      case "picks": return this.picks(type, parent[key], label);
+      default: throw new Error(`not a group: ${type.is}`);
+    }
+  }
+
+  // MARK: Controls
+
+  control(type, value, set, attributes, label, optional) {
+    const number = (scale, step) => h("input", {
+      ...attributes, type: "number", step, inputmode: step === 1 ? "numeric" : "decimal",
+      value: value === undefined ? "" : String(value / scale),
+      oninput: ({ target }) => set(target.value === "" ? undefined : scale === 1 ? Number(target.value) : Math.round(target.value * scale)),
+    });
+    switch (type.is) {
+      case "integer": return number(1, 1);
+      case "decimal": return number(1, "any");
+      case "money": return number(100, 0.01);
+      case "select":
+        return h("select", { ...attributes, onchange: ({ target }) => set(target.value || undefined) },
+          (optional || value === undefined) && h("option", { value: "" }, optional ? "" : "Pick one"),
+          type.options.map((x) => h("option", { value: x.value, selected: x.value === value }, x.name)));
+      case "pick": return this.pick(type, value, set, attributes, label, optional);
+      case "markdown": return this.markdown(value, set, attributes);
+      case "text": case "formula":
+        return h("input", {
+          ...attributes, type: "text", value: value ?? "", autocomplete: "off", spellcheck: type.is === "text" ? null : "false",
+          class: type.is === "formula" ? "formula" : null,
+          oninput: ({ target }) => set(target.value.trim() === "" && (optional || type.is === "formula") ? undefined : target.value),
+        });
+      default: throw new Error(`unknown type: ${type.is}`);
+    }
+  }
+
+  markdown(value, set, attributes) {
+    const input = h("textarea", { ...attributes, rows: 8, value: value ?? "", oninput: () => set(input.value) });
+    const preview = h("div", { class: "preview", hidden: true });
+    const link = h("button", { type: "button", onclick: () => this.search("Link to", { source: "entries", kinds: this.allKinds() }, (choice) => {
+      const name = input.value.slice(input.selectionStart, input.selectionEnd) || choice.name;
+      input.setRangeText(`[${name}](${choice.value})`, input.selectionStart, input.selectionEnd, "end");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+    }) }, "Insert link");
+    const toggle = h("button", { type: "button", "aria-pressed": "false", onclick: () => {
+      const isShown = input.hidden;
+      preview.replaceChildren(renderMarkdown(input.value, openEntry));
+      preview.hidden = isShown;
+      input.hidden = !isShown;
+      link.disabled = !isShown;
+      toggle.setAttribute("aria-pressed", String(!isShown));
+    } }, "Preview");
+    return h("div", {}, input, preview, h("div", { class: "row" }, link, toggle,
+      h("span", { class: "muted small" }, "Supports **bold**, *italics*, - lists, ### headings, and | tables |")));
+  }
+
+  checks(type, parent, key) {
+    return h("div", { class: "checks" }, type.options.map(({ value, name }) => h("label", {}, h("input", {
+      type: "checkbox", checked: parent[key].includes(value),
+      onchange: ({ target }) => {
+        // In the usual order, whatever order they were picked in.
+        parent[key] = type.options.map((x) => x.value)
+          .filter((x) => (x === value ? target.checked : parent[key].includes(x)));
+      },
+    }), name)));
+  }
+
+  // MARK: Picking
+
+  allKinds() {
+    return [...new Set(this.catalog.entries.map((x) => x.kind))];
+  }
+
+  // Parts of the entry in this form.
+  parts() {
+    const parts = { resources: [], effects: [] };
+    const visit = (value) => {
+      if (!value || typeof value !== "object") return;
+      if (value.type === "resource" && value.id) parts.resources.push(value);
+      if (value.type === "effect" && value.id) parts.effects.push(value);
+      Object.values(value).forEach((child) => visit(child));
+    };
+    visit(this.value.grants);
+    return parts;
+  }
+
+  name(from, value) {
+    const own = from.source === "parts" && this.parts()[from.kind].find((x) => x.id === value);
+    return own ? own.name : this.catalog.name(value);
+  }
+
+  async search(title, from, onPick) {
+    // There might be new entries, but the old ones will do.
+    await this.catalog.refresh().catch(() => {});
+    pick(title, { from, choices: this.catalog.choices(from, this.parts()), onPick });
+  }
+
+  pick(type, value, set, attributes, label, optional) {
+    const button = h("button", { ...attributes, type: "button", class: "picker", onclick: () => this.search(label, type.from, (choice) => {
+      set(choice.value);
+      update(choice.value);
+      this.changed();
+      button.focus();
+    }) });
+    const clear = optional && h("button", { type: "button", "aria-label": `Clear ${label}`, onclick: () => {
+      set(undefined);
+      update(undefined);
+      this.changed();
+      button.focus();
+    } }, "✕");
+    const update = (value) => {
+      button.textContent = value === undefined ? "Choose…" : this.name(type.from, value);
+      button.setAttribute("aria-label", `${label}: ${button.textContent}`);
+      if (clear) clear.hidden = value === undefined;
+    };
+    update(value);
+    return h("div", { class: "row" }, button, clear);
+  }
+
+  picks(type, values, label) {
+    const element = h("div", { class: "row" });
+    const add = h("button", { type: "button", "aria-label": `Add to ${label}`, onclick: () => this.search(label, type.from, (choice) => {
+      if (!values.includes(choice.value)) values.push(choice.value);
+      render();
+      this.changed();
+      add.focus();
+    }) }, "Add…");
+    const render = () => element.replaceChildren(...values.map((value) => h("span", { class: "chip" }, this.name(type.from, value),
+      h("button", { type: "button", class: "plain", "aria-label": `Remove ${this.name(type.from, value)}`, onclick: () => {
+        values.splice(values.indexOf(value), 1);
+        render();
+        this.changed();
+        add.focus();
+      } }, "✕"))), add);
+    render();
+    return element;
+  }
+
+  // MARK: Lists
+
+  // Fields that depend on a choice.
+  union(type, parent, key, path, label) {
+    const element = h("div", { class: "nested" });
+    const render = () => {
+      const value = parent[key];
+      const select = h("select", { "aria-label": label, onchange: () => {
+        parent[key] = blankCase(type, select.value);
+        render();
+        element.querySelector("select").focus();
+      } }, Object.entries(type.cases).map(([name, x]) => h("option", { value: name, selected: name === value[type.key] }, x.label)));
+      element.replaceChildren(select, this.fields(() => type.cases[value[type.key]].fields, value, path));
+    };
+    render();
+    return element;
+  }
+
+  list(type, values, path) {
+    const item = type.of();
+    const items = h("div", { class: "items" });
+    const render = () => {
+      items.replaceChildren(...values.map((value, index) => this.item(item, value, `${path}[${index}]`, {
+        noun: type.noun, index, count: values.length,
+        move: (offset) => {
+          values.splice(index + offset, 0, ...values.splice(index, 1));
+          render();
+          this.changed();
+          items.children[index + offset].querySelector("summary, button")?.focus();
+        },
+        remove: () => {
+          values.splice(index, 1);
+          render();
+          this.changed();
+          add.focus();
+        },
+      })));
+    };
+    const append = (value) => {
+      values.push(value);
+      this.opened.add(value);
+      render();
+      this.changed();
+      items.lastElementChild.querySelector(".fields input, .fields select, .fields button, .fields textarea")?.focus();
+    };
+    const add = item.is === "union"
+      ? h("select", { "aria-label": `Add a ${type.noun}`, onchange: () => {
+        const name = add.value;
+        add.value = "";
+        if (name) append(blankCase(item, name));
+      } }, h("option", { value: "" }, `Add a ${type.noun}…`),
+      Object.entries(item.cases).map(([name, x]) => h("option", { value: name }, x.label)))
+      : h("button", { type: "button", onclick: () => append(blank(item)) }, `Add ${/^[aeiou]/.test(type.noun) ? "an" : "a"} ${type.noun}`);
+    render();
+    return h("div", { class: "list" }, items, add);
+  }
+
+  item(type, value, path, { noun, index, count, move, remove }) {
+    const fields = this.fields(
+      () => (type.is === "union" ? [...type.cases[value[type.key]].fields, ...type.common] : type.fields), value, path,
+    );
+    const buttons = h("div", { class: "row item-buttons" },
+      count > 1 && [
+        h("button", { type: "button", disabled: index === 0, onclick: () => move(-1) }, "Move up"),
+        h("button", { type: "button", disabled: index === count - 1, onclick: () => move(1) }, "Move down"),
+      ],
+      h("button", { type: "button", onclick: remove }, `Remove this ${noun}`));
+    const isNamed = type.is === "union" || type.fields.some((x) => x.key === "name");
+    if (!isNamed) return h("div", { class: "card", "data-path": path }, fields, buttons);
+
+    const heading = h("span", {});
+    const card = h("details", { class: "card", "data-path": path, open: this.opened.has(value) },
+      h("summary", {}, heading), fields, buttons);
+    card.addEventListener("toggle", () => {
+      if (card.open) this.opened.add(value);
+      else this.opened.delete(value);
+    });
+    // Formulas refer to these, so their ID matters.
+    const isScaling = type.fields?.some((x) => x.type.is === "levels");
+    const usage = isScaling && h("p", { class: "muted small" });
+    if (usage) fields.after(usage);
+    card.updateTitle = () => {
+      heading.textContent = title(value, type, (x) => this.catalog.name(x));
+      if (usage) usage.textContent = value.id ? `In formulas, this is scale(${value.id})` : "";
+    };
+    card.updateTitle();
+    return card;
+  }
+
+  // Formulas by the level they start at.
+  levels(parent, key) {
+    const rows = Object.entries(parent[key]).map(([level, formula]) => ({ level, formula }));
+    const element = h("div", { class: "items" });
+    const save = () => {
+      parent[key] = Object.fromEntries(rows.filter((x) => x.level && x.formula).map((x) => [x.level, x.formula]));
+    };
+    const input = (row, name, properties) => h("input", {
+      "aria-label": name, value: row[properties.field], class: properties.class, type: properties.type, min: properties.min, max: properties.max,
+      oninput: ({ target }) => { row[properties.field] = target.value.trim(); save(); },
+    });
+    const render = () => element.replaceChildren(...rows.map((row) => h("div", { class: "row" },
+      "From level", input(row, "Level", { field: "level", type: "number", min: 1, max: 20 }),
+      input(row, "Value", { field: "formula", type: "text", class: "formula" }),
+      h("button", { type: "button", "aria-label": `Remove level ${row.level}`, onclick: () => {
+        rows.splice(rows.indexOf(row), 1);
+        save();
+        render();
+        this.changed();
+        add.focus();
+      } }, "✕"))));
+    const add = h("button", { type: "button", onclick: () => {
+      const highest = Math.max(0, ...rows.map((x) => Number(x.level)));
+      rows.push({ level: String(Math.min(highest + 1, 20)), formula: "" });
+      render();
+      element.lastElementChild.querySelector("input").focus();
+    } }, "Add a level");
+    render();
+    return h("div", { class: "list" }, element, add);
+  }
+}

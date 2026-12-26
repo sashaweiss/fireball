@@ -1,3 +1,11 @@
+export class ApiError extends Error {
+  constructor(message, issues) {
+    super(message);
+    // What's wrong with each field, for content that can't be saved.
+    this.issues = issues;
+  }
+}
+
 async function request(method, path, body) {
   const response = await fetch(`/api/${path}`, {
     method,
@@ -5,7 +13,7 @@ async function request(method, path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error ?? `error ${response.status}`);
+  if (!response.ok) throw new ApiError(result.error ?? `error ${response.status}`, result.issues);
   return result;
 }
 

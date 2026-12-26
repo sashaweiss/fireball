@@ -14,6 +14,8 @@ struct EntrySummary: Encodable {
     let pack: String
     let isHomebrew: Bool
     let isEdited: Bool
+    /// The classes, species, and so on that give a feature.
+    let sources: [String]
     /// What other entries can refer to.
     let resources: [Part]
     let effects: [Part]
@@ -25,6 +27,19 @@ struct ContentSummary: Encodable {
     let problems: [ContentProblem]
 
     init(content: Content) {
+        var sources: [EntryID: Set<String>] = [:]
+        for entry in content.entries.values {
+            switch entry.details {
+            case .characterClass, .subclass, .species, .background:
+                for grant in entry.allGrants {
+                    switch grant {
+                    case .entry(let id): sources[id, default: []].insert(entry.name)
+                    default: break
+                    }
+                }
+            default: break
+            }
+        }
         entries = content.packs.flatMap { pack in
             pack.entries.map { original in
                 let entry = content.entries[original.id] ?? original
@@ -37,6 +52,7 @@ struct ContentSummary: Encodable {
                     pack: pack.name,
                     isHomebrew: pack.id != "srd",
                     isEdited: content.edits[entry.id] != nil,
+                    sources: entry.details.kind == .feature ? (sources[entry.id] ?? []).sorted() : [],
                     resources: grants.compactMap {
                         switch $0 {
                         case .resource(let part): EntrySummary.Part(id: part.id, name: part.name)

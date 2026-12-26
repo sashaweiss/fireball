@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { assignIDs, blankCase, blankEntry, entryType, grant, kinds, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
+
+const srd = JSON.parse(readFileSync(new URL("../FireballServer/Sources/FireballCore/Resources/srd.json", import.meta.url)));
+
+// Everything in a value that its type doesn't describe.
+function problems(value, type, path) {
+  const fieldProblems = (fields, extra = []) => Object.entries(value).flatMap(([key, child]) => {
+    if (extra.includes(key)) return [];
+    const field = fields.find((x) => x.key === key);
+    return field ? problems(child, field.type, `${path}.${key}`) : [`${path}.${key} is unknown`];
+  }).concat(fields.filter((x) => !x.optional && x.type.is !== "flag" && !Array.isArray(value[x.key]) && value[x.key] === undefined
+    && !["list", "picks", "checks"].includes(x.type.is)).map((x) => `${path}.${x.key} is missing`));
+  const check = (isValid) => (isValid ? [] : [`${path} is ${JSON.stringify(value)}`]);
+  switch (type.is) {
+    case "object": return fieldProblems(type.fields, ["kind"].filter(() => path.endsWith(".details")));
+    case "union": {
+      const known = type.cases[value[type.key]];
+      return known ? fieldProblems([...known.fields, ...type.common], [type.key]) : check(false);
+    }
+    case "list": return value.flatMap((x, index) => problems(x, type.of(), `${path}[${index}]`));
+    case "select": return check(type.options.some((x) => x.value === value));
+    case "checks": return check(value.every((x) => type.options.some((y) => y.value === x)));
+    case "picks": return check(value.every((x) => typeof x === "string"));
+    case "integer": case "money": return check(Number.isInteger(value));
+    case "decimal": return check(typeof value === "number");
+    case "flag": return check(typeof value === "boolean");
+    case "levels": return check(Object.keys(value).every((x) => Number(x) > 0));
+    default: return check(typeof value === "string");
+  }
+}
+
+test("the forms cover everything in the SRD", () => {
+  for (const { id, ...entry } of srd.entries) {
+    assert.deepEqual(problems(entry, entryType(entry.details.kind), id), []);
+  }
+});
+
+test("every kind and grant can start blank", () => {
+  for (const { value } of kinds) assert.equal(blankEntry(value, "x").details.kind, value);
+  for (const type of Object.keys(grant.cases)) {
+    const value = blankCase(grant, type);
+    assert.equal(value.type, type);
+    assert.equal(title(value, grant, (x) => x), grant.cases[type].label);
+  }
+});
+
+test("parts get unique IDs from their names, once", () => {
+  const entry = { id: "", name: "Entry", grants: [
+    { type: "resource", id: "", name: "Fire Pool" }, { type: "resource", id: "", name: "Fire pool!" },
+    { type: "action", id: "kept", name: "Renamed" },
+    { type: "choice", id: "", name: "", from: { type: "options", options: [{ id: "", name: "Élan" }] } },
+  ] };
+  assignIDs(entry, { onlyNamed: true });
+  assert.deepEqual(entry.grants.map((x) => x.id), ["fire-pool", "fire-pool-2", "kept", ""]);
+  assert.equal(entry.grants[3].from.options[0].id, "elan");
+  assignIDs(entry);
+  assert.equal(entry.grants[3].id, "part");
+  assert.equal(entry.id, "");
+});

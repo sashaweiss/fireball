@@ -1,0 +1,462 @@
+// Describes the content format, for `form.js` to build forms from. Each field
+// has a `key` in the JSON, a `label`, and a type. A field is hidden if `when`
+// says so, unless it already has a value.
+
+export const capitalize = (text) => text && text[0].toUpperCase() + text.slice(1);
+// "bonusAction" to "Bonus action".
+const words = (name) => capitalize(name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`));
+const options = (...values) => values.map((value) => ({ value, name: words(value) }));
+const named = (names) => Object.entries(names).map(([value, name]) => ({ value, name }));
+
+export const abilities = named({
+  str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma",
+});
+export const damageTypes = options(
+  "acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant",
+  "slashing", "thunder",
+);
+const statusConditions = options(
+  "blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed",
+  "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious",
+);
+const ranges = options("melee", "ranged");
+const weaponCategories = options("simple", "martial");
+const armorCategories = options("light", "medium", "heavy", "shield");
+const weaponProperties = [
+  ...options("ammunition", "finesse", "heavy", "light", "loading", "reach", "thrown"),
+  { value: "twoHanded", name: "Two-Handed" },
+];
+export const kinds = named({
+  weapon: "Weapon", armor: "Armor", gear: "Gear", variant: "Magic version of an item", spell: "Spell",
+  class: "Class", subclass: "Subclass", feature: "Feature", feat: "Feat", species: "Species", background: "Background",
+  rule: "Rule",
+});
+const itemKinds = ["weapon", "armor", "gear", "variant"];
+
+// MARK: Types
+
+const text = { is: "text" };
+const markdown = { is: "markdown" };
+const formula = { is: "formula" };
+const integer = { is: "integer" };
+const decimal = { is: "decimal" };
+const money = { is: "money" };
+const flag = { is: "flag" };
+const partID = { is: "partID" };
+const tags = { is: "picks", from: { source: "tags" } };
+const proficiency = { is: "pick", from: { source: "proficiencies" } };
+const proficiencies = { is: "picks", from: { source: "proficiencies" } };
+const stat = { is: "pick", from: { source: "stats" } };
+const roll = { is: "pick", from: { source: "rolls" } };
+const select = (choices) => ({ is: "select", options: choices });
+const checks = (choices) => ({ is: "checks", options: choices });
+const entry = (...only) => ({ is: "pick", from: { source: "entries", kinds: only } });
+const entries = (...only) => ({ is: "picks", from: { source: "entries", kinds: only } });
+const part = (kind) => ({ is: "pick", from: { source: "parts", kind } });
+const object = (...fields) => ({ is: "object", fields });
+// `of` is a function so that types can contain themselves.
+const list = (of, noun) => ({ is: "list", of, noun });
+// An object whose fields depend on `key`. All cases can have the common fields.
+const union = (key, cases, common = []) => ({ is: "union", key, cases, common });
+
+const field = (key, label, type, rest = {}) => ({ key, label, type, ...rest });
+const optional = (key, label, type, rest = {}) => field(key, label, type, { ...rest, optional: true });
+
+const id = field("id", "ID", partID);
+const name = field("name", "Name", text);
+const formulaHint = "Such as 2, 1d6, or prof + mod(str)";
+
+// MARK: Actions and choices
+
+const costs = list(() => object(
+  field("resource", "Uses", part("resources")),
+  field("amount", "Amount", formula, { initial: "1" }),
+  optional("maximumAmount", "Up to", formula, { hint: "If the player decides how much to spend" }),
+), "cost");
+
+const perExtra = optional("perExtra", "For each extra", formula, {
+  hint: "Added for each spell slot level above the spell's own, or use spent above the first",
+});
+
+const action = [
+  id, name,
+  field("activation", "Takes", select(named({
+    action: "An action", bonusAction: "A Bonus Action", reaction: "A Reaction", free: "No action", minutes: "Minutes or more",
+  })), { initial: "action" }),
+  field("costs", "Costs", costs),
+  optional("attack", "Attack roll", object(
+    field("kind", "Kind", select(options("weapon", "spell")), { initial: "weapon" }),
+    field("range", "Range", select(ranges), { initial: "melee" }),
+  )),
+  optional("save", "Saving throw", object(
+    field("ability", "Ability", select(abilities), { initial: "dex" }),
+    field("dc", "DC", formula, { hint: "Such as 15, spellDC, or 8 + prof + mod(str)" }),
+    field("isHalfOnSuccess", "Half damage on a success", flag),
+  )),
+  field("damage", "Damage", list(() => object(
+    field("amount", "Amount", formula),
+    optional("type", "Type", select(damageTypes)),
+    perExtra,
+  ), "damage")),
+  optional("healing", "Healing", object(
+    field("amount", "Amount", formula),
+    perExtra,
+    field("isTemporary", "Temporary Hit Points instead", flag),
+  )),
+  optional("roll", "Other dice", formula, { hint: "Such as a Bardic Inspiration die" }),
+  optional("effect", "Turns on", part("effects"), { hint: "An effect from this entry or another" }),
+  field("consumesItem", "Uses up the item", flag, { when: ({ kind }) => itemKinds.includes(kind) }),
+];
+
+const isSpellFilter = (value) => value.kind === "spell";
+const choiceSource = union("type", {
+  entries: {
+    label: "Features, feats, spells, or other entries",
+    fields: [
+      field("kind", "Kind", select(kinds), { initial: "feat", rerenders: true }),
+      field("tags", "Tagged with any of", tags, { hint: "Leave empty for all of them" }),
+      optional("minimumSpellLevel", "Lowest spell level", formula, { when: (_, value) => isSpellFilter(value) }),
+      optional("maximumSpellLevel", "Highest spell level", formula, { when: (_, value) => isSpellFilter(value) }),
+      optional("castingCosts", "Can be cast without a spell slot", costs, {
+        when: (_, value) => isSpellFilter(value), hint: "For these costs, or freely if there are none",
+      }),
+    ],
+  },
+  proficiencies: { label: "Proficiencies", fields: [field("proficiencies", "Any of", proficiencies)] },
+  expertise: { label: "Expertise in a proficiency they have", fields: [field("proficiencies", "Any of", proficiencies)] },
+  spellcastingAbility: {
+    label: "The ability for this entry's spells", fields: [field("abilities", "Any of", checks(abilities))],
+  },
+  abilityScores: {
+    label: "Ability score increases",
+    fields: [
+      field("abilities", "Any of", checks(abilities)),
+      field("maximumEach", "Most for each", integer, { initial: 2 }),
+      field("maximumScore", "Up to a score of", integer, { initial: 20 }),
+    ],
+  },
+  weaponMasteries: {
+    label: "Weapon masteries",
+    fields: [field("categories", "Categories", checks(weaponCategories)), optional("range", "Range", select(ranges))],
+  },
+  options: {
+    label: "A list of options",
+    fields: [field("options", "Options", list(() => option, "option"))],
+  },
+});
+
+// MARK: Grants
+
+// Levels only mean something here for these.
+const levelKinds = ["class", "subclass", "species", "feature"];
+const common = [
+  optional("level", "From level", integer, {
+    when: ({ kind }) => levelKinds.includes(kind),
+    hint: "In the class this comes from, or the character's level if it doesn't come from one",
+  }),
+  optional("classUse", "Applies to", select(named({ first: "A character's first class", additional: "Multiclassing into it" })), {
+    when: ({ kind }) => kind === "class", hint: "Leave empty for both",
+  }),
+];
+
+export const grant = union("type", {
+  modifier: {
+    label: "Change a number",
+    fields: [
+      field("stat", "Number", stat),
+      field("operation", "Change", select(named({ add: "Add", atLeast: "Raise to at least" })), { initial: "add" }),
+      field("amount", "Amount", formula, { hint: formulaHint }),
+      optional("maximum", "Up to", integer, { hint: "Adding stops at this total" }),
+      field("conditions", "Only while", checks(options("wearingArmor", "notWearingArmor", "notWearingHeavyArmor", "notUsingShield"))),
+    ],
+  },
+  proficiency: { label: "Proficiency", fields: [field("proficiency", "In", proficiency)] },
+  expertise: { label: "Expertise", fields: [field("proficiency", "In", proficiency)] },
+  resistance: { label: "Resistance", fields: [field("damageType", "To", select(damageTypes))] },
+  immunity: { label: "Immunity to damage", fields: [field("damageType", "To", select(damageTypes))] },
+  conditionImmunity: { label: "Immunity to a condition", fields: [field("condition", "To", select(statusConditions))] },
+  rollMode: {
+    label: "Advantage or Disadvantage",
+    fields: [
+      field("mode", "Mode", select(options("advantage", "disadvantage")), { initial: "advantage" }),
+      field("on", "On", roll),
+      optional("note", "When", text, { hint: "Leave empty for always. If set, the sheet only shows a reminder" }),
+    ],
+  },
+  rollBonus: {
+    label: "Extra dice on a d20 roll",
+    fields: [
+      field("on", "On", roll), field("amount", "Amount", formula, { hint: "Such as 1d4" }),
+      optional("note", "When", text, { hint: "Leave empty for always" }),
+    ],
+  },
+  hitDamage: {
+    label: "Extra damage on a hit",
+    fields: [
+      field("amount", "Amount", formula, { hint: formulaHint }),
+      optional("damageType", "Type", select(damageTypes), { hint: "Leave empty for the weapon's own" }),
+      optional("range", "Only for", select(ranges)),
+      optional("note", "When", text, { hint: "Leave empty for always" }),
+    ],
+  },
+  unarmedStrike: {
+    label: "Better Unarmed Strikes",
+    fields: [
+      field("damage", "Damage", formula, { hint: "Before the ability modifier" }),
+      field("abilities", "Can also use", checks(abilities)),
+    ],
+  },
+  weaponAbility: {
+    label: "Better attacks with some weapons",
+    fields: [
+      field("weapons", "Weapons", list(() => object(
+        optional("category", "Category", select(weaponCategories)),
+        optional("range", "Range", select(ranges)),
+        optional("property", "Property", select(weaponProperties)),
+      ), "kind of weapon"), { hint: "Leave empty for all weapons" }),
+      field("abilities", "Can also use", checks(abilities)),
+      optional("damage", "Can roll this for damage", formula),
+    ],
+  },
+  resource: {
+    label: "Limited uses",
+    fields: [
+      id, name,
+      field("maximum", "Maximum", formula, { hint: formulaHint, initial: "1" }),
+      field("recovery", "Regained", list(() => object(
+        field("on", "On", select(named({
+          shortRest: "A Short Rest", longRest: "A Long Rest", dawn: "Dawn", initiative: "Rolling Initiative",
+        })), { initial: "longRest" }),
+        optional("amount", "Amount", formula, { hint: "Leave empty for all" }),
+        optional("level", "From level", integer, { when: ({ kind }) => levelKinds.includes(kind) }),
+      ), "way to regain them")),
+    ],
+  },
+  action: { label: "Action", fields: action },
+  effect: {
+    label: "Effect that can be on or off",
+    fields: [id, name, field("grants", "While it's on", list(() => grant, "benefit"))],
+  },
+  spell: {
+    label: "Cast a spell without a spell slot",
+    fields: [
+      id,
+      field("spell", "Spell", entry("spell")),
+      field("costs", "Costs", costs, { hint: "Free if there are none" }),
+      optional("ability", "Ability", select(abilities), { hint: "Leave empty for this entry's usual one" }),
+      optional("castingLevel", "Cast at level", formula, { hint: "Leave empty for the spell's own" }),
+      optional("dc", "Save DC", formula, { hint: "For items with their own" }),
+      optional("attackBonus", "Attack bonus", formula, { hint: "For items with their own" }),
+    ],
+  },
+  entry: {
+    label: "A feature, feat, or prepared spell",
+    fields: [field("entry", "Entry", entry("feature", "feat", "spell"))],
+  },
+  choice: {
+    label: "Choice for the player",
+    fields: [
+      id, name,
+      field("count", "How many", formula, { initial: "1" }),
+      field("from", "Choose from", choiceSource, { initial: { type: "options" } }),
+    ],
+  },
+}, common);
+
+const option = object(id, name, field("grants", "What it gives", list(() => grant, "benefit")));
+
+// MARK: Details
+
+const itemFields = [
+  optional("costInCopper", "Price in GP", money),
+  optional("weight", "Weight in pounds", decimal),
+  optional("rarity", "Rarity", select(options("common", "uncommon", "rare", "veryRare", "legendary", "artifact")), {
+    hint: "Leave empty if it isn't magic",
+  }),
+  field("requiresAttunement", "Requires attunement", flag),
+];
+const item = field("item", "", { ...object(...itemFields), isPlain: true });
+const magicBonus = optional("magicBonus", "Magic bonus", integer);
+const spellcasting = optional("spellcasting", "Spellcasting", object(
+  field("ability", "Ability", select(abilities), { initial: "int" }),
+  field("slots", "Spell slots", select(named({
+    full: "Full, like a Wizard", half: "Half, like a Paladin", third: "A third", pact: "Pact Magic, like a Warlock",
+  })), { initial: "full" }),
+), { hint: "Which spells it can prepare is up to its choices" });
+const startingEquipment = field("startingEquipment", "Starting equipment", list(() => object(
+  field("items", "Items", list(() => object(
+    field("item", "Item", entry("weapon", "armor", "gear")),
+    field("quantity", "Quantity", integer, { initial: 1 }),
+  ), "item")),
+  field("copper", "Money in GP", money, { initial: 0 }),
+  optional("note", "Anything else", text, { hint: "Such as an instrument of their choice" }),
+), "option"), { hint: "The player picks one" });
+
+const details = {
+  weapon: [
+    field("category", "Category", select(weaponCategories), { initial: "simple" }),
+    field("range", "Range", select(ranges), { initial: "melee" }),
+    field("damage", "Damage", { ...object(
+      field("amount", "Damage", formula, { hint: "Such as 1d8, without the ability modifier" }),
+      field("type", "Damage type", select(damageTypes), { initial: "slashing" }),
+    ), isPlain: true }),
+    optional("versatileDamage", "Two-handed damage", formula, { hint: "For Versatile weapons" }),
+    field("properties", "Properties", checks(weaponProperties)),
+    optional("distance", "Has a range in feet", object(
+      field("normal", "Normal range", integer), field("long", "Long range", integer),
+    )),
+    optional("mastery", "Mastery", { is: "pick", from: { source: "entries", kinds: ["rule"], tag: "weapon-mastery" } }),
+    magicBonus, item,
+  ],
+  armor: [
+    field("category", "Category", select(armorCategories), { initial: "light" }),
+    field("armorClass", "Armor Class", integer, { initial: 11, hint: "Before Dexterity, or a shield's bonus" }),
+    optional("strengthRequirement", "Strength requirement", integer),
+    field("hasStealthDisadvantage", "Disadvantage on Stealth", flag),
+    magicBonus, item,
+  ],
+  gear: itemFields,
+  variant: [
+    field("bases", "Which items it can be", { ...object(
+      field("kind", "A version of", select(named({ weapon: "Weapons", armor: "Armor" })), { initial: "weapon", rerenders: true }),
+      optional("range", "Range", select(ranges), { when: (_, value) => value.kind === "weapon", hint: "Leave empty for both" }),
+      field("armorCategories", "Categories", checks(armorCategories), {
+        when: (_, value) => value.kind === "armor", hint: "Leave empty for all",
+      }),
+      field("items", "Only these", entries("weapon", "armor"), { hint: "Leave empty for all that match" }),
+    ), isPlain: true }),
+    magicBonus, item,
+  ],
+  spell: [
+    field("level", "Level", integer, { initial: 1, hint: "0 for a cantrip" }),
+    field("school", "School", select(options(
+      "abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation",
+    )), { initial: "evocation" }),
+    field("castingTime", "Casting time", text, { initial: "Action" }),
+    field("range", "Range", text, { initial: "60 feet" }),
+    field("duration", "Duration", text, { initial: "Instantaneous" }),
+    field("isVerbal", "Verbal", flag), field("isSomatic", "Somatic", flag),
+    optional("material", "Material", text),
+    field("isConcentration", "Concentration", flag), field("isRitual", "Ritual", flag),
+  ],
+  class: [
+    field("hitDie", "Sides of its Hit Point Die", integer, { initial: 8 }),
+    field("primaryAbilities", "Primary abilities", checks(abilities)),
+    field("needsAllPrimaryAbilities", "Multiclassing needs all of them", flag),
+    spellcasting, startingEquipment,
+  ],
+  subclass: [field("class", "Class", entry("class")), spellcasting],
+  species: [
+    field("sizes", "Sizes", checks(options("small", "medium")), { initial: ["medium"], hint: "The player picks if there are several" }),
+    field("speed", "Speed in feet", integer, { initial: 30 }),
+  ],
+  background: [startingEquipment],
+  feat: [field("isRepeatable", "Can be taken more than once", flag)],
+  feature: [],
+  rule: [],
+};
+
+// The form for one kind of entry.
+export function entryType(kind) {
+  return object(
+    name,
+    field("text", "Description", markdown),
+    field("details", "", { ...object(...details[kind]), isPlain: true }),
+    field("grants", "What it does", list(() => grant, "benefit"), {
+      hint: "What the sheet works out for the player",
+    }),
+    field("isFullyAutomated", "The list above covers everything in the description", flag, {
+      initial: true, hint: "If not, the sheet reminds the player to apply the rest",
+    }),
+    field("scaling", "Values that change with level", list(() => object(
+      id, name, field("values", "Values", { is: "levels" }),
+    ), "value"), { hint: "Like a column in a class table. Formulas can use them" }),
+    field("tags", "Tags", tags, { hint: "These put it in lists that choices offer, such as wizard-spell" }),
+  );
+}
+
+// MARK: Values
+
+// What a new field starts as.
+export function blank(type) {
+  switch (type.is) {
+    case "object": return blankFields(type.fields);
+    case "list": case "picks": case "checks": return [];
+    case "levels": return {};
+    case "flag": return false;
+    case "partID": return "";
+    default: return undefined;
+  }
+}
+
+function blankFields(fields) {
+  const value = {};
+  for (const { key, type, initial, optional: isOptional } of fields) {
+    const start = initial?.type && type.is === "union" ? blankCase(type, initial.type)
+      : structuredClone(initial) ?? (isOptional ? undefined : blank(type));
+    if (start !== undefined) value[key] = start;
+  }
+  return value;
+}
+
+export function blankCase(type, name) {
+  return { [type.key]: name, ...blankFields(type.cases[name].fields) };
+}
+
+export function blankEntry(kind, entryID) {
+  const { details: detailFields, ...rest } = blank(entryType(kind));
+  return { id: entryID, name: "", text: "", ...rest, details: { kind, ...detailFields } };
+}
+
+// Gives every part that has no ID yet one made from its name. IDs never change
+// after that, since formulas and other entries can refer to them.
+export function assignIDs(entry, { onlyNamed = false } = {}) {
+  const parts = [];
+  const visit = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (!Array.isArray(value) && value !== entry && typeof value.id === "string") parts.push(value);
+    Object.values(value).forEach((child) => visit(child));
+  };
+  visit(entry);
+  const used = new Set(parts.map((x) => x.id));
+  for (const x of parts) {
+    if (x.id || (onlyNamed && !x.name)) continue;
+    const base = (x.name ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "part";
+    let candidate = base;
+    for (let n = 2; used.has(candidate); n++) candidate = `${base}-${n}`;
+    used.add(candidate);
+    x.id = candidate;
+  }
+}
+
+// MARK: Titles
+
+// A line that describes a grant or another list item. `names` looks up what
+// IDs are called.
+export function title(value, type, names) {
+  const join = (...parts) => parts.filter((x) => x !== undefined && x !== "").join(" ");
+  const summary = () => {
+    switch (value.type) {
+      case "modifier": {
+        const change = value.operation === "atLeast" ? "at least" : /^[-−]/.test(value.amount ?? "") ? "" : "+";
+        return value.stat && `${names(value.stat)} ${change}${change.length > 1 ? " " : ""}${value.amount ?? ""}`;
+      }
+      case "proficiency": return value.proficiency && `Proficiency: ${names(value.proficiency)}`;
+      case "expertise": return value.proficiency && `Expertise: ${names(value.proficiency)}`;
+      case "resistance": return value.damageType && `Resistance to ${value.damageType}`;
+      case "immunity": return value.damageType && `Immunity to ${value.damageType}`;
+      case "conditionImmunity": return value.condition && `Immunity to ${value.condition}`;
+      case "rollMode": return value.on && join(capitalize(value.mode), "on", names(value.on), value.note && `(${value.note})`);
+      case "rollBonus": return value.on && join(`+${value.amount ?? ""}`, "on", names(value.on), value.note && `(${value.note})`);
+      case "hitDamage": return value.amount && join("Hits deal", value.amount, "extra", value.damageType, "damage");
+      case "unarmedStrike": return value.damage && `Unarmed Strikes deal ${value.damage}`;
+      case "spell": return value.spell && `Cast ${names(value.spell)}`;
+      case "entry": return value.entry && names(value.entry);
+      case "resource": case "action": case "effect": case "choice": return value.name && `${capitalize(value.type)}: ${value.name}`;
+      default: return value.name;
+    }
+  };
+  const label = type.is === "union" ? type.cases[value[type.key]].label : "New";
+  return join(value.level && `Level ${value.level}:`, summary() || label,
+    value.classUse && (value.classUse === "first" ? "(first class)" : "(multiclassing)"));
+}
