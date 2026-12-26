@@ -204,7 +204,7 @@ export async function buildPage(id) {
     const element = (control) => h("fieldset", { class: "choice" },
       h("legend", {}, item.name, progress),
       item.source.name !== item.name && h("p", { class: "muted small" }, item.source.name), control);
-    if (!item.options.length) return element(h("p", { class: "muted small" }, "There's nothing to pick yet. You can make something in Content."));
+    if (!item.options.length) return element(h("p", { class: "muted small" }, "There's nothing to pick yet."));
     if (item.maximumEach > 1) return element(counters(item, answer));
     if (item.options.length > listLimit) return element(searchable(item, answer));
     const clear = item.count === 1 && item.answer.length > 0 && h("button", {

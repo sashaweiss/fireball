@@ -471,7 +471,7 @@ struct Action: Codable, Equatable, Sendable {
     struct Healing: Codable, Equatable, Sendable {
         var amount: Formula
         var perExtra: Formula?
-        /// Gives Temporary Hit Points instead.
+        /// Gives temporary hit points instead.
         var isTemporary: Bool
 
         init(from decoder: Decoder) throws {

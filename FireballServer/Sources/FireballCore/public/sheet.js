@@ -10,7 +10,7 @@ import { rollAmount, rollTest } from "./tray.js";
 const activationNames = {
   action: "Action", bonusAction: "Bonus Action", reaction: "Reaction", free: "No action", minutes: "Takes minutes",
 };
-const triggerNames = { shortRest: "Short Rest", longRest: "Long Rest", dawn: "dawn", initiative: "Initiative roll" };
+const triggerNames = { shortRest: "short rest", longRest: "long rest", dawn: "dawn", initiative: "initiative roll" };
 
 // A number that shows what it's made of on hover or focus.
 function value({ total, parts }, { text = String(total), label, onclick, rollMode } = {}) {
@@ -140,7 +140,7 @@ export async function sheetPage(id) {
   function askForHealing(title, amount, submit) {
     showDialog(title, (close) => {
       const input = h("input", {
-        type: "number", min: 0, value: Math.max(0, rollAmount(title, amount)?.total ?? 0), "aria-label": "Hit Points regained",
+        type: "number", min: 0, value: Math.max(0, rollAmount(title, amount)?.total ?? 0), "aria-label": "Hit points regained",
       });
       return h("form", {
         onsubmit: async (event) => {
@@ -148,7 +148,7 @@ export async function sheetPage(id) {
           if (await submit(Number(input.value))) close();
         },
       },
-      h("label", { class: "field" }, `Rolled ${amount}. Hit Points regained:`, input),
+      h("label", { class: "field" }, `Rolled ${amount}. Hit points regained:`, input),
       h("button", { type: "submit", class: "primary" }, "Apply"));
     });
   }
@@ -157,12 +157,12 @@ export async function sheetPage(id) {
     const constitution = sheet.abilities.find((x) => x.id === "con").modifier;
     showDialog("Short Rest", (close) => {
       const counts = {};
-      const healing = h("input", { type: "number", min: 0, value: 0, "aria-label": "Hit Points regained" });
+      const healing = h("input", { type: "number", min: 0, value: 0, "aria-label": "Hit points regained" });
       const spend = (c, label) => {
         const left = c.level - c.hitDiceUsed - (counts[c.id] ?? 0);
         if (left < 1) return;
         const amount = `1d${c.hitDie} ${constitution < 0 ? "-" : "+"} ${Math.abs(constitution)}`;
-        const { total } = rollAmount("Hit Point Die", amount);
+        const { total } = rollAmount("Hit Die", amount);
         counts[c.id] = (counts[c.id] ?? 0) + 1;
         healing.value = Number(healing.value) + Math.max(1, total);
         label.textContent = `${left - 1} left`;
@@ -174,20 +174,20 @@ export async function sheetPage(id) {
           if (await change("rest", body)) close();
         },
       },
-      h("p", {}, "Spend Hit Point Dice to regain Hit Points."),
+      h("p", {}, "Spend Hit Dice to regain hit points."),
       sheet.classes.map((c) => {
         const label = h("span", { class: "muted" }, `${c.level - c.hitDiceUsed} left`);
         return h("p", { class: "row" },
           h("button", { type: "button", onclick: () => spend(c, label) }, `Roll 1d${c.hitDie} (${c.name})`), label);
       }),
-      h("label", { class: "field" }, "Hit Points regained:", healing),
+      h("label", { class: "field" }, "Hit points regained:", healing),
       h("button", { type: "submit", class: "primary" }, "Finish Short Rest"));
     });
   }
 
   function longRest() {
     showDialog("Long Rest", (close) => [
-      h("p", {}, "Regain all Hit Points, Hit Point Dice, and spell slots, and lose any temporary Hit Points. "
+      h("p", {}, "Regain all hit points and spell slots, and half of your Hit Dice (at least one). Lose any temporary hit points. "
         + "Features that recharge on a rest do so, and effects end."),
       h("button", {
         type: "button", class: "primary",
@@ -384,7 +384,7 @@ export async function sheetPage(id) {
         picked && h("button", {
           type: "button", disabled: !picked.isAvailable, "aria-label": `Cast ${spell.name}`,
           "data-key": `cast-${spell.id}`, onclick: cast,
-        }, "Cast")),
+        }, spell.castings.length === 1 && picked.id === "ritual" ? "Cast as ritual" : "Cast")),
       picked?.actions.map((action) => (action.toHit || action.save || action.damage.length || action.healing) && h("div", { class: "row small" },
         picked.actions.length > 1 && h("span", { class: "muted" }, action.name),
         action.toHit && value(action.toHit, {
@@ -449,7 +449,7 @@ export async function sheetPage(id) {
 
   function resources() {
     const dice = sheet.classes.map((c) => h("li", { class: "row" },
-      h("span", { class: "grow" }, `Hit Point Dice (d${c.hitDie})`), h("span", {}, `${c.level - c.hitDiceUsed} / ${c.level}`)));
+      h("span", { class: "grow" }, `Hit Dice (d${c.hitDie})`), h("span", {}, `${c.level - c.hitDiceUsed} / ${c.level}`)));
     const recovery = (resource) => resource.recovery.map((x) =>
       `${x.amount ?? "all"} on a ${triggerNames[x.on]}`.replace("on a dawn", "at dawn")).join(", ");
     return (sheet.resources.length > 0 || dice.length > 0) && section("Resources", "resources", h("ul", {},

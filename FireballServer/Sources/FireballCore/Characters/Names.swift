@@ -87,7 +87,7 @@ extension Stat {
         switch self {
         case .armorClass: "Armor Class"
         case .armorClassBase: "Armor Class without shields or bonuses"
-        case .hitPointMaximum: "Hit Point maximum"
+        case .hitPointMaximum: "Hit point maximum"
         case .initiative: "Initiative"
         case .spellAttack: "Spell attack rolls"
         case .spellSaveDC: "Spell save DC"

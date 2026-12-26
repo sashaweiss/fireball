@@ -65,7 +65,7 @@ enum CharacterChange: Sendable {
         }
 
         let kind: Kind
-        /// Hit Point Dice spent during a Short Rest, by class.
+        /// Hit Dice spent during a short rest, by class.
         let hitDice: [EntryID: Int]?
         /// What the player rolled with them.
         let healing: Int?
@@ -464,14 +464,14 @@ enum CharacterChange: Sendable {
         switch change.kind {
         case .short:
             guard sheet.hitPoints.current > 0 else {
-                throw Rejection("you need at least 1 Hit Point to rest")
+                throw Rejection("you need at least 1 hit point to rest")
             }
             for (id, count) in change.hitDice ?? [:] {
                 guard let summary = sheet.classes.first(where: { $0.id == id }) else {
                     throw Rejection("no such class")
                 }
                 guard (0...summary.level - summary.hitDiceUsed).contains(count) else {
-                    throw Rejection("not enough Hit Point Dice left")
+                    throw Rejection("not enough Hit Dice left")
                 }
                 character.hitDiceUsed[id] = summary.hitDiceUsed + count
             }
@@ -482,7 +482,7 @@ enum CharacterChange: Sendable {
             triggers = [.shortRest]
         case .long:
             guard sheet.hitPoints.current > 0 else {
-                throw Rejection("you need at least 1 Hit Point to rest")
+                throw Rejection("you need at least 1 hit point to rest")
             }
             character.damageTaken = 0
             character.temporaryHitPoints = 0

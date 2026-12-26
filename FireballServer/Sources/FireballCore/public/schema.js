@@ -102,7 +102,7 @@ const action = [
   optional("healing", "Healing", object(
     field("amount", "Amount", formula),
     perExtra,
-    field("isTemporary", "Temporary Hit Points instead", flag),
+    field("isTemporary", "Temporary hit points instead", flag),
   )),
   optional("roll", "Other dice", formula, { hint: "Such as a Bardic Inspiration die" }),
   optional("effect", "Turns on", part("effects"), { hint: "An effect from this entry or another" }),
@@ -253,7 +253,7 @@ export const grant = union("type", {
       field("maximum", "Maximum", formula, { hint: formulaHint, initial: "1" }),
       field("recovery", "Regained", list(() => object(
         field("on", "On", select(named({
-          shortRest: "A Short Rest", longRest: "A Long Rest", dawn: "Dawn", initiative: "Rolling Initiative",
+          shortRest: "A short rest", longRest: "A long rest", dawn: "Dawn", initiative: "Rolling initiative",
         })), { initial: "longRest" }),
         optional("amount", "Amount", formula, { hint: "Leave empty for all" }),
         optional("level", "From level", integer, { when: ({ kind }) => levelKinds.includes(kind) }),
@@ -378,7 +378,7 @@ const details = {
     field("isConcentration", "Concentration", flag), field("isRitual", "Ritual", flag),
   ],
   class: [
-    field("hitDie", "Sides of its Hit Point Die", integer, { initial: 8 }),
+    field("hitDie", "Sides of its Hit Die", integer, { initial: 8 }),
     field("primaryAbilities", "Primary abilities", checks(abilities)),
     field("needsAllPrimaryAbilities", "Multiclassing needs all of them", flag),
     spellcasting, startingEquipment,

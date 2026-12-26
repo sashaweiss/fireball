@@ -118,7 +118,7 @@ enum Details: Codable, Equatable, Sendable {
 
 /// Features and proficiencies are grants, not fields.
 struct CharacterClass: Codable, Equatable, Sendable {
-    /// Sides of the Hit Point Die.
+    /// Sides of the Hit Die.
     var hitDie: Int
     var primaryAbilities: [Ability]
     /// Whether multiclassing needs all of the primary abilities, not just one.
