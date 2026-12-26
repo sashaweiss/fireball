@@ -10,7 +10,7 @@ const limit = 200;
 
 export async function contentPage() {
   document.title = "Content · Fireball";
-  const { entries, problems } = await get("content");
+  const { entries, problems, attributions } = await get("content");
   const all = entries.map((x) => ({ ...x, note: describe(x) })).sort((a, b) => a.name.localeCompare(b.name));
   // Kept in the address, so that going back shows the same list.
   const saved = new URLSearchParams(location.search);
@@ -50,7 +50,8 @@ export async function contentPage() {
       h("strong", {}, "Some content couldn't be used"),
       h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, x.issues.map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; "))))),
     h("div", { class: "row filters" }, search, kind, source),
-    h("section", { class: "panel", "aria-label": "Entries" }, count, list));
+    h("section", { class: "panel", "aria-label": "Entries" }, count, list),
+    attributions.map((x) => h("p", { class: "muted small" }, `${x} Adapted for Fireball.`)));
 }
 
 // MARK: Editing

@@ -165,6 +165,8 @@ struct ContentAPITests {
     func listsContent() async throws {
         let entries = try #require(try await send("GET", "content").body["entries"] as? [[String: Any]])
         #expect(entries.count == ContentStore.srd.entries.count)
+        let attributions = try await send("GET", "content").body["attributions"] as? [String]
+        #expect(attributions?.count == 1 && attributions?[0].contains("Creative Commons") == true)
         let wind = entries.first { $0["id"] as? String == "srd:feature/second-wind" }
         #expect((wind?["resources"] as? [[String: String]])?.first?["id"] == "second-wind")
         let vocabulary = try await send("GET", "vocabulary").body

@@ -24,6 +24,8 @@ struct EntrySummary: Encodable {
 }
 
 struct ContentSummary: Encodable {
+    /// Credit that packs' licenses require.
+    let attributions: [String]
     let entries: [EntrySummary]
     let problems: [ContentProblem]
 
@@ -71,6 +73,7 @@ struct ContentSummary: Encodable {
                 )
             }
         }
+        attributions = content.packs.compactMap { $0.attribution }
         problems = content.problems
     }
 }
