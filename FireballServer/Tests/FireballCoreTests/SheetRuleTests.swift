@@ -79,6 +79,42 @@ struct SheetRuleTests {
     }
 
     @Test
+    func effectsCanComeFromOthers() throws {
+        let content = try content()
+        var cleric = try exampleFighter()
+        cleric.classes = [.init(id: EntryID(trusted: "srd:class/cleric"), level: 1)]
+        cleric.answers = [:]
+        cleric.grants = [try grant(#"{"type": "entry", "entry": "srd:spell/bane"}"#)]
+        func sheet() -> Sheet { Sheet.derive(character: cleric, content: content) }
+        let bane = try PartReference(string: "srd:spell/bane#bane-effect")
+        // Casting it doesn't affect the caster.
+        #expect(sheet().spells.contains { $0.id == bane.entry })
+        #expect(!sheet().effects.contains { $0.id == bane })
+        try CharacterChange.cast(.init(spell: #require(bane.entry), casting: "slot-1", healing: nil))
+            .apply(to: &cleric, content: content)
+        #expect(!sheet().effects.contains { $0.isActive } && cleric.activeEffects.isEmpty)
+
+        func set(_ effect: PartReference, isActive: Bool) throws {
+            try CharacterChange.setEffect(.init(effect: effect, isActive: isActive))
+                .apply(to: &cleric, content: content)
+        }
+        let exhaustion = try PartReference(string: "srd:rule/exhaustion#level-2")
+        let speed = sheet().speed.total
+        try set(bane, isActive: true)
+        try set(exhaustion, isActive: true)
+        #expect(sheet().effects.filter { $0.isApplied }.map { $0.id } == [bane, exhaustion])
+        #expect(sheet().abilities[0].saveMode.bonus?.string == "-1d4")
+        #expect(sheet().speed.total == speed / 2)
+        try CharacterChange.rest(.init(kind: .long, hitDice: nil, healing: nil))
+            .apply(to: &cleric, content: content)
+        #expect(cleric.appliedEffects == [exhaustion])
+        try set(exhaustion, isActive: false)
+        #expect(cleric.appliedEffects == nil && sheet().speed.total == speed)
+        let missing = try PartReference(string: "srd:spell/bane#nothing")
+        #expect(throws: CharacterChange.Rejection.self) { try set(missing, isActive: true) }
+    }
+
+    @Test
     func formulasCanUseEachSpeed() throws {
         let content = try content()
         var fighter = try exampleFighter()

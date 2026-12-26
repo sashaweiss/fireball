@@ -374,6 +374,20 @@ struct Effect: Codable, Equatable, Sendable {
     let id: PartID
     var name: String
     var grants: [LeveledGrant]
+    /// Whether it's for someone else, such as a target of Bane. The sheet leaves
+    /// it out unless the player says it's on them.
+    var isForOthers: Bool
+    /// Whether it lasts through a long rest, as a curse does.
+    var outlastsRest: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(PartID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        grants = try container.decodeList(.grants)
+        isForOthers = try container.decodeFlag(.isForOthers)
+        outlastsRest = try container.decodeFlag(.outlastsRest)
+    }
 }
 
 struct SpellGrant: Codable, Equatable, Sendable {

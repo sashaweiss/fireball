@@ -40,6 +40,14 @@ export class Catalog {
     return this.names.get(id) ?? id.replace(/^(tool|language)\./, "");
   }
 
+  // Every effect, with conditions first.
+  effects() {
+    const list = (entries) => entries.flatMap((entry) => entry.effects.map((x) => ({
+      value: `${entry.id}#${x.id}`, name: x.name, note: entry.kind === "rule" ? "Condition" : describe(entry) + (entry.name === x.name ? "" : `: ${entry.name}`),
+    }))).sort((a, b) => a.name.localeCompare(b.name));
+    return [...list(this.entries.filter((x) => x.kind === "rule")), ...list(this.entries.filter((x) => x.kind !== "rule"))];
+  }
+
   // The choices for a type's `from`. `parts` are those of the entry in a form.
   choices(from, parts = { resources: [], effects: [], choices: [] }) {
     switch (from.source) {

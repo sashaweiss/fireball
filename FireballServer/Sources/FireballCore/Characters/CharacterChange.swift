@@ -41,6 +41,7 @@ enum CharacterChange: Sendable {
     }
 
     struct SetEffect: Codable, Sendable {
+        /// One of the character's own, or any other to put on them.
         let effect: PartReference
         let isActive: Bool
     }
@@ -82,6 +83,8 @@ enum CharacterChange: Sendable {
     struct AddEquipment: Codable, Sendable {
         let items: [AddItem]
         let copper: Int
+        /// The class or background it's from.
+        let source: EntryID?
     }
 
     struct SetQuantity: Codable, Sendable {
@@ -181,10 +184,17 @@ enum CharacterChange: Sendable {
             try Self.cast(change, character: &character, content: content)
         case .setEffect(let change):
             let sheet = Sheet.derive(character: character, content: content)
-            guard sheet.effects.contains(where: { $0.id == change.effect }) else {
+            if sheet.effects.contains(where: { $0.id == change.effect && !$0.isApplied }) {
+                Self.set(effect: change.effect, isActive: change.isActive, character: &character)
+                return
+            }
+            guard !change.isActive || content.effect(change.effect) != nil else {
                 throw Rejection("no such effect")
             }
-            Self.set(effect: change.effect, isActive: change.isActive, character: &character)
+            var applied = character.appliedEffects ?? []
+            applied.removeAll { $0 == change.effect }
+            if change.isActive { applied.append(change.effect) }
+            character.appliedEffects = applied.isEmpty ? nil : applied
         case .setSpellSlots(let change):
             let sheet = Sheet.derive(character: character, content: content)
             let slots = sheet.spellSlots.first {
@@ -238,6 +248,9 @@ enum CharacterChange: Sendable {
                 try CharacterChange.addItem(item).apply(to: &character, content: content)
             }
             character.copper += change.copper
+            if let source = change.source, character.takenEquipment?.contains(source) != true {
+                character.takenEquipment = (character.takenEquipment ?? []) + [source]
+            }
         case .setQuantity(let change):
             try Self.check(change.quantity)
             let index = try Self.index(item: change.item, character: character)
@@ -486,7 +499,9 @@ enum CharacterChange: Sendable {
             recoverHitDice(classes: sheet.classes, character: &character)
             character.spellSlotsUsed = [:]
             character.pactSlotsUsed = 0
-            character.activeEffects = []
+            let lasting = Set(sheet.effects.filter { $0.outlastsRest }.map { $0.id })
+            character.activeEffects.removeAll { !lasting.contains($0) }
+            character.appliedEffects?.removeAll { !lasting.contains($0) }
             triggers = [.shortRest, .longRest]
         case .dawn:
             triggers = [.dawn]

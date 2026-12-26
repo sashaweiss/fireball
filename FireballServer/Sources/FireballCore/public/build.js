@@ -356,15 +356,26 @@ export async function buildPage(id) {
     ...picks.map((x) => (x.quantity > 1 ? `${x.quantity} × ${x.name}` : x.name)), copper > 0 && money(copper), note,
   ].filter(Boolean).join(", ");
 
+  // Taken before, but the player wants more.
+  const addingAgain = new Set();
+
   function equipmentPanel() {
     if (!equipment.length) return null;
     return panel("Starting equipment",
-      sheet.inventory.length > 0 && h("p", { class: "muted small" }, `Already carrying ${sheet.inventory.length} ${sheet.inventory.length === 1 ? "kind" : "kinds"} of items.`),
-      equipment.map((source) => [
-        h("h3", {}, source.name),
-        h("ul", { class: "plain-list" }, source.lines.map((line, index) => h("li", {}, equipmentLine(source, line, index)))),
-        h("button", { type: "button", "data-key": `take ${source.name}`, onclick: () => take(source) }, `Add ${source.name} equipment`),
-      ]));
+      equipment.map((source) => [h("h3", {}, source.name), character.takenEquipment?.includes(source.id) && !addingAgain.has(source.id)
+        ? h("div", { class: "row" },
+          h("p", { class: "grow" }, "✓ Added to the inventory"),
+          h("button", {
+            type: "button", "data-key": `again ${source.name}`, "data-next": `take ${source.name}`, "aria-label": `Add another copy of the ${source.name} equipment`,
+            onclick: () => { addingAgain.add(source.id); render(); },
+          }, "Add another copy…"))
+        : [
+          h("ul", { class: "plain-list" }, source.lines.map((line, index) => h("li", {}, equipmentLine(source, line, index)))),
+          sheet.inventory.length > 0 && h("p", { class: "muted small" }, "This adds to what's in the inventory, and doesn't replace any of it."),
+          h("button", {
+            type: "button", "data-key": `take ${source.name}`, "data-next": `again ${source.name}`, onclick: () => take(source),
+          }, `Add ${source.name} equipment`),
+        ]]));
   }
 
   function equipmentLine(source, line, index) {
@@ -387,7 +398,7 @@ export async function buildPage(id) {
   }
 
   let isTaking = false;
-  async function take({ name, lines }) {
+  async function take({ id: source, name, lines }) {
     if (isTaking) return;
     const isReady = lines.every((x) => x.selected !== undefined && eachPick(x.options[x.selected]).every((_, i) => x.picks[i]));
     if (!isReady) {
@@ -401,8 +412,9 @@ export async function buildPage(id) {
     const copper = picked.reduce((total, x) => total + (x.copper ?? 0), 0);
     const notes = picked.map((x) => x.note).filter(Boolean);
     isTaking = true;
-    const isTaken = await change("add-equipment", { items, copper });
+    const isTaken = await change("add-equipment", { items, copper, source });
     isTaking = false;
+    if (isTaken && addingAgain.delete(source)) render();
     if (isTaken) toast(notes.length ? `Added. Still to add: ${notes.join(", ")}` : "Added to the inventory");
   }
 

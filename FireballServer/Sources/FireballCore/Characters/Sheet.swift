@@ -145,6 +145,9 @@ struct Sheet: Encodable, Sendable {
         let name: String
         let source: Reference
         let isActive: Bool
+        /// Whether it isn't the character's own, so it's only here while it's on.
+        let isApplied: Bool
+        let outlastsRest: Bool
     }
 
     struct Spell: Encodable, Sendable {

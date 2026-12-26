@@ -180,6 +180,8 @@ struct SheetBuilder {
                     name: $0.effect.name,
                     source: Sheet.Reference(id: $0.owner.entry.id, name: $0.owner.entry.name),
                     isActive: $0.isActive,
+                    isApplied: $0.isApplied,
+                    outlastsRest: $0.effect.outlastsRest,
                 )
             },
             spells: spells,
@@ -1003,7 +1005,7 @@ struct SheetBuilder {
             roll: action.roll.map { $0.evaluate(context: context) },
             effect: action.effect.map {
                 PartReference(entry: $0.entry ?? owner.entry.id, part: $0.part)
-            },
+            }.flatMap { content.effect($0)?.effect.isForOthers == true ? nil : $0 },
             consumesItem: action.consumesItem,
             isAvailable: canPay(costs),
         )

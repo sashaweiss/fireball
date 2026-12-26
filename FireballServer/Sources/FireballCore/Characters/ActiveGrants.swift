@@ -24,6 +24,14 @@ struct ActiveEntry: Sendable {
     }
 }
 
+struct ActiveEffect: Sendable {
+    let effect: Effect
+    let owner: ActiveEntry
+    let isActive: Bool
+    /// Whether it isn't the character's own.
+    let isApplied: Bool
+}
+
 /// What choices depend on that isn't known until the grants are, so it comes
 /// from following them once before.
 struct Preliminaries: Equatable {
@@ -50,7 +58,7 @@ struct ActiveGrants {
     /// Grants the character's level allows, except entries and choices, which
     /// are followed instead.
     private(set) var grants: [(grant: Grant, owner: ActiveEntry)] = []
-    private(set) var effects: [(effect: Effect, owner: ActiveEntry, isActive: Bool)] = []
+    private(set) var effects: [ActiveEffect] = []
     private(set) var choices: [Sheet.Choice] = []
     /// Spells the character can cast as Rituals without preparing them.
     private(set) var ritualSpells: [(spell: EntryID, owner: ActiveEntry)] = []
@@ -103,6 +111,7 @@ struct ActiveGrants {
         )
         entries.append(own)
         apply(grants: character.grants, owner: own)
+        for id in character.appliedEffects ?? [] { apply(effect: id) }
 
         let moved = choices.filter { $0.increase != nil }.flatMap { $0.answer }
         if Set(moved).count < moved.count {
@@ -114,6 +123,25 @@ struct ActiveGrants {
             // Picks may only seem not to fit because of what's missing.
             warnings.insert(missingWarning, at: 0)
         }
+    }
+
+    /// Something that others put on the character.
+    private mutating func apply(effect id: PartReference) {
+        guard let (effect, entry) = content.effect(id), !hasEffect(id) else { return }
+        let owner = ActiveEntry(
+            entry: entry,
+            source: entry.name,
+            choice: nil,
+            characterClass: nil,
+            level: character.level,
+            depth: 0,
+        )
+        effects.append(ActiveEffect(effect: effect, owner: owner, isActive: true, isApplied: true))
+        apply(grants: effect.grants, owner: owner.nested)
+    }
+
+    private func hasEffect(_ id: PartReference) -> Bool {
+        effects.contains { $0.owner.entry.id == id.entry && $0.effect.id == id.part }
     }
 
     private mutating func addMissing(id: EntryID) {
@@ -222,10 +250,14 @@ struct ActiveGrants {
                 grants.append((item.grant, owner))
             case .effect(let effect):
                 let id = PartReference(entry: owner.entry.id, part: effect.id)
-                guard !effects.contains(where: { $0.owner.entry.id == id.entry && $0.effect.id == id.part })
-                else { continue }
+                guard !effect.isForOthers, !hasEffect(id) else { continue }
                 let isActive = character.activeEffects.contains(id)
-                effects.append((effect, owner, isActive))
+                effects.append(ActiveEffect(
+                    effect: effect,
+                    owner: owner,
+                    isActive: isActive,
+                    isApplied: false,
+                ))
                 if isActive { apply(grants: effect.grants, owner: owner.nested) }
             case .spell(let spell):
                 grants.append((item.grant, owner))

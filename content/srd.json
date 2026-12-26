@@ -16504,7 +16504,8 @@
        "on": "attack",
        "amount": "-1d4"
       }
-     ]
+     ],
+     "isForOthers": true
     },
     {
      "type": "action",
@@ -16656,7 +16657,9 @@
        "on": "savingThrow.cha",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "effect",
@@ -16673,7 +16676,9 @@
        "on": "savingThrow.con",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -16701,7 +16706,9 @@
        "on": "savingThrow.dex",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -16729,7 +16736,9 @@
        "on": "savingThrow.int",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -16757,7 +16766,9 @@
        "on": "savingThrow.str",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -16785,7 +16796,9 @@
        "on": "savingThrow.wis",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -17940,7 +17953,9 @@
        "on": "abilityCheck.wis",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "effect",
@@ -17957,7 +17972,9 @@
        "on": "abilityCheck.str",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -17976,7 +17993,9 @@
        "on": "abilityCheck.cha",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -18000,7 +18019,9 @@
        "on": "abilityCheck.int",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -18024,7 +18045,9 @@
        "on": "abilityCheck.dex",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -18048,7 +18071,9 @@
        "on": "abilityCheck.con",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -19434,7 +19459,8 @@
        "on": "skill.perception",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true
     },
     {
      "type": "action",
@@ -19750,16 +19776,18 @@
       {
        "type": "modifier",
        "stat": "abilityScore.int",
-       "operation": "atLeast",
+       "operation": "set",
        "amount": "1"
       },
       {
        "type": "modifier",
        "stat": "abilityScore.cha",
-       "operation": "atLeast",
+       "operation": "set",
        "amount": "1"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -21200,6 +21228,36 @@
        "type": "rollMode",
        "on": "savingThrow.dex",
        "mode": "advantage"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "add",
+       "amount": "speed(walk)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "add",
+       "amount": "speed(fly)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "add",
+       "amount": "speed(climb)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "add",
+       "amount": "speed(swim)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "add",
+       "amount": "speed(burrow)"
       }
      ]
     },
@@ -21333,7 +21391,8 @@
        "on": "abilityCheck.cha",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true
     },
     {
      "type": "action",
@@ -22049,7 +22108,8 @@
        "on": "savingThrow.dex",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true
     },
     {
      "type": "action",
@@ -24099,7 +24159,9 @@
        "operation": "add",
        "amount": "-4"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -24392,7 +24454,9 @@
        "operation": "add",
        "amount": "-4"
       }
-     ]
+     ],
+     "isForOthers": true,
+     "outlastsRest": true
     },
     {
      "type": "effect",
@@ -24459,7 +24523,8 @@
        "on": "abilityCheck.cha",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "outlastsRest": true
     },
     {
      "type": "action",
@@ -25239,8 +25304,45 @@
        "stat": "armorClass",
        "operation": "add",
        "amount": "-2"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "add",
+       "amount": "-half(speed(walk) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "add",
+       "amount": "-half(speed(fly) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "add",
+       "amount": "-half(speed(climb) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "add",
+       "amount": "-half(speed(swim) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "add",
+       "amount": "-half(speed(burrow) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "savingThrow.dex",
+       "operation": "add",
+       "amount": "-2"
       }
-     ]
+     ],
+     "isForOthers": true
     },
     {
      "type": "action",
@@ -25252,26 +25354,6 @@
       "dc": "spellDC"
      },
      "effect": "slowed-effect"
-    },
-    {
-     "type": "effect",
-     "id": "slowed-effect-2",
-     "name": "Slowed",
-     "grants": [
-      {
-       "type": "modifier",
-       "stat": "armorClass",
-       "operation": "add",
-       "amount": "-2"
-      }
-     ]
-    },
-    {
-     "type": "action",
-     "id": "cast-2",
-     "name": "Slow",
-     "activation": "action",
-     "effect": "slowed-effect-2"
     }
    ],
    "isFullyAutomated": false
@@ -25844,7 +25926,8 @@
        "on": "abilityCheck.cha",
        "mode": "disadvantage"
       }
-     ]
+     ],
+     "isForOthers": true
     },
     {
      "type": "action",
@@ -42399,7 +42482,22 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "blinded",
+     "name": "Blinded",
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "attack"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/breaking-up-your-move",
@@ -42486,7 +42584,16 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "charmed",
+     "name": "Charmed",
+     "grants": [],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/combining-magical-effects",
@@ -42639,7 +42746,16 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "deafened",
+     "name": "Deafened",
+     "grants": [],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/death-saving-throws",
@@ -42783,7 +42899,283 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "level-1",
+     "name": "Exhaustion 1",
+     "isForOthers": true,
+     "outlastsRest": true,
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "abilityCheck.all"
+      }
+     ]
+    },
+    {
+     "type": "effect",
+     "id": "level-2",
+     "name": "Exhaustion 2",
+     "isForOthers": true,
+     "outlastsRest": true,
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "abilityCheck.all"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "add",
+       "amount": "-half(speed(walk) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "add",
+       "amount": "-half(speed(fly) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "add",
+       "amount": "-half(speed(climb) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "add",
+       "amount": "-half(speed(swim) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "add",
+       "amount": "-half(speed(burrow) + 1)"
+      }
+     ]
+    },
+    {
+     "type": "effect",
+     "id": "level-3",
+     "name": "Exhaustion 3",
+     "isForOthers": true,
+     "outlastsRest": true,
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "abilityCheck.all"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "add",
+       "amount": "-half(speed(walk) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "add",
+       "amount": "-half(speed(fly) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "add",
+       "amount": "-half(speed(climb) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "add",
+       "amount": "-half(speed(swim) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "add",
+       "amount": "-half(speed(burrow) + 1)"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "attack"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "savingThrow.all"
+      }
+     ]
+    },
+    {
+     "type": "effect",
+     "id": "level-4",
+     "name": "Exhaustion 4",
+     "isForOthers": true,
+     "outlastsRest": true,
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "abilityCheck.all"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "add",
+       "amount": "-half(speed(walk) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "add",
+       "amount": "-half(speed(fly) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "add",
+       "amount": "-half(speed(climb) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "add",
+       "amount": "-half(speed(swim) + 1)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "add",
+       "amount": "-half(speed(burrow) + 1)"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "attack"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "savingThrow.all"
+      }
+     ]
+    },
+    {
+     "type": "effect",
+     "id": "level-5",
+     "name": "Exhaustion 5",
+     "isForOthers": true,
+     "outlastsRest": true,
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "abilityCheck.all"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "attack"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "savingThrow.all"
+      }
+     ]
+    },
+    {
+     "type": "effect",
+     "id": "level-6",
+     "name": "Exhaustion 6",
+     "isForOthers": true,
+     "outlastsRest": true,
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "abilityCheck.all"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "attack"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "savingThrow.all"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "srd:rule/expenses",
@@ -42861,7 +43253,29 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "frightened",
+     "name": "Frightened",
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "attack",
+       "note": "while you can see what you fear"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "abilityCheck.all",
+       "note": "while you can see what you fear"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/gaining-inspiration",
@@ -42903,7 +43317,47 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "grappled",
+     "name": "Grappled",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "set",
+       "amount": "0"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/healing",
@@ -42996,7 +43450,16 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "incapacitated",
+     "name": "Incapacitated",
+     "grants": [],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/initiative",
@@ -43044,7 +43507,22 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "invisible",
+     "name": "Invisible",
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "advantage",
+       "on": "attack"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/jumping",
@@ -43302,7 +43780,47 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "paralyzed",
+     "name": "Paralyzed",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "set",
+       "amount": "0"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/passive-checks",
@@ -43323,7 +43841,99 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "petrified",
+     "name": "Petrified",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "resistance",
+       "damageType": "acid"
+      },
+      {
+       "type": "resistance",
+       "damageType": "bludgeoning"
+      },
+      {
+       "type": "resistance",
+       "damageType": "cold"
+      },
+      {
+       "type": "resistance",
+       "damageType": "fire"
+      },
+      {
+       "type": "resistance",
+       "damageType": "force"
+      },
+      {
+       "type": "resistance",
+       "damageType": "lightning"
+      },
+      {
+       "type": "resistance",
+       "damageType": "necrotic"
+      },
+      {
+       "type": "resistance",
+       "damageType": "piercing"
+      },
+      {
+       "type": "resistance",
+       "damageType": "poison"
+      },
+      {
+       "type": "resistance",
+       "damageType": "psychic"
+      },
+      {
+       "type": "resistance",
+       "damageType": "radiant"
+      },
+      {
+       "type": "resistance",
+       "damageType": "slashing"
+      },
+      {
+       "type": "resistance",
+       "damageType": "thunder"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/poisoned",
@@ -43335,7 +43945,27 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "poisoned",
+     "name": "Poisoned",
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "attack"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "abilityCheck.all"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/proficiency-bonus",
@@ -43356,7 +43986,22 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "prone",
+     "name": "Prone",
+     "grants": [
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "attack"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/racial-traits",
@@ -43428,7 +44073,57 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "restrained",
+     "name": "Restrained",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "attack"
+      },
+      {
+       "type": "rollMode",
+       "mode": "disadvantage",
+       "on": "savingThrow.dex"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/rituals",
@@ -43674,7 +44369,47 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "stunned",
+     "name": "Stunned",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "set",
+       "amount": "0"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/suffocating",
@@ -43806,7 +44541,47 @@
    "tags": [
     "condition"
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "unconscious",
+     "name": "Unconscious",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "set",
+       "amount": "0"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "set",
+       "amount": "0"
+      }
+     ],
+     "isForOthers": true
+    }
+   ]
   },
   {
    "id": "srd:rule/underwater-combat",

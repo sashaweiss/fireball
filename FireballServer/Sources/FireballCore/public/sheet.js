@@ -202,7 +202,9 @@ export async function sheetPage(id) {
   function longRest() {
     showDialog("Long Rest", (close) => [
       h("p", {}, "Regain all hit points and spell slots, and half of your Hit Dice (at least one). Lose any temporary hit points. "
-        + "Features that recharge on a rest do so, and effects end."),
+        + "Features that recharge on a rest do so, and effects end, except for those that last, such as curses and exhaustion."),
+      sheet.effects.some((x) => x.isActive && x.source.id === "srd:rule/exhaustion")
+        && h("p", {}, "With food and drink, your exhaustion drops by one level. Change it under Effects."),
       h("button", {
         type: "button", class: "primary",
         onclick: async () => { if (await change("rest", { kind: "long" })) close(); },
@@ -337,15 +339,33 @@ export async function sheetPage(id) {
   }
 
   function effects() {
-    return sheet.effects.length > 0 && section("Effects", "effects", h("ul", {}, sheet.effects.map((effect) =>
+    return section("Effects", "effects", sheet.effects.length > 0 && h("ul", {}, sheet.effects.map((effect) =>
       h("li", { class: "row" },
         h("span", { class: "grow" }, h("button", {
           type: "button", class: "link", onclick: () => openEntry(effect.source.id),
         }, effect.name)),
-        h("label", {}, h("input", {
+        effect.isApplied ? h("button", {
+          type: "button", "data-key": `effect-${effect.id}`, "data-next": "add-effect", "aria-label": `End ${effect.name}`,
+          onclick: () => change("effect", { effect: effect.id, isActive: false }),
+        }, "End") : h("label", {}, h("input", {
           type: "checkbox", checked: effect.isActive, "data-key": `effect-${effect.id}`, "aria-label": `${effect.name} active`,
           onchange: (event) => toggle(event, "effect", { effect: effect.id, isActive: event.target.checked }),
-        }), "On")))));
+        }), "On")))),
+    h("button", { type: "button", "data-key": "add-effect", onclick: addEffect }, "Add condition or effect"));
+  }
+
+  // For conditions, and what others do to the character.
+  async function addEffect() {
+    try {
+      const catalog = await Catalog.load();
+      const active = new Set(sheet.effects.filter((x) => x.isActive).map((x) => x.id));
+      pick("Add a condition or effect", {
+        choices: catalog.effects().filter((x) => !active.has(x.value)),
+        onPick: (x) => change("effect", { effect: x.value, isActive: true }),
+      });
+    } catch (error) {
+      toast(error.message);
+    }
   }
 
   // MARK: Spells

@@ -81,6 +81,14 @@ struct Content: Sendable {
     }
 
     /// The entry as its pack has it, without any edit.
+    func effect(_ reference: PartReference) -> (effect: Effect, entry: Entry)? {
+        guard let entry = reference.entry.flatMap({ entries[$0] }) else { return nil }
+        return entry.allGrants.lazy.compactMap { grant in
+            guard case .effect(let effect) = grant else { return nil }
+            return effect.id == reference.part ? (effect, entry) : nil
+        }.first
+    }
+
     func original(id: EntryID) -> Entry? {
         for pack in packs {
             if let entry = pack.entries.first(where: { $0.id == id }) { return entry }

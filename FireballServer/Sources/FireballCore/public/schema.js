@@ -273,7 +273,12 @@ export const grant = union("type", {
   action: { label: "Action", fields: action },
   effect: {
     label: "Effect that can be on or off",
-    fields: [id, name, field("grants", "While it's on", list(() => grant, "benefit"))],
+    fields: [id, name, field("grants", "While it's on", list(() => grant, "benefit")),
+      field("isForOthers", "Only for other creatures", flag, {
+        hint: "Such as Bane. Using it doesn't affect the character, but they can add it if someone else uses it on them",
+      }),
+      field("outlastsRest", "Lasts through a long rest", flag),
+    ],
   },
   spell: {
     label: "Cast a spell without a spell slot",

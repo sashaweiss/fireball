@@ -33,6 +33,8 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     var answers: [ChoiceKey: [String]]
     var inventory: [InventoryItem]
     var copper: Int
+    /// The class and background whose starting equipment was added.
+    var takenEquipment: [EntryID]?
     /// The player's own adjustments, for anything the rules content misses.
     var grants: [LeveledGrant]
     var notes: String
@@ -45,8 +47,10 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     /// By spell level.
     var spellSlotsUsed: [Int: Int]
     var pactSlotsUsed: Int
-    /// Effects that are on.
+    /// The character's own effects that are on.
     var activeEffects: [PartReference]
+    /// Conditions, and effects that others put on the character.
+    var appliedEffects: [PartReference]?
 
     /// The chosen subrace of the character's race.
     func subrace(content: Content) -> Entry? {

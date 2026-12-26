@@ -222,9 +222,13 @@ struct CharacterAPITests {
 
     @Test
     func addsEquipmentTogether() async throws {
-        let body = #"{"items": [{"item": "srd:weapon/dagger", "quantity": 2}], "copper": 500}"#
+        let body = #"{"items": [{"item": "srd:weapon/dagger", "quantity": 2}], "copper": 500,"#
+            + #" "source": "srd:class/fighter"}"#
         let before = try await change("profile", #"{"copper": 100}"#)["inventory"] as? [Any]
         let sheet = try await change("add-equipment", body)
+        let file = await send("GET", "characters/\(fighter.id)/file")
+        let character = try JSONDecoder().decode(PlayerCharacter.self, from: file.body)
+        #expect(character.takenEquipment == [EntryID(trusted: "srd:class/fighter")])
         #expect(sheet["copper"] as? Int == 600)
         #expect((sheet["inventory"] as? [Any])?.count == (before?.count ?? 0) + 1)
         let partly = #"{"items": [{"item": "srd:weapon/dagger", "quantity": 1},"#
