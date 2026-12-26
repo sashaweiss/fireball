@@ -229,6 +229,8 @@ struct RollModeGrant: Codable, Equatable, Sendable {
 
     var on: D20Test
     var mode: Mode
+    /// For attack rolls, only those that use this ability.
+    var ability: Ability?
     /// When it applies, as in "against being Frightened". The sheet shows it,
     /// but leaves applying it to the player. Nil means always.
     var note: String?
@@ -251,8 +253,22 @@ struct HitDamage: Codable, Equatable, Sendable {
     var damageType: DamageType?
     /// Nil for both.
     var range: AttackRange?
+    /// Only for attacks that use this ability.
+    var ability: Ability?
+    /// Whether it's for Unarmed Strikes too.
+    var includesUnarmed: Bool
     /// When it applies, if not always.
     var note: String?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        amount = try container.decode(Formula.self, forKey: .amount)
+        damageType = try container.decodeIfPresent(DamageType.self, forKey: .damageType)
+        range = try container.decodeIfPresent(AttackRange.self, forKey: .range)
+        ability = try container.decodeIfPresent(Ability.self, forKey: .ability)
+        includesUnarmed = try container.decodeFlag(.includesUnarmed)
+        note = try container.decodeIfPresent(String.self, forKey: .note)
+    }
 }
 
 /// Better Unarmed Strikes.
@@ -261,6 +277,15 @@ struct UnarmedStrike: Codable, Equatable, Sendable {
     var damage: Formula
     /// Can be used instead of Strength.
     var abilities: [Ability]
+    /// All of these have to be true.
+    var conditions: [Condition]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        damage = try container.decode(Formula.self, forKey: .damage)
+        abilities = try container.decodeList(.abilities)
+        conditions = try container.decodeList(.conditions)
+    }
 }
 
 /// Better attacks with some weapons, such as a Monk's.
@@ -284,12 +309,15 @@ struct WeaponAbility: Codable, Equatable, Sendable {
     var abilities: [Ability]
     /// Can be rolled instead of the weapon's own damage.
     var damage: Formula?
+    /// All of these have to be true.
+    var conditions: [Condition]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         weapons = try container.decodeList(.weapons)
         abilities = try container.decodeList(.abilities)
         damage = try container.decodeIfPresent(Formula.self, forKey: .damage)
+        conditions = try container.decodeList(.conditions)
     }
 }
 
@@ -382,6 +410,8 @@ struct Action: Codable, Equatable, Sendable {
 
         var kind: Kind
         var range: AttackRange
+        /// Replaces the character's own bonus, for items with a fixed one.
+        var bonus: Formula?
     }
 
     struct Save: Codable, Equatable, Sendable {

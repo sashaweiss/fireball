@@ -333,7 +333,8 @@ struct ActiveGrants {
             let minimum = filter.minimumSpellLevel?.evaluate(context: context).bonus ?? 0
             let maximum = filter.maximumSpellLevel?.evaluate(context: context).bonus ?? 9
             return options(content.entries.values.filter { entry in
-                guard filter.matches(entry) else { return false }
+                guard filter.matches(entry), entry.minimumLevel ?? 0 <= owner.level
+                else { return false }
                 return switch entry.details {
                 case .spell(let spell): spell.level >= minimum && spell.level <= maximum
                 case .subclass(let subclass): subclass.characterClass == owner.characterClass

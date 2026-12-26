@@ -42,6 +42,8 @@ struct Entry: Codable, Equatable, Sendable {
     var tags: [String]
     var scaling: [Scaling]
     var grants: [LeveledGrant]
+    /// The lowest level at which a choice offers this, as for `LeveledGrant`.
+    var minimumLevel: Int?
     /// False if the text has rules that the grants don't cover.
     var isFullyAutomated: Bool
 
@@ -66,6 +68,7 @@ struct Entry: Codable, Equatable, Sendable {
         tags = try container.decodeList(.tags)
         scaling = try container.decodeList(.scaling)
         grants = try container.decodeList(.grants)
+        minimumLevel = try container.decodeIfPresent(Int.self, forKey: .minimumLevel)
         isFullyAutomated = try container.decode(Bool.self, forKey: .isFullyAutomated)
     }
 

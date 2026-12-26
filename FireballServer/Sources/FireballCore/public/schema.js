@@ -87,6 +87,7 @@ const action = [
   optional("attack", "Attack roll", object(
     field("kind", "Kind", select(options("weapon", "spell")), { initial: "weapon" }),
     field("range", "Range", select(ranges), { initial: "melee" }),
+    optional("bonus", "Fixed bonus", formula, { hint: "Instead of the character's own" }),
   )),
   optional("save", "Saving throw", object(
     field("ability", "Ability", select(abilities), { initial: "dex" }),
@@ -159,6 +160,10 @@ const common = [
   }),
 ];
 
+const conditions = field("conditions", "Only while", checks(
+  options("wearingArmor", "notWearingArmor", "notWearingHeavyArmor", "notUsingShield"),
+));
+
 export const grant = union("type", {
   modifier: {
     label: "Change a number",
@@ -167,7 +172,7 @@ export const grant = union("type", {
       field("operation", "Change", select(named({ add: "Add", atLeast: "Raise to at least" })), { initial: "add" }),
       field("amount", "Amount", formula, { hint: formulaHint }),
       optional("maximum", "Up to", integer, { hint: "Adding stops at this total" }),
-      field("conditions", "Only while", checks(options("wearingArmor", "notWearingArmor", "notWearingHeavyArmor", "notUsingShield"))),
+      conditions,
     ],
   },
   proficiency: { label: "Proficiency", fields: [field("proficiency", "In", proficiency)] },
@@ -180,6 +185,7 @@ export const grant = union("type", {
     fields: [
       field("mode", "Mode", select(options("advantage", "disadvantage")), { initial: "advantage" }),
       field("on", "On", roll),
+      optional("ability", "Only attacks with", select(abilities)),
       optional("note", "When", text, { hint: "Leave empty for always. If set, the sheet only shows a reminder" }),
     ],
   },
@@ -196,6 +202,8 @@ export const grant = union("type", {
       field("amount", "Amount", formula, { hint: formulaHint }),
       optional("damageType", "Type", select(damageTypes), { hint: "Leave empty for the weapon's own" }),
       optional("range", "Only for", select(ranges)),
+      optional("ability", "Only attacks with", select(abilities)),
+      field("includesUnarmed", "Unarmed Strikes too", flag),
       optional("note", "When", text, { hint: "Leave empty for always" }),
     ],
   },
@@ -204,6 +212,7 @@ export const grant = union("type", {
     fields: [
       field("damage", "Damage", formula, { hint: "Before the ability modifier" }),
       field("abilities", "Can also use", checks(abilities)),
+      conditions,
     ],
   },
   weaponAbility: {
@@ -216,6 +225,7 @@ export const grant = union("type", {
       ), "kind of weapon"), { hint: "Leave empty for all weapons" }),
       field("abilities", "Can also use", checks(abilities)),
       optional("damage", "Can roll this for damage", formula),
+      conditions,
     ],
   },
   resource: {
@@ -371,6 +381,7 @@ export function entryType(kind) {
     field("scaling", "Values that change with level", list(() => object(
       id, name, field("values", "Values", { is: "levels" }),
     ), "value"), { hint: "Like a column in a class table. Formulas can use them" }),
+    optional("minimumLevel", "Minimum level", integer, { hint: "Choices don't offer it before this" }),
     field("tags", "Tags", tags, { hint: "These put it in lists that choices offer, such as wizard-spell" }),
   );
 }

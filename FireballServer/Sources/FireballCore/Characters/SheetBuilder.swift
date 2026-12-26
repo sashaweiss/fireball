@@ -103,7 +103,10 @@ struct SheetBuilder {
                 abilityValue(.dex),
                 stats: [.initiative, .abilityCheck(.dex), .abilityCheck(nil)],
             ),
-            initiativeMode: rollMode([.initiative, .abilityCheck(.dex), .abilityCheck(nil)]),
+            initiativeMode: rollMode(
+                [.initiative, .abilityCheck(.dex), .abilityCheck(nil)],
+                disadvantages: armorDisadvantages(ability: .dex),
+            ),
             speed: speed(),
             otherSpeeds: Movement.allCases.filter { $0 != .walk }.compactMap { movement in
                 let speed = modified(Sheet.Value(), stat: .speed(movement), order: [.atLeast, .add])
@@ -173,7 +176,8 @@ struct SheetBuilder {
         var context = context(owner: owner)
         var dc = Sheet.Value()
         dc.add("Base", 8 + proficiencyBonus + context.spellModifier)
-        context.spellSaveDC = modified(dc, stat: .spellSaveDC).total
+        // A class's own bonuses are only for its spells.
+        context.spellSaveDC = modified(dc, stats: [.spellSaveDC], spellsOf: owner).total
         return context
     }
 
@@ -211,13 +215,19 @@ struct SheetBuilder {
         }
     }
 
-    /// The modifiers to any of these stats that apply now.
-    private func modifiers(stats: [Stat]) -> [(modifier: Modifier, label: String, amount: Int)] {
+    /// The modifiers to any of these stats that apply now. With `spellsOf`,
+    /// leaves out those from classes other than that entry's.
+    private func modifiers(
+        stats: [Stat],
+        spellsOf spellOwner: ActiveEntry? = nil,
+    ) -> [(modifier: Modifier, label: String, amount: Int)] {
         active.grants.compactMap { grant, owner in
             guard
                 case .modifier(let modifier) = grant,
                 stats.contains(modifier.stat),
-                modifier.conditions.allSatisfy({ applies($0) })
+                modifier.conditions.allSatisfy({ applies($0) }),
+                spellOwner == nil || owner.characterClass == nil
+                || owner.characterClass == spellOwner?.characterClass
             else { return nil }
             let amount = modifier.amount.evaluate(context: context(owner: owner)).bonus
             return (modifier, owner.entry.name, amount)
@@ -238,9 +248,10 @@ struct SheetBuilder {
         _ value: Sheet.Value,
         stats: [Stat],
         order: [Modifier.Operation] = [.add, .atLeast],
+        spellsOf spellOwner: ActiveEntry? = nil,
     ) -> Sheet.Value {
         var value = value
-        let modifiers = modifiers(stats: stats)
+        let modifiers = modifiers(stats: stats, spellsOf: spellOwner)
         for operation in order {
             for (modifier, label, amount) in modifiers where modifier.operation == operation {
                 switch operation {
@@ -255,8 +266,13 @@ struct SheetBuilder {
         return value
     }
 
-    /// What affects a roll that counts as any of `tests`.
-    private func rollMode(_ tests: [D20Test], disadvantages: [String] = []) -> Sheet.RollMode {
+    /// What affects a roll that counts as any of `tests`. `ability` is the one
+    /// an attack uses.
+    private func rollMode(
+        _ tests: [D20Test],
+        ability: Ability? = nil,
+        disadvantages: [String] = [],
+    ) -> Sheet.RollMode {
         var modes: Set<RollModeGrant.Mode> = disadvantages.isEmpty ? [] : [.disadvantage]
         var notes = disadvantages
         var total = Amount()
@@ -265,7 +281,8 @@ struct SheetBuilder {
         }
         for (grant, owner) in active.grants {
             switch grant {
-            case .rollMode(let rollMode) where tests.contains(rollMode.on):
+            case .rollMode(let rollMode) where tests.contains(rollMode.on)
+                && (rollMode.ability == nil || rollMode.ability == ability):
                 if rollMode.note == nil { modes.insert(rollMode.mode) }
                 addNote(rollMode.mode.name, when: rollMode.note, owner: owner)
             case .rollBonus(let bonus) where tests.contains(bonus.on):
@@ -533,7 +550,7 @@ struct SheetBuilder {
         {
             speed = Sheet.Value(entry.name, species.speed)
         }
-        speed = modified(speed, stat: .speed(.walk))
+        speed = modified(speed, stat: .speed(.walk), order: [.atLeast, .add])
         let strength = scores[.str]?.total ?? 0
         if let armor = equippedArmor.first(where: {
             strength < $0.armor.strengthRequirement ?? 0
@@ -618,7 +635,8 @@ struct SheetBuilder {
         for (grant, owner) in active.grants {
             guard
                 case .weaponAbility(let grant) = grant,
-                grant.weapons.isEmpty || grant.weapons.contains(where: { $0.matches(weapon) })
+                grant.weapons.isEmpty || grant.weapons.contains(where: { $0.matches(weapon) }),
+                grant.conditions.allSatisfy({ applies($0) })
             else { continue }
             for option in grant.abilities where modifiers[option] ?? 0 > modifiers[ability] ?? 0 {
                 ability = option
@@ -637,6 +655,7 @@ struct SheetBuilder {
         var bonus = abilityValue(ability)
         if magicBonus != 0 { bonus.add(item.entry.name, magicBonus) }
         bonus = modified(bonus, stat: .weaponDamage(weapon.range))
+        let extraDamage = extraDamage(item: item, weapon: weapon, ability: ability)
 
         var disadvantages = armorDisadvantages(ability: ability)
         let heavyAbility: Ability = switch weapon.range {
@@ -660,14 +679,14 @@ struct SheetBuilder {
             name: item.name,
             entry: item.entry.id,
             toHit: toHit,
-            mode: rollMode([.attack], disadvantages: disadvantages),
+            mode: rollMode([.attack], ability: ability, disadvantages: disadvantages),
             criticalFrom: criticalFrom,
             damage: Sheet.Damage(
-                amount: damage + Amount(bonus: bonus.total),
+                amount: damage + Amount(bonus: bonus.total) + extraDamage.included,
                 type: weapon.damage.type,
                 perExtra: nil,
             ),
-            extraDamage: extraDamage(item: item, weapon: weapon),
+            extraDamage: extraDamage.separate,
             isTwoHanded: isTwoHanded,
             range: range,
             properties: weapon.properties.map { $0.name },
@@ -676,34 +695,53 @@ struct SheetBuilder {
         )
     }
 
-    private func extraDamage(item: CarriedItem, weapon: Weapon) -> [Sheet.ExtraDamage] {
-        active.grants.compactMap { grant, owner in
+    /// More damage on a hit, for a weapon or an Unarmed Strike. Plain amounts
+    /// of the same type that always apply are included in the attack's own.
+    private func extraDamage(
+        item: CarriedItem?,
+        weapon: Weapon?,
+        ability: Ability,
+    ) -> (included: Amount, separate: [Sheet.ExtraDamage]) {
+        var included = Amount()
+        var separate: [Sheet.ExtraDamage] = []
+        for (grant, owner) in active.grants {
             guard
                 case .hitDamage(let damage) = grant,
-                damage.range == nil || damage.range == weapon.range
-            else { return nil }
+                weapon != nil || damage.includesUnarmed,
+                damage.range == nil || damage.range == weapon?.range ?? .melee,
+                damage.ability == nil || damage.ability == ability
+            else { continue }
             switch owner.entry.details {
             // A weapon's own only counts for that weapon.
-            case .weapon, .variant: guard owner.entry.id == item.entry.id else { return nil }
+            case .weapon, .variant: guard owner.entry.id == item?.entry.id else { continue }
             default: break
             }
-            return Sheet.ExtraDamage(
+            let amount = damage.amount.evaluate(context: context(owner: owner))
+            if damage.damageType == nil, damage.note == nil, amount.dice.isEmpty {
+                included = included + amount
+                continue
+            }
+            separate.append(Sheet.ExtraDamage(
                 name: owner.entry.name,
                 damage: Sheet.Damage(
-                    amount: damage.amount.evaluate(context: context(owner: owner)),
-                    type: damage.damageType ?? weapon.damage.type,
+                    amount: amount,
+                    type: damage.damageType ?? weapon?.damage.type ?? .bludgeoning,
                     perExtra: nil,
                 ),
                 note: damage.note,
-            )
+            ))
         }
+        return (included, separate)
     }
 
     private func unarmedStrike() -> Sheet.Attack {
         var ability = Ability.str
         var damage = Amount(bonus: 1)
         for (grant, owner) in active.grants {
-            guard case .unarmedStrike(let strike) = grant else { continue }
+            guard
+                case .unarmedStrike(let strike) = grant,
+                strike.conditions.allSatisfy({ applies($0) })
+            else { continue }
             damage = strike.damage.evaluate(context: context(owner: owner))
             for option in strike.abilities where modifiers[option] ?? 0 > modifiers[ability] ?? 0 {
                 ability = option
@@ -711,7 +749,8 @@ struct SheetBuilder {
         }
         var toHit = abilityValue(ability)
         toHit.add("Proficiency", proficiencyBonus)
-        damage = damage + Amount(
+        let extraDamage = extraDamage(item: nil, weapon: nil, ability: ability)
+        damage = damage + extraDamage.included + Amount(
             bonus: modified(abilityValue(ability), stat: .unarmedDamage).total,
         )
         if damage.dice.isEmpty { damage.bonus = max(0, damage.bonus) }
@@ -719,10 +758,14 @@ struct SheetBuilder {
             name: "Unarmed Strike",
             entry: nil,
             toHit: modified(toHit, stat: .unarmedAttack),
-            mode: rollMode([.attack], disadvantages: armorDisadvantages(ability: ability)),
+            mode: rollMode(
+                [.attack],
+                ability: ability,
+                disadvantages: armorDisadvantages(ability: ability),
+            ),
             criticalFrom: criticalFrom,
             damage: Sheet.Damage(amount: damage, type: .bludgeoning, perExtra: nil),
-            extraDamage: [],
+            extraDamage: extraDamage.separate,
             isTwoHanded: false,
             range: "5 ft.",
             properties: ["Grapple or Shove DC \(8 + (modifiers[ability] ?? 0) + proficiencyBonus)"],
@@ -853,6 +896,9 @@ struct SheetBuilder {
     }
 
     private func toHit(attack: Action.Attack, context: FormulaContext) -> Sheet.Value {
+        if let bonus = attack.bonus {
+            return Sheet.Value("Fixed", bonus.evaluate(context: context).bonus)
+        }
         switch attack.kind {
         case .spell:
             var value = Sheet.Value("Spellcasting", context.spellModifier)

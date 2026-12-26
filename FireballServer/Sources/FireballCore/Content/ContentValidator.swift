@@ -63,6 +63,8 @@ struct ContentValidator {
         check(links: entry.text, path: "\(path).text")
         check(details: entry.details, entry: entry, path: "\(path).details")
 
+        if let level = entry.minimumLevel { check(level: level, path: "\(path).minimumLevel") }
+
         var partIDs: Set<PartID> = []
         for (index, scaling) in entry.scaling.enumerated() {
             let path = "\(path).scaling[\(index)]"
@@ -248,6 +250,12 @@ struct ContentValidator {
         if action.consumesItem, entry.details.item == nil {
             report("\(path).consumesItem", "only works for items")
         }
+        check(
+            formula: action.attack?.bonus,
+            use: .number,
+            entry: entry,
+            path: "\(path).attack.bonus",
+        )
         check(formula: action.save?.dc, use: .numberWithDC, entry: entry, path: "\(path).save.dc")
         for (index, damage) in action.damage.enumerated() {
             let path = "\(path).damage[\(index)]"

@@ -128,6 +128,101 @@ struct SRDTests {
         #expect(deflect?.roll?.string == "1d10 + 8")
     }
 
+    private func carried(_ item: String, isAttuned: Bool = false) -> PlayerCharacter.InventoryItem {
+        .init(
+            id: UUID(),
+            item: EntryID(trusted: "srd:\(item)"),
+            base: nil,
+            quantity: 1,
+            isEquipped: true,
+            isAttuned: isAttuned,
+        )
+    }
+
+    @Test
+    func martialArtsNeedNoArmor() throws {
+        var monk = try character([("monk", 5)], abilities: [.str: 12, .dex: 16])
+        monk.inventory = [carried("weapon/quarterstaff"), carried("armor/leather-armor")]
+        // The Quarterstaff in one hand, in two, and an Unarmed Strike.
+        #expect(sheet(monk).attacks.map { $0.damage.amount.string }
+            == ["1d6 + 1", "1d8 + 1", "2"])
+        monk.inventory.removeLast()
+        #expect(sheet(monk).attacks.map { $0.damage.amount.string }
+            == ["1d8 + 3", "1d8 + 3", "1d8 + 3"])
+    }
+
+    @Test
+    func rageNeedsStrength() throws {
+        var barbarian = try character([("barbarian", 5)], abilities: [.str: 12, .dex: 16])
+        barbarian.inventory = [carried("weapon/dagger"), carried("weapon/mace")]
+        barbarian.activeEffects = [
+            try PartReference(string: "srd:feature/rage#raging"),
+            try PartReference(string: "srd:feature/reckless-attack#reckless"),
+        ]
+        let attacks = sheet(barbarian).attacks
+        #expect(attacks.map { $0.damage.amount.string } == ["1d4 + 3", "1d6 + 3", "4"])
+        #expect(attacks.map { $0.mode.mode } == [nil, .advantage, .advantage])
+    }
+
+    @Test
+    func speedBonusesAddToAHigherBase() throws {
+        let elf = try character(
+            [("barbarian", 5)],
+            species: "elf",
+            answers: ["feature/elven-lineage#lineage": ["wood-elf"]],
+        )
+        #expect(sheet(elf).speed.total == 45)
+    }
+
+    @Test
+    func radiantStrikesIncludeUnarmed() throws {
+        let paladin = try character([("paladin", 11)])
+        let strike = try #require(sheet(paladin).attacks.last)
+        #expect(strike.extraDamage.map { $0.damage.amount.string } == ["1d8"])
+    }
+
+    @Test
+    func innateSorceryIsOnlyForSorcererSpells() throws {
+        var mixed = try character([("wizard", 3), ("sorcerer", 3)])
+        mixed.answers[try ChoiceKey(string: "srd:feature/sorcerer-spellcasting#cantrips")] = [
+            "srd:spell/acid-splash",
+        ]
+        mixed.answers[try ChoiceKey(string: "srd:feature/wizard-spellcasting#prepared")] = [
+            "srd:spell/burning-hands",
+        ]
+        func difficulty(_ name: String) -> Int? {
+            sheet(mixed).spells.first { $0.name == name }?.castings.first?.actions.first?.save?.dc
+        }
+        let before = difficulty("Acid Splash")
+        mixed.activeEffects = [try PartReference(string: "srd:feature/innate-sorcery#sorcery")]
+        #expect(before == 11 && difficulty("Acid Splash") == 12)
+        #expect(difficulty("Burning Hands") == 11)
+    }
+
+    @Test
+    func items() throws {
+        var wizard = try character([("wizard", 5)], abilities: [.int: 16])
+        let before = sheet(wizard).armorClass.total
+        wizard.inventory = [
+            carried("magic-item/staff-of-power", isAttuned: true),
+            carried("magic-item/ring-of-the-ram", isAttuned: true),
+        ]
+        let sheet = sheet(wizard)
+        #expect(sheet.armorClass.total == before + 2)
+        #expect(sheet.actions.first { $0.name == "Ring of the Ram" }?.toHit?.total == 7)
+    }
+
+    @Test
+    func invocationsHaveMinimumLevels() throws {
+        func names(_ level: Int) throws -> [String] {
+            try sheet(character([("warlock", level)])).choices
+                .first { $0.name == "Eldritch Invocations" }?.options.map { $0.name } ?? []
+        }
+        #expect(try !names(1).contains("Agonizing Blast"))
+        #expect(try names(2).contains("Agonizing Blast") && !names(2).contains("Witch Sight"))
+        #expect(try names(15).contains("Witch Sight"))
+    }
+
     @Test
     func casters() throws {
         let cleric = try character(

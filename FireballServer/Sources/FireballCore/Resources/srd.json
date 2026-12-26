@@ -951,7 +951,7 @@
   {
    "id": "srd:rule/long-rest",
    "name": "Long Rest",
-   "text": "A Long Rest is a period of extended downtime—at least 8 hours—available to any creature. During a Long Rest, you sleep for at least 6 hours and perform no more than 2 hours of light activity, such as reading, talking, eating, or standing watch.\n\nDuring sleep, you have the [Unconscious](srd:rule/unconscious) condition. After you finish a Long Rest, you must wait at least 16 hours before starting another one.\n\n**Benefits of the Rest.** To start a Long Rest, you must have at least 1 Hit Point. When you finish the rest, you gain the following benefits: Regain All HP. You regain all lost [Hit Points](srd:rule/hit-points) and all spent [Hit Point Dice](srd:rule/hit-point-dice). If your Hit Point maximum was reduced, it returns to normal.\n\n**Ability Scores Restored.** If any of your ability scores were reduced, they return to normal.\n\n**Exhaustion Reduced.** If you have the [Exhaustion](srd:rule/exhaustion) condition, its level decreases by 1.\n\n**Special Feature.** Some features are recharged by a Long Rest. If you have such a feature, it recharges in the way specified in its description.\n\n**Interrupting the Rest.** A Long Rest is stopped by\n\nthe following interruptions:\n\n- Rolling [Initiative](srd:rule/initiative)\n- Casting a spell other than a cantrip\n- Taking any damage\n- 1 hour of walking or other physical exertion\n\nIf you rested at least 1 hour before the interruption, you gain the benefits of a [Short Rest](srd:rule/short-rest). See also “Short Rest.”\n\nYou can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish.",
+   "text": "A Long Rest is a period of extended downtime—at least 8 hours—available to any creature. During a Long Rest, you sleep for at least 6 hours and perform no more than 2 hours of light activity, such as reading, talking, eating, or standing watch.\n\nDuring sleep, you have the [Unconscious](srd:rule/unconscious) condition. After you finish a Long Rest, you must wait at least 16 hours before starting another one.\n\n**Benefits of the Rest.** To start a Long Rest, you must have at least 1 Hit Point. When you finish the rest, you gain the following benefits: Regain All HP. You regain all lost [Hit Points](srd:rule/hit-points) and all spent [Hit Point Dice](srd:rule/hit-point-dice). If your Hit Point maximum was reduced, it returns to normal.\n\n**Ability Scores Restored.** If any of your ability scores were reduced, they return to normal.\n\n**Exhaustion Reduced.** If you have the [Exhaustion](srd:rule/exhaustion) condition, its level decreases by 1.\n\n**Special Feature.** Some features are recharged by a Long Rest. If you have such a feature, it recharges in the way specified in its description.\n\n**Interrupting the Rest.** A Long Rest is stopped by the following interruptions:\n\n- Rolling [Initiative](srd:rule/initiative)\n- Casting a spell other than a cantrip\n- Taking any damage\n- 1 hour of walking or other physical exertion\n\nIf you rested at least 1 hour before the interruption, you gain the benefits of a [Short Rest](srd:rule/short-rest). See also “Short Rest.”\n\nYou can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish.",
    "details": {
     "kind": "rule"
    },
@@ -1239,7 +1239,7 @@
   {
    "id": "srd:rule/short-rest",
    "name": "Short Rest",
-   "text": "A Short Rest is a 1-hour period of downtime, during which a creature does nothing more strenuous than reading, talking, eating, or standing watch. To start a Short Rest, you must have at least 1 Hit Point.\n\n**Benefits of the Rest.** When you finish the rest, you gain the following benefits: Spend [Hit Point Dice](srd:rule/hit-point-dice). You can spend one or more of your Hit Point Dice to regain [Hit Points](srd:rule/hit-points). For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You can decide to spend an additional Hit Point Die after each roll.\n\n**Special Feature.** Some features are recharged by a Short Rest. If you have such a feature, it recharges in the way specified in its description.\n\n**Interrupting the Rest.** A Short Rest is stopped by\n\nthe following interruptions:\n\n- Rolling [Initiative](srd:rule/initiative)\n- Casting a spell other than a cantrip\n- Taking any damage\n\nAn interrupted Short Rest confers no benefits.",
+   "text": "A Short Rest is a 1-hour period of downtime, during which a creature does nothing more strenuous than reading, talking, eating, or standing watch. To start a Short Rest, you must have at least 1 Hit Point.\n\n**Benefits of the Rest.** When you finish the rest, you gain the following benefits: Spend [Hit Point Dice](srd:rule/hit-point-dice). You can spend one or more of your Hit Point Dice to regain [Hit Points](srd:rule/hit-points). For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You can decide to spend an additional Hit Point Die after each roll.\n\n**Special Feature.** Some features are recharged by a Short Rest. If you have such a feature, it recharges in the way specified in its description.\n\n**Interrupting the Rest.** A Short Rest is stopped by the following interruptions:\n\n- Rolling [Initiative](srd:rule/initiative)\n- Casting a spell other than a cantrip\n- Taking any damage\n\nAn interrupted Short Rest confers no benefits.",
    "details": {
     "kind": "rule"
    },
@@ -1869,7 +1869,7 @@
   {
    "id": "srd:spell/alarm",
    "name": "Alarm",
-   "text": "You set an alarm against intrusion. Choose a door, a window, or an area within range that is no larger than a 20-foot [Cube](srd:rule/cube). Until the spell ends, an alarm alerts you whenever a creature touches or enters the warded area. When you cast the spell, you can designate creatures that won’t set off the alarm. You also choose whether the alarm is audible or mental: Audible Alarm. The alarm produces the sound of a handbell for 10 seconds within 60 feet of the warded area.\n\n**Mental Alarm.** You are alerted by a mental ping if you are within 1 mile of the warded area. This ping awakens you if you’re asleep.",
+   "text": "You set an alarm against intrusion. Choose a door, a window, or an area within range that is no larger than a 20-foot [Cube](srd:rule/cube). Until the spell ends, an alarm alerts you whenever a creature touches or enters the warded area. When you cast the spell, you can designate creatures that won’t set off the alarm. You also choose whether the alarm is audible or mental:\n\n**Audible Alarm.** The alarm produces the sound of a handbell for 10 seconds within 60 feet of the warded area.\n\n**Mental Alarm.** You are alerted by a mental ping if you are within 1 mile of the warded area. This ping awakens you if you’re asleep.",
    "details": {
     "kind": "spell",
     "level": 1,
@@ -2157,7 +2157,7 @@
   {
    "id": "srd:spell/antipathy-sympathy",
    "name": "Antipathy/Sympathy",
-   "text": "As you cast the spell, choose whether it creates antipathy or sympathy, and target one creature or object that is Huge or smaller. Then specify a kind of creature, such as red dragons, goblins, or vampires. A creature of the chosen kind makes a Wisdom saving throw when it comes within 120 feet of the target. Your choice of antipathy or sympathy determines what happens to a creature when it fails that save: Antipathy. The creature has the [Frightened](srd:rule/frightened) condition. The Frightened creature must use its movement on its turns to get as far away as possible from the target, moving by the safest route.\n\n**Sympathy.** The creature has the [Charmed](srd:rule/charmed) condition. The Charmed creature must use its movement on its turns to get as close as possible to the target, moving by the safest route. If the creature is within 5 feet of the target, the creature can’t willingly move away. If the target damages the Charmed creature, that creature can make a Wisdom saving throw to end the effect, as described below.\n\n**Ending the Effect.** If the Frightened or Charmed\n\ncreature ends its turn more than 120 feet away from the target, the creature makes a Wisdom saving throw. On a successful save, the creature is no longer affected by the target. A creature that successfully saves against this effect is immune to it for 1 minute, after which it can be affected again.",
+   "text": "As you cast the spell, choose whether it creates antipathy or sympathy, and target one creature or object that is Huge or smaller. Then specify a kind of creature, such as red dragons, goblins, or vampires. A creature of the chosen kind makes a Wisdom saving throw when it comes within 120 feet of the target. Your choice of antipathy or sympathy determines what happens to a creature when it fails that save:\n\n**Antipathy.** The creature has the [Frightened](srd:rule/frightened) condition. The Frightened creature must use its movement on its turns to get as far away as possible from the target, moving by the safest route.\n\n**Sympathy.** The creature has the [Charmed](srd:rule/charmed) condition. The Charmed creature must use its movement on its turns to get as close as possible to the target, moving by the safest route. If the creature is within 5 feet of the target, the creature can’t willingly move away. If the target damages the Charmed creature, that creature can make a Wisdom saving throw to end the effect, as described below.\n\n**Ending the Effect.** If the Frightened or Charmed creature ends its turn more than 120 feet away from the target, the creature makes a Wisdom saving throw. On a successful save, the creature is no longer affected by the target. A creature that successfully saves against this effect is immune to it for 1 minute, after which it can be affected again.",
    "details": {
     "kind": "spell",
     "level": 8,
@@ -2222,7 +2222,7 @@
   {
    "id": "srd:spell/arcane-hand",
    "name": "Arcane Hand",
-   "text": "You create a Large hand of shimmering magical energy in an unoccupied space that you can see within range. The hand lasts for the duration, and it moves at your command, mimicking the movements of your own hand.\n\nThe hand is an object that has AC 20 and [Hit Points](srd:rule/hit-points) equal to your Hit Point maximum. If it drops to 0 Hit Points, the spell ends. The hand doesn’t occupy its space.\n\nWhen you cast the spell and as a [Bonus Action](srd:rule/bonus-action) on your later turns, you can move the hand up to 60 feet and then cause one of the following effects: Clenched Fist. The hand strikes a target within 5 feet of it. Make a melee spell attack. On a hit, the target takes 5d8 Force damage.\n\n**Forceful Hand.** The hand attempts to push a Huge or smaller creature within 5 feet of it. The target must succeed on a Strength saving throw, or the hand pushes the target up to 5 feet plus a number of feet equal to five times your spellcasting ability modifier. The hand moves with the target, remaining within 5 feet of it.\n\n**Grasping Hand.** The hand attempts to grapple a Huge or smaller creature within 5 feet of it. The target must succeed on a Dexterity saving throw, or the target has the [Grappled](srd:rule/grappled) condition, with an escape DC equal to your spell save DC. While the hand grapples the target, you can take a Bonus Action to cause the hand to crush it, dealing Bludgeoning damage to the target equal to 4d6 plus your spellcasting ability modifier.\n\n**Interposing Hand.** The hand grants you [Half Cover](srd:rule/cover) against attacks and other effects that originate from its space or that pass through it. In addition, its space counts as [Difficult Terrain](srd:rule/difficult-terrain) for your enemies.\n\n**Using a Higher-Level Spell Slot.** The damage of\n\nthe Clenched Fist increases by 2d8 and the damage of the Grasping Hand increases by 2d6 for each spell slot level above 5.",
+   "text": "You create a Large hand of shimmering magical energy in an unoccupied space that you can see within range. The hand lasts for the duration, and it moves at your command, mimicking the movements of your own hand.\n\nThe hand is an object that has AC 20 and [Hit Points](srd:rule/hit-points) equal to your Hit Point maximum. If it drops to 0 Hit Points, the spell ends. The hand doesn’t occupy its space.\n\nWhen you cast the spell and as a [Bonus Action](srd:rule/bonus-action) on your later turns, you can move the hand up to 60 feet and then cause one of the following effects:\n\n**Clenched Fist.** The hand strikes a target within 5 feet of it. Make a melee spell attack. On a hit, the target takes 5d8 Force damage.\n\n**Forceful Hand.** The hand attempts to push a Huge or smaller creature within 5 feet of it. The target must succeed on a Strength saving throw, or the hand pushes the target up to 5 feet plus a number of feet equal to five times your spellcasting ability modifier. The hand moves with the target, remaining within 5 feet of it.\n\n**Grasping Hand.** The hand attempts to grapple a Huge or smaller creature within 5 feet of it. The target must succeed on a Dexterity saving throw, or the target has the [Grappled](srd:rule/grappled) condition, with an escape DC equal to your spell save DC. While the hand grapples the target, you can take a Bonus Action to cause the hand to crush it, dealing Bludgeoning damage to the target equal to 4d6 plus your spellcasting ability modifier.\n\n**Interposing Hand.** The hand grants you [Half Cover](srd:rule/cover) against attacks and other effects that originate from its space or that pass through it. In addition, its space counts as [Difficult Terrain](srd:rule/difficult-terrain) for your enemies.\n\n**Using a Higher-Level Spell Slot.** The damage of the Clenched Fist increases by 2d8 and the damage of the Grasping Hand increases by 2d6 for each spell slot level above 5.",
    "details": {
     "kind": "spell",
     "level": 5,
@@ -2239,7 +2239,61 @@
     "sorcerer-spell",
     "wizard-spell"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "action",
+     "id": "clenched-fist",
+     "name": "Clenched Fist",
+     "activation": "bonusAction",
+     "attack": {
+      "kind": "spell",
+      "range": "melee"
+     },
+     "damage": [
+      {
+       "amount": "5d8",
+       "type": "force",
+       "perExtra": "2d8"
+      }
+     ]
+    },
+    {
+     "type": "action",
+     "id": "forceful-hand",
+     "name": "Forceful Hand",
+     "activation": "bonusAction",
+     "save": {
+      "ability": "str",
+      "dc": "spellDC",
+      "isHalfOnSuccess": false
+     }
+    },
+    {
+     "type": "action",
+     "id": "grasping-hand",
+     "name": "Grasping Hand",
+     "activation": "bonusAction",
+     "save": {
+      "ability": "dex",
+      "dc": "spellDC",
+      "isHalfOnSuccess": false
+     }
+    },
+    {
+     "type": "action",
+     "id": "crush",
+     "name": "Grasping Hand: Crush",
+     "activation": "bonusAction",
+     "damage": [
+      {
+       "amount": "4d6 + spellMod",
+       "type": "bludgeoning",
+       "perExtra": "2d6"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "srd:spell/arcane-lock",
@@ -2281,7 +2335,25 @@
     "bard-spell",
     "wizard-spell"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "action",
+     "id": "attack",
+     "name": "Arcane Sword",
+     "activation": "bonusAction",
+     "attack": {
+      "kind": "spell",
+      "range": "melee"
+     },
+     "damage": [
+      {
+       "amount": "4d12 + spellMod",
+       "type": "force"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "srd:spell/arcanists-magic-aura",
@@ -2369,13 +2441,25 @@
    ],
    "grants": [
     {
+     "type": "effect",
+     "id": "aura",
+     "name": "Aura of Life",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "necrotic"
+      }
+     ]
+    },
+    {
      "type": "action",
      "id": "create-aura",
      "name": "Create Aura",
      "activation": "action",
      "healing": {
       "amount": "1"
-     }
+     },
+     "effect": "aura"
     }
    ],
    "isFullyAutomated": true
@@ -2701,8 +2785,7 @@
      "activation": "action",
      "save": {
       "ability": "str",
-      "dc": "spellDC",
-      "isHalfOnSuccess": true
+      "dc": "spellDC"
      },
      "damage": [
       {
@@ -3428,7 +3511,7 @@
   {
    "id": "srd:spell/command",
    "name": "Command",
-   "text": "You speak a one-word command to a creature you can see within range. The target must succeed on a Wisdom saving throw or follow the command on its next turn. Choose the command from these options: Approach. The target moves toward you by the shortest and most direct route, ending its turn if it moves within 5 feet of you.\n\n**Drop.** The target drops whatever it is holding and then ends its turn.\n\n**Flee.** The target spends its turn moving away from you by the fastest available means.\n\n**Grovel.** The target has the [Prone](srd:rule/prone) condition and then ends its turn.\n\n**Halt.** On its turn, the target doesn’t move and takes no action or [Bonus Action](srd:rule/bonus-action).\n\n**Using a Higher-Level Spell Slot.** You can affect\n\none additional creature for each spell slot level above 1.",
+   "text": "You speak a one-word command to a creature you can see within range. The target must succeed on a Wisdom saving throw or follow the command on its next turn. Choose the command from these options:\n\n**Approach.** The target moves toward you by the shortest and most direct route, ending its turn if it moves within 5 feet of you.\n\n**Drop.** The target drops whatever it is holding and then ends its turn.\n\n**Flee.** The target spends its turn moving away from you by the fastest available means.\n\n**Grovel.** The target has the [Prone](srd:rule/prone) condition and then ends its turn.\n\n**Halt.** On its turn, the target doesn’t move and takes no action or [Bonus Action](srd:rule/bonus-action).\n\n**Using a Higher-Level Spell Slot.** You can affect one additional creature for each spell slot level above 1.",
    "details": {
     "kind": "spell",
     "level": 1,
@@ -3679,7 +3762,7 @@
   {
    "id": "srd:spell/conjure-celestial",
    "name": "Conjure Celestial",
-   "text": "You conjure a spirit from the Upper Planes, which manifests as a pillar of light in a 10-foot-radius, 40-foot-high [Cylinder](srd:rule/cylinder) centered on a point within range. For each creature you can see in the Cylinder, choose which of these lights shines on it: Healing Light. The target regains [Hit Points](srd:rule/hit-points) equal to 4d12 plus your spellcasting ability modifier.\n\n**Searing Light.** The target makes a Dexterity saving throw, taking 6d12 Radiant damage on a failed save or half as much damage on a successful one.\n\nUntil the spell ends, [Bright Light](srd:rule/bright-light) fills the Cylinder, and when you move on your turn, you can also move the Cylinder up to 30 feet.\n\nWhenever the Cylinder moves into the space of a creature you can see and whenever a creature you can see enters the Cylinder or ends its turn there, you can bathe it in one of the lights. A creature can be affected by this spell only once per turn.\n\n**Using a Higher-Level Spell Slot.** The healing and damage increase by 1d12 for each spell slot level above 7.",
+   "text": "You conjure a spirit from the Upper Planes, which manifests as a pillar of light in a 10-foot-radius, 40-foot-high [Cylinder](srd:rule/cylinder) centered on a point within range. For each creature you can see in the Cylinder, choose which of these lights shines on it:\n\n**Healing Light.** The target regains [Hit Points](srd:rule/hit-points) equal to 4d12 plus your spellcasting ability modifier.\n\n**Searing Light.** The target makes a Dexterity saving throw, taking 6d12 Radiant damage on a failed save or half as much damage on a successful one.\n\nUntil the spell ends, [Bright Light](srd:rule/bright-light) fills the Cylinder, and when you move on your turn, you can also move the Cylinder up to 30 feet.\n\nWhenever the Cylinder moves into the space of a creature you can see and whenever a creature you can see enters the Cylinder or ends its turn there, you can bathe it in one of the lights. A creature can be affected by this spell only once per turn.\n\n**Using a Higher-Level Spell Slot.** The healing and damage increase by 1d12 for each spell slot level above 7.",
    "details": {
     "kind": "spell",
     "level": 7,
@@ -3718,7 +3801,8 @@
      "damage": [
       {
        "amount": "6d12",
-       "type": "radiant"
+       "type": "radiant",
+       "perExtra": "1d12"
       }
      ]
     }
@@ -3744,7 +3828,43 @@
     "druid-spell",
     "wizard-spell"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "action",
+     "id": "spirit",
+     "name": "Elemental Spirit",
+     "activation": "free",
+     "save": {
+      "ability": "dex",
+      "dc": "spellDC",
+      "isHalfOnSuccess": false
+     },
+     "damage": [
+      {
+       "amount": "8d8",
+       "perExtra": "1d8"
+      }
+     ]
+    },
+    {
+     "type": "action",
+     "id": "restrained",
+     "name": "Elemental Spirit: Restrained",
+     "activation": "free",
+     "save": {
+      "ability": "dex",
+      "dc": "spellDC",
+      "isHalfOnSuccess": false
+     },
+     "damage": [
+      {
+       "amount": "4d8",
+       "perExtra": "1d8"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "srd:spell/conjure-fey",
@@ -3764,7 +3884,26 @@
    "tags": [
     "druid-spell"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "action",
+     "id": "attack",
+     "name": "Fey Spirit",
+     "activation": "bonusAction",
+     "attack": {
+      "kind": "spell",
+      "range": "melee"
+     },
+     "damage": [
+      {
+       "amount": "3d12 + spellMod",
+       "type": "psychic",
+       "perExtra": "1d12"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "srd:spell/conjure-minor-elementals",
@@ -3863,7 +4002,7 @@
   {
    "id": "srd:spell/contact-other-plane",
    "name": "Contact Other Plane",
-   "text": "You mentally contact a demigod, the spirit of a longdead sage, or some other knowledgeable entity from another plane. Contacting this otherworldly intelligence can break your mind. When you cast this spell, make a DC 15 Intelligence saving throw. On a successful save, you can ask the entity up to five questions. You must ask your questions before the spell ends. The GM answers each question with one word, such as “yes,” “no,” “maybe,” “never,” “irrelevant,” or “unclear” (if the entity doesn’t know the answer to the question). If a one-word answer would be misleading, the GM might instead offer a short phrase as an answer.\n\nOn a failed save, you take 6d6 Psychic damage and have the [Incapacitated](srd:rule/incapacitated) condition until you finish a [Long Rest](srd:rule/long-rest). A [Greater Restoration](srd:spell/greater-restoration) spell cast on you ends this effect.",
+   "text": "You mentally contact a demigod, the spirit of a long-dead sage, or some other knowledgeable entity from another plane. Contacting this otherworldly intelligence can break your mind. When you cast this spell, make a DC 15 Intelligence saving throw. On a successful save, you can ask the entity up to five questions. You must ask your questions before the spell ends. The GM answers each question with one word, such as “yes,” “no,” “maybe,” “never,” “irrelevant,” or “unclear” (if the entity doesn’t know the answer to the question). If a one-word answer would be misleading, the GM might instead offer a short phrase as an answer.\n\nOn a failed save, you take 6d6 Psychic damage and have the [Incapacitated](srd:rule/incapacitated) condition until you finish a [Long Rest](srd:rule/long-rest). A [Greater Restoration](srd:spell/greater-restoration) spell cast on you ends this effect.",
    "details": {
     "kind": "spell",
     "level": 5,
@@ -3887,8 +4026,7 @@
      "activation": "minutes",
      "save": {
       "ability": "int",
-      "dc": "15",
-      "isHalfOnSuccess": true
+      "dc": "15"
      },
      "damage": [
       {
@@ -3926,8 +4064,7 @@
      "activation": "action",
      "save": {
       "ability": "con",
-      "dc": "spellDC",
-      "isHalfOnSuccess": true
+      "dc": "spellDC"
      },
      "damage": [
       {
@@ -4069,7 +4206,7 @@
      "type": "action",
      "id": "cast",
      "name": "Counterspell",
-     "activation": "action",
+     "activation": "reaction",
      "save": {
       "ability": "con",
       "dc": "spellDC"
@@ -4101,7 +4238,7 @@
   {
    "id": "srd:spell/create-or-destroy-water",
    "name": "Create or Destroy Water",
-   "text": "You do one of the following: Create Water. You create up to 10 gallons of clean water within range in an open container. Alternatively, the water falls as rain in a 30-foot [Cube](srd:rule/cube) within range, extinguishing exposed flames there.\n\n**Destroy Water.** You destroy up to 10 gallons of water in an open container within range. Alternatively, you destroy fog in a 30-foot Cube within range.\n\n**Using a Higher-Level Spell Slot.** You create or\n\ndestroy 10 additional gallons of water, or the size of the Cube increases by 5 feet, for each spell slot level above 1.",
+   "text": "You do one of the following:\n\n**Create Water.** You create up to 10 gallons of clean water within range in an open container. Alternatively, the water falls as rain in a 30-foot [Cube](srd:rule/cube) within range, extinguishing exposed flames there.\n\n**Destroy Water.** You destroy up to 10 gallons of water in an open container within range. Alternatively, you destroy fog in a 30-foot Cube within range.\n\n**Using a Higher-Level Spell Slot.** You create or destroy 10 additional gallons of water, or the size of the Cube increases by 5 feet, for each spell slot level above 1.",
    "details": {
     "kind": "spell",
     "level": 1,
@@ -4370,7 +4507,14 @@
       "ability": "dex",
       "dc": "spellDC",
       "isHalfOnSuccess": true
-     }
+     },
+     "damage": [
+      {
+       "amount": "12d6",
+       "type": "fire",
+       "perExtra": "1d6"
+      }
+     ]
     }
    ],
    "isFullyAutomated": false
@@ -4785,7 +4929,7 @@
      "type": "action",
      "id": "unholy-creature-damage",
      "name": "Unholy Creature Damage",
-     "activation": "action",
+     "activation": "bonusAction",
      "damage": [
       {
        "amount": "3d8",
@@ -4798,7 +4942,7 @@
      "type": "action",
      "id": "cast",
      "name": "Cast",
-     "activation": "action",
+     "activation": "bonusAction",
      "damage": [
       {
        "amount": "2d8",
@@ -4831,7 +4975,7 @@
      "type": "action",
      "id": "cast",
      "name": "Divine Word",
-     "activation": "action",
+     "activation": "bonusAction",
      "save": {
       "ability": "cha",
       "dc": "spellDC"
@@ -5012,8 +5156,7 @@
      "activation": "minutes",
      "save": {
       "ability": "wis",
-      "dc": "spellDC",
-      "isHalfOnSuccess": true
+      "dc": "spellDC"
      },
      "damage": [
       {
@@ -5373,11 +5516,10 @@
      "type": "action",
      "id": "cast",
      "name": "Ensnaring Strike",
-     "activation": "action",
+     "activation": "bonusAction",
      "save": {
       "ability": "str",
-      "dc": "spellDC",
-      "isHalfOnSuccess": true
+      "dc": "spellDC"
      },
      "damage": [
       {
@@ -5628,7 +5770,26 @@
    "tags": [
     "wizard-spell"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "action",
+     "id": "bite",
+     "name": "Faithful Hound: Bite",
+     "activation": "free",
+     "save": {
+      "ability": "dex",
+      "dc": "spellDC",
+      "isHalfOnSuccess": false
+     },
+     "damage": [
+      {
+       "amount": "4d8",
+       "type": "force"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "srd:spell/false-life",
@@ -5724,7 +5885,7 @@
   {
    "id": "srd:spell/find-familiar",
    "name": "Find Familiar",
-   "text": "You gain the service of a familiar, a spirit that takes an animal form you choose: Bat, Cat, Frog, Hawk, Lizard, Octopus, Owl, Rat, Raven, Spider, Weasel,\n\nor another Beast that has a Challenge Rating of 0. Appearing in an unoccupied space within range, the familiar has the statistics of the chosen form (see “Monsters”), though it is a Celestial, Fey, or Fiend (your choice) instead of a Beast. Your familiar acts independently of you, but it obeys your commands.\n\n**Telepathic Connection.** While your familiar is within 100 feet of you, you can communicate with it telepathically. Additionally, as a [Bonus Action](srd:rule/bonus-action), you can see through the familiar’s eyes and hear what it hears until the start of your next turn, gaining the benefits of any special senses it has.\n\nFinally, when you cast a spell with a range of touch, your familiar can deliver the touch. Your familiar must be within 100 feet of you, and it must take a [Reaction](srd:rule/reaction) to deliver the touch when you cast the spell.\n\n**Combat.** The familiar is an ally to you and your allies. It rolls its own [Initiative](srd:rule/initiative) and acts on its own turn. A familiar can’t attack, but it can take other actions as normal.\n\n**Disappearance of the Familiar.** When the familiar drops to 0 [Hit Points](srd:rule/hit-points), it disappears. It reappears after you cast this spell again. As a [Magic](srd:rule/magic) action, you can temporarily dismiss the familiar to a pocket dimension. Alternatively, you can dismiss it forever. As a Magic action while it is temporarily dismissed, you can cause it to reappear in an unoccupied space within 30 feet of you. Whenever the familiar drops to 0 Hit Points or disappears into the pocket dimension, it leaves behind in its space anything it was wearing or carrying.\n\n**One Familiar Only.** You can’t have more than one familiar at a time. If you cast this spell while you have a familiar, you instead cause it to adopt a new eligible form.",
+   "text": "You gain the service of a familiar, a spirit that takes an animal form you choose: Bat, Cat, Frog, Hawk, Lizard, Octopus, Owl, Rat, Raven, Spider, Weasel, or another Beast that has a Challenge Rating of 0. Appearing in an unoccupied space within range, the familiar has the statistics of the chosen form (see “Monsters”), though it is a Celestial, Fey, or Fiend (your choice) instead of a Beast. Your familiar acts independently of you, but it obeys your commands.\n\n**Telepathic Connection.** While your familiar is within 100 feet of you, you can communicate with it telepathically. Additionally, as a [Bonus Action](srd:rule/bonus-action), you can see through the familiar’s eyes and hear what it hears until the start of your next turn, gaining the benefits of any special senses it has.\n\nFinally, when you cast a spell with a range of touch, your familiar can deliver the touch. Your familiar must be within 100 feet of you, and it must take a [Reaction](srd:rule/reaction) to deliver the touch when you cast the spell.\n\n**Combat.** The familiar is an ally to you and your allies. It rolls its own [Initiative](srd:rule/initiative) and acts on its own turn. A familiar can’t attack, but it can take other actions as normal.\n\n**Disappearance of the Familiar.** When the familiar drops to 0 [Hit Points](srd:rule/hit-points), it disappears. It reappears after you cast this spell again. As a [Magic](srd:rule/magic) action, you can temporarily dismiss the familiar to a pocket dimension. Alternatively, you can dismiss it forever. As a Magic action while it is temporarily dismissed, you can cause it to reappear in an unoccupied space within 30 feet of you. Whenever the familiar drops to 0 Hit Points or disappears into the pocket dimension, it leaves behind in its space anything it was wearing or carrying.\n\n**One Familiar Only.** You can’t have more than one familiar at a time. If you cast this spell while you have a familiar, you instead cause it to adopt a new eligible form.",
    "details": {
     "kind": "spell",
     "level": 1,
@@ -7060,7 +7221,7 @@
   {
    "id": "srd:spell/hallow",
    "name": "Hallow",
-   "text": "You touch a point and infuse an area around it with holy or unholy power. The area can have a radius up to 60 feet, and the spell fails if the radius includes an area already under the effect of Hallow. The affected area has the following effects.\n\n**Hallowed Ward.** Choose any of these creature types: Aberration, Celestial, Elemental, Fey, Fiend, or Undead. Creatures of the chosen types can’t willingly enter the area, and any creature that is possessed by or that has the [Charmed](srd:rule/charmed) or [Frightened](srd:rule/frightened) condition from such creatures isn’t possessed, Charmed, or Frightened by them while in the area.\n\n**Extra Effect.** You bind an extra effect to the area from the list below: Courage. Creatures of any types you choose can’t gain the Frightened condition while in the area.\n\n**Darkness.** [Darkness](srd:rule/darkness) fills the area. Normal light, as well as magical light created by spells of a level lower than this spell, can’t illuminate the area.\n\n**Daylight.** Bright light fills the area. Magical Darkness created by spells of a level lower than this spell can’t extinguish the light.\n\n**Peaceful Rest.** [Dead](srd:rule/dead) bodies interred in the area can’t be turned into Undead.\n\n**Extradimensional Interference.** Creatures of any types you choose can’t enter or exit the area using teleportation or interplanar travel.\n\n**Fear.** Creatures of any types you choose have the Frightened condition while in the area.\n\n**Resistance.** Creatures of any types you choose have [Resistance](srd:rule/resistance) to one damage type of your choice while in the area.\n\n**Silence.** No sound can emanate from within the area, and no sound can reach into it.\n\n**Tongues.** Creatures of any types you choose can communicate with any other creature in the area even if they don’t share a common language.\n\n**Vulnerability.** Creatures of any types you choose have [Vulnerability](srd:rule/vulnerability) to one damage type of your choice while in the area.",
+   "text": "You touch a point and infuse an area around it with holy or unholy power. The area can have a radius up to 60 feet, and the spell fails if the radius includes an area already under the effect of Hallow. The affected area has the following effects.\n\n**Hallowed Ward.** Choose any of these creature types: Aberration, Celestial, Elemental, Fey, Fiend, or Undead. Creatures of the chosen types can’t willingly enter the area, and any creature that is possessed by or that has the [Charmed](srd:rule/charmed) or [Frightened](srd:rule/frightened) condition from such creatures isn’t possessed, Charmed, or Frightened by them while in the area.\n\n**Extra Effect.** You bind an extra effect to the area from the list below:\n\n**Courage.** Creatures of any types you choose can’t gain the Frightened condition while in the area.\n\n**Darkness.** [Darkness](srd:rule/darkness) fills the area. Normal light, as well as magical light created by spells of a level lower than this spell, can’t illuminate the area.\n\n**Daylight.** Bright light fills the area. Magical Darkness created by spells of a level lower than this spell can’t extinguish the light.\n\n**Peaceful Rest.** [Dead](srd:rule/dead) bodies interred in the area can’t be turned into Undead.\n\n**Extradimensional Interference.** Creatures of any types you choose can’t enter or exit the area using teleportation or interplanar travel.\n\n**Fear.** Creatures of any types you choose have the Frightened condition while in the area.\n\n**Resistance.** Creatures of any types you choose have [Resistance](srd:rule/resistance) to one damage type of your choice while in the area.\n\n**Silence.** No sound can emanate from within the area, and no sound can reach into it.\n\n**Tongues.** Creatures of any types you choose can communicate with any other creature in the area even if they don’t share a common language.\n\n**Vulnerability.** Creatures of any types you choose have [Vulnerability](srd:rule/vulnerability) to one damage type of your choice while in the area.",
    "details": {
     "kind": "spell",
     "level": 5,
@@ -7230,7 +7391,7 @@
      "type": "action",
      "id": "cast",
      "name": "Healing Word",
-     "activation": "action",
+     "activation": "bonusAction",
      "healing": {
       "amount": "2d4 + spellMod",
       "perExtra": "2d4"
@@ -7321,7 +7482,7 @@
      "type": "action",
      "id": "cast",
      "name": "Hellish Rebuke",
-     "activation": "action",
+     "activation": "reaction",
      "save": {
       "ability": "dex",
       "dc": "spellDC",
@@ -7837,7 +7998,7 @@
   {
    "id": "srd:spell/imprisonment",
    "name": "Imprisonment",
-   "text": "You create a magical restraint to hold a creature that you can see within range. The target must make a Wisdom saving throw. On a successful save, the target is unaffected, and it is immune to this spell for the next 24 hours. On a failed save, the target is imprisoned. While imprisoned, the target doesn’t need to breathe, eat, or drink, and it doesn’t age. Divination spells can’t locate or perceive the imprisoned target, and the target can’t teleport.\n\nUntil the spell ends, the target is also affected by one of the following effects of your choice: Burial. The target is entombed beneath the earth in a hollow globe of magical force that is just large enough to contain the target. Nothing can pass into or out of the globe.\n\n**Chaining.** Chains firmly rooted in the ground hold the target in place. The target has the [Restrained](srd:rule/restrained) condition and can’t be moved by any means.\n\n**Hedged Prison.** The target is trapped in a demiplane that is warded against teleportation and planar travel. The demiplane is your choice of a labyrinth, a cage, a tower, or the like.\n\n**Minimus Containment.** The target becomes 1 inch tall and is trapped inside an indestructible gemstone or a similar object. Light can pass through the gemstone (allowing the target to see out and other creatures to see in), but nothing else can pass through by any means.\n\n**Slumber.** The target has the [Unconscious](srd:rule/unconscious) condition and can’t be awoken.\n\n**Ending the Spell.** When you cast the spell, specify\n\na trigger that will end it. The trigger can be as simple or as elaborate as you choose, but the GM must agree that it has a high likelihood of happening within the next decade. The trigger must be an observable action, such as someone making a particular offering at the temple of your god, saving your true love, or defeating a specific monster.\n\nA [Dispel Magic](srd:spell/dispel-magic) spell can end the spell only if it is cast with a level 9 spell slot, targeting either the prison or the component used to create it.",
+   "text": "You create a magical restraint to hold a creature that you can see within range. The target must make a Wisdom saving throw. On a successful save, the target is unaffected, and it is immune to this spell for the next 24 hours. On a failed save, the target is imprisoned. While imprisoned, the target doesn’t need to breathe, eat, or drink, and it doesn’t age. Divination spells can’t locate or perceive the imprisoned target, and the target can’t teleport.\n\nUntil the spell ends, the target is also affected by one of the following effects of your choice:\n\n**Burial.** The target is entombed beneath the earth in a hollow globe of magical force that is just large enough to contain the target. Nothing can pass into or out of the globe.\n\n**Chaining.** Chains firmly rooted in the ground hold the target in place. The target has the [Restrained](srd:rule/restrained) condition and can’t be moved by any means.\n\n**Hedged Prison.** The target is trapped in a demiplane that is warded against teleportation and planar travel. The demiplane is your choice of a labyrinth, a cage, a tower, or the like.\n\n**Minimus Containment.** The target becomes 1 inch tall and is trapped inside an indestructible gemstone or a similar object. Light can pass through the gemstone (allowing the target to see out and other creatures to see in), but nothing else can pass through by any means.\n\n**Slumber.** The target has the [Unconscious](srd:rule/unconscious) condition and can’t be awoken.\n\n**Ending the Spell.** When you cast the spell, specify a trigger that will end it. The trigger can be as simple or as elaborate as you choose, but the GM must agree that it has a high likelihood of happening within the next decade. The trigger must be an observable action, such as someone making a particular offering at the temple of your god, saving your true love, or defeating a specific monster.\n\nA [Dispel Magic](srd:spell/dispel-magic) spell can end the spell only if it is cast with a level 9 spell slot, targeting either the prison or the component used to create it.",
    "details": {
     "kind": "spell",
     "level": 9,
@@ -8608,7 +8769,7 @@
   {
    "id": "srd:spell/magnificent-mansion",
    "name": "Magnificent Mansion",
-   "text": "You conjure a shimmering door in range that lasts for the duration. The door leads to an extradimensional dwelling and is 5 feet wide and 10 feet tall. You and any creature you designate when you cast the spell can enter the extradimensional dwelling as long as the door remains open. You can open or close it (no action required) if you are within 30 feet of it. While closed, the door is imperceptible.\n\nBeyond the door is a magnificent foyer with numerous chambers beyond. The dwelling’s atmosphere is clean, fresh, and warm.\n\nYou can create any floor plan you like for the dwelling, but it can’t exceed 50 contiguous 10-foot Cubes. The place is furnished and decorated as you choose. It contains sufficient food to serve a ninecourse banquet for up to 100 people. Furnishings and other objects created by this spell dissipate into smoke if removed from it.\n\nA staff of 100 near-transparent servants attends all who enter. You determine the appearance of these servants and their attire. They are invulnerable and obey your commands. Each servant can perform tasks that a human could perform, but they can’t attack or take any action that would directly harm another creature. Thus the servants can fetch things, clean, mend, fold clothes, light fires, serve food, pour wine, and so on. The servants can’t leave the dwelling.\n\nWhen the spell ends, any creatures or objects left inside the extradimensional space are expelled into the unoccupied spaces nearest to the entrance.",
+   "text": "You conjure a shimmering door in range that lasts for the duration. The door leads to an extradimensional dwelling and is 5 feet wide and 10 feet tall. You and any creature you designate when you cast the spell can enter the extradimensional dwelling as long as the door remains open. You can open or close it (no action required) if you are within 30 feet of it. While closed, the door is imperceptible.\n\nBeyond the door is a magnificent foyer with numerous chambers beyond. The dwelling’s atmosphere is clean, fresh, and warm.\n\nYou can create any floor plan you like for the dwelling, but it can’t exceed 50 contiguous 10-foot Cubes. The place is furnished and decorated as you choose. It contains sufficient food to serve a nine-course banquet for up to 100 people. Furnishings and other objects created by this spell dissipate into smoke if removed from it.\n\nA staff of 100 near-transparent servants attends all who enter. You determine the appearance of these servants and their attire. They are invulnerable and obey your commands. Each servant can perform tasks that a human could perform, but they can’t attack or take any action that would directly harm another creature. Thus the servants can fetch things, clean, mend, fold clothes, light fires, serve food, pour wine, and so on. The servants can’t leave the dwelling.\n\nWhen the spell ends, any creatures or objects left inside the extradimensional space are expelled into the unoccupied spaces nearest to the entrance.",
    "details": {
     "kind": "spell",
     "level": 7,
@@ -8724,7 +8885,7 @@
      "type": "action",
      "id": "cast",
      "name": "Mass Healing Word",
-     "activation": "action",
+     "activation": "bonusAction",
      "healing": {
       "amount": "2d4 + spellMod",
       "perExtra": "1d4"
@@ -9363,7 +9524,27 @@
     "bard-spell",
     "wizard-spell"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "action",
+     "id": "cast",
+     "name": "Phantasmal Killer",
+     "activation": "action",
+     "save": {
+      "ability": "wis",
+      "dc": "spellDC",
+      "isHalfOnSuccess": true
+     },
+     "damage": [
+      {
+       "amount": "4d10",
+       "type": "psychic",
+       "perExtra": "1d10"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "srd:spell/phantom-steed",
@@ -10500,11 +10681,9 @@
      "id": "cast",
      "name": "Revivify",
      "activation": "action",
-     "damage": [
-      {
-       "amount": "1"
-      }
-     ]
+     "healing": {
+      "amount": "1"
+     }
     }
    ],
    "isFullyAutomated": true
@@ -10786,7 +10965,7 @@
      "type": "action",
      "id": "start-of-turn-save",
      "name": "Start of Turn Save",
-     "activation": "action",
+     "activation": "free",
      "save": {
       "ability": "con",
       "dc": "spellDC"
@@ -10803,7 +10982,7 @@
      "type": "action",
      "id": "damage",
      "name": "Damage",
-     "activation": "action",
+     "activation": "bonusAction",
      "damage": [
       {
        "amount": "1d6",
@@ -11124,7 +11303,7 @@
      "type": "action",
      "id": "cast",
      "name": "Shining Smite",
-     "activation": "action",
+     "activation": "bonusAction",
      "damage": [
       {
        "amount": "2d6",
@@ -11291,7 +11470,7 @@
   {
    "id": "srd:spell/sleet-storm",
    "name": "Sleet Storm",
-   "text": "Until the spell ends, sleet falls in a 40-foot-tall, 20-foot-radius [Cylinder](srd:rule/cylinder) centered on a point you choose within range. The area is [Heavily Obscured](srd:rule/heavily-obscured), and exposed flames in the area are doused.\n\n**Ground in the Cylinder is Difficult Terrain.** When a creature enters the Cylinder for the first time on a turn or starts its turn there, it must succeed on a Dexterity saving throw or have the [Prone](srd:rule/prone) condition and lose [Concentration](srd:rule/concentration).",
+   "text": "Until the spell ends, sleet falls in a 40-foot-tall, 20-foot-radius [Cylinder](srd:rule/cylinder) centered on a point you choose within range. The area is [Heavily Obscured](srd:rule/heavily-obscured), and exposed flames in the area are doused.\n\nGround in the Cylinder is Difficult Terrain. When a creature enters the Cylinder for the first time on a turn or starts its turn there, it must succeed on a Dexterity saving throw or have the [Prone](srd:rule/prone) condition and lose [Concentration](srd:rule/concentration).",
    "details": {
     "kind": "spell",
     "level": 3,
@@ -11632,7 +11811,26 @@
    "tags": [
     "cleric-spell"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "action",
+     "id": "attack",
+     "name": "Spiritual Weapon",
+     "activation": "bonusAction",
+     "attack": {
+      "kind": "spell",
+      "range": "melee"
+     },
+     "damage": [
+      {
+       "amount": "1d8 + spellMod",
+       "type": "force",
+       "perExtra": "1d8"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "srd:spell/starry-wisp",
@@ -12519,18 +12717,7 @@
     "warlock-spell",
     "wizard-spell"
    ],
-   "grants": [
-    {
-     "type": "action",
-     "id": "spellcasting-attack",
-     "name": "Spellcasting Attack",
-     "activation": "action",
-     "attack": {
-      "kind": "spell",
-      "range": "ranged"
-     }
-    }
-   ],
+   "grants": [],
    "isFullyAutomated": false
   },
   {
@@ -12913,7 +13100,8 @@
      "damage": [
       {
        "amount": "5d6",
-       "type": "cold"
+       "type": "cold",
+       "perExtra": "1d6"
       }
      ]
     }
@@ -13386,7 +13574,7 @@
   {
    "id": "srd:spell/wish",
    "name": "Wish",
-   "text": "Wish is the mightiest spell a mortal can cast. By simply speaking aloud, you can alter reality itself.\n\nThe basic use of this spell is to duplicate any other spell of level 8 or lower. If you use it this way, you don’t need to meet any requirements to cast that spell, including costly components. The spell simply takes effect.\n\nAlternatively, you can create one of the following effects of your choice: Object Creation. You create one object of up to 25,000 GP in value that isn’t a magic item. The object can be no more than 300 feet in any dimension, and it appears in an unoccupied space that you can see on the ground.\n\n**Instant Health.** You allow yourself and up to twenty creatures that you can see to regain all [Hit Points](srd:rule/hit-points), and you end all effects on them listed in the [Greater Restoration](srd:spell/greater-restoration) spell.\n\n**Resistance.** You grant up to ten creatures that you can see [Resistance](srd:rule/resistance) to one damage type that you choose. This Resistance is permanent.\n\n**Spell Immunity.** You grant up to ten creatures you can see immunity to a single spell or other magical effect for 8 hours.\n\n**Sudden Learning.** You replace one of your feats with another feat for which you are eligible. You lose all the benefits of the old feat and gain the benefits of the new one. You can’t replace a feat that is a prerequisite for any of your other feats or features.\n\n**Roll Redo.** You undo a single recent event by forcing a reroll of any die roll made within the last round (including your last turn). Reality reshapes itself to accommodate the new result. For example, a Wish spell could undo an ally’s failed saving throw or a foe’s [Critical Hit](srd:rule/critical-hit). You can force the reroll to be made with [Advantage](srd:rule/advantage) or [Disadvantage](srd:rule/disadvantage), and you choose whether to use the reroll or the original roll.\n\n**Reshape Reality.** You may wish for something not included in any of the other effects. To do so, state your wish to the GM as precisely as possible. The GM has great latitude in ruling what occurs in such an instance; the greater the wish, the greater the likelihood that something goes wrong. This spell might simply fail, the effect you desire might be achieved only in part, or you might suffer an unforeseen consequence as a result of how you worded the wish. For example, wishing that a villain were dead might propel you forward in time to a period when that villain is no longer alive, effectively removing you from the game. Similarly, wishing for a Legendary magic item or an Artifact might instantly transport you to the presence of the item’s current owner. If your wish is granted and its effects have consequences for a whole community, region, or world, you are likely to attract powerful foes. If your wish would affect a god, the god’s divine servants might instantly intervene to prevent it or to encourage you to craft the wish in a particular way. If your wish would undo the multiverse itself, your wish fails.\n\nThe stress of casting Wish to produce any effect other than duplicating another spell weakens you. After enduring that stress, each time you cast a spell until you finish a [Long Rest](srd:rule/long-rest), you take 1d10 Necrotic damage per level of that spell. This damage can’t be reduced or prevented in any way. In addition, your Strength score becomes 3 for 2d4 days. For each of those days that you spend resting and doing nothing more than light activity, your remaining recovery time decreases by 2 days. Finally, there is a 33 percent chance that you are unable to cast Wish ever again if you suffer this stress.",
+   "text": "Wish is the mightiest spell a mortal can cast. By simply speaking aloud, you can alter reality itself.\n\nThe basic use of this spell is to duplicate any other spell of level 8 or lower. If you use it this way, you don’t need to meet any requirements to cast that spell, including costly components. The spell simply takes effect.\n\nAlternatively, you can create one of the following effects of your choice:\n\n**Object Creation.** You create one object of up to 25,000 GP in value that isn’t a magic item. The object can be no more than 300 feet in any dimension, and it appears in an unoccupied space that you can see on the ground.\n\n**Instant Health.** You allow yourself and up to twenty creatures that you can see to regain all [Hit Points](srd:rule/hit-points), and you end all effects on them listed in the [Greater Restoration](srd:spell/greater-restoration) spell.\n\n**Resistance.** You grant up to ten creatures that you can see [Resistance](srd:rule/resistance) to one damage type that you choose. This Resistance is permanent.\n\n**Spell Immunity.** You grant up to ten creatures you can see immunity to a single spell or other magical effect for 8 hours.\n\n**Sudden Learning.** You replace one of your feats with another feat for which you are eligible. You lose all the benefits of the old feat and gain the benefits of the new one. You can’t replace a feat that is a prerequisite for any of your other feats or features.\n\n**Roll Redo.** You undo a single recent event by forcing a reroll of any die roll made within the last round (including your last turn). Reality reshapes itself to accommodate the new result. For example, a Wish spell could undo an ally’s failed saving throw or a foe’s [Critical Hit](srd:rule/critical-hit). You can force the reroll to be made with [Advantage](srd:rule/advantage) or [Disadvantage](srd:rule/disadvantage), and you choose whether to use the reroll or the original roll.\n\n**Reshape Reality.** You may wish for something not included in any of the other effects. To do so, state your wish to the GM as precisely as possible. The GM has great latitude in ruling what occurs in such an instance; the greater the wish, the greater the likelihood that something goes wrong. This spell might simply fail, the effect you desire might be achieved only in part, or you might suffer an unforeseen consequence as a result of how you worded the wish. For example, wishing that a villain were dead might propel you forward in time to a period when that villain is no longer alive, effectively removing you from the game. Similarly, wishing for a Legendary magic item or an Artifact might instantly transport you to the presence of the item’s current owner. If your wish is granted and its effects have consequences for a whole community, region, or world, you are likely to attract powerful foes. If your wish would affect a god, the god’s divine servants might instantly intervene to prevent it or to encourage you to craft the wish in a particular way. If your wish would undo the multiverse itself, your wish fails.\n\nThe stress of casting Wish to produce any effect other than duplicating another spell weakens you. After enduring that stress, each time you cast a spell until you finish a [Long Rest](srd:rule/long-rest), you take 1d10 Necrotic damage per level of that spell. This damage can’t be reduced or prevented in any way. In addition, your Strength score becomes 3 for 2d4 days. For each of those days that you spend resting and doing nothing more than light activity, your remaining recovery time decreases by 2 days. Finally, there is a 33 percent chance that you are unable to cast Wish ever again if you suffer this stress.",
    "details": {
     "kind": "spell",
     "level": 9,
@@ -17045,7 +17233,7 @@
   {
    "id": "srd:magic-item/belt-of-dwarvenkind",
    "name": "Belt of Dwarvenkind",
-   "text": "While wearing this belt, you gain the following benefits: Dwarvish. You know Dwarvish. Friend of Dwarvenkind. You have [Advantage](srd:rule/advantage) on Charisma (Persuasion) checks made to interact with dwarves and duergar.\n\n**Toughness.** Your Constitution increases by 2, to a maximum of 20.\n\nIn addition, while attuned to the belt, you have a 50 percent chance each day at dawn of growing a full beard if you can grow one, or a thicker beard if you already have one.\n\nIf you aren’t a dwarf or duergar, you gain the following additional benefits while wearing the belt: [Darkvision](srd:rule/darkvision). You have Darkvision with a range of 60 feet.\n\n**Resilience.** You have [Resistance](srd:rule/resistance) to Poison damage.\n\nYou also have Advantage on saving throws you make to avoid or end the [Poisoned](srd:rule/poisoned) condition.",
+   "text": "While wearing this belt, you gain the following benefits:\n\n**Dwarvish.** You know Dwarvish.\n\n**Friend of Dwarvenkind.** You have [Advantage](srd:rule/advantage) on Charisma (Persuasion) checks made to interact with dwarves and duergar.\n\n**Toughness.** Your Constitution increases by 2, to a maximum of 20.\n\nIn addition, while attuned to the belt, you have a 50 percent chance each day at dawn of growing a full beard if you can grow one, or a thicker beard if you already have one.\n\nIf you aren’t a dwarf or duergar, you gain the following additional benefits while wearing the belt:\n\n**[Darkvision](srd:rule/darkvision).** You have Darkvision with a range of 60 feet.\n\n**Resilience.** You have [Resistance](srd:rule/resistance) to Poison damage.\n\nYou also have Advantage on saving throws you make to avoid or end the [Poisoned](srd:rule/poisoned) condition.",
    "details": {
     "kind": "gear",
     "rarity": "rare",
@@ -17074,6 +17262,16 @@
      "on": "savingThrow.all",
      "mode": "advantage",
      "note": "to avoid or end the Poisoned condition"
+    },
+    {
+     "type": "proficiency",
+     "proficiency": "language.Dwarvish"
+    },
+    {
+     "type": "rollMode",
+     "on": "skill.persuasion",
+     "mode": "advantage",
+     "note": "with dwarves and duergar"
     }
    ],
    "isFullyAutomated": false
@@ -17234,8 +17432,7 @@
     {
      "type": "rollMode",
      "on": "skill.stealth",
-     "mode": "advantage",
-     "note": "to move quietly"
+     "mode": "advantage"
     }
    ],
    "isFullyAutomated": false
@@ -17431,7 +17628,13 @@
     "rarity": "uncommon",
     "requiresAttunement": true
    },
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "resistance",
+     "damageType": "force"
+    }
+   ]
   },
   {
    "id": "srd:magic-item/broom-of-flying",
@@ -17502,7 +17705,13 @@
     {
      "type": "spell",
      "id": "dimension-door",
-     "spell": "srd:spell/dimension-door"
+     "spell": "srd:spell/dimension-door",
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ]
     }
    ],
    "isFullyAutomated": true
@@ -17693,8 +17902,7 @@
     {
      "type": "rollMode",
      "on": "skill.stealth",
-     "mode": "advantage",
-     "note": "while the hood is up"
+     "mode": "advantage"
     }
    ],
    "isFullyAutomated": false
@@ -17841,7 +18049,8 @@
     {
      "type": "spell",
      "id": "detect-thoughts",
-     "spell": "srd:spell/detect-thoughts"
+     "spell": "srd:spell/detect-thoughts",
+     "dc": "17"
     }
    ],
    "isFullyAutomated": false
@@ -17903,7 +18112,8 @@
     {
      "type": "spell",
      "id": "scrying",
-     "spell": "srd:spell/scrying"
+     "spell": "srd:spell/scrying",
+     "dc": "17"
     }
    ],
    "isFullyAutomated": false
@@ -18090,8 +18300,8 @@
     {
      "type": "action",
      "id": "poison-save",
-     "name": "Poison Save",
-     "activation": "action",
+     "name": "Poison Coating",
+     "activation": "bonusAction",
      "save": {
       "ability": "con",
       "dc": "15"
@@ -18100,6 +18310,12 @@
       {
        "amount": "2d10",
        "type": "poison"
+      }
+     ],
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
       }
      ]
     }
@@ -18132,7 +18348,7 @@
   {
    "id": "srd:magic-item/decanter-of-endless-water",
    "name": "Decanter of Endless Water",
-   "text": "This stoppered flask sloshes when shaken, as if it contains water. The decanter weighs 2 pounds.\n\nYou can take a [Magic](srd:rule/magic) action to remove the stopper and issue one of three command words, whereupon an amount of fresh water or salt water (your choice) pours out of the flask. The water stops pouring out at the start of your next turn. Choose from the following command words: Splash. The decanter produces 1 gallon of water. Fountain. The decanter produces 5 gallons of water. Geyser. The decanter produces 30 gallons of water that gushes forth in a [Line](srd:rule/line) 30 feet long and 1 foot wide. If you’re holding the decanter, you can aim the geyser in one direction (no action required). One creature of your choice in the Line must succeed on a DC 13 Strength saving throw or take 1d4 Bludgeoning damage and have the [Prone](srd:rule/prone) condition. Instead of a creature, you can target one object in the Line that isn’t being worn or carried and that weighs no more than 200 pounds. The object is knocked over by the geyser.",
+   "text": "This stoppered flask sloshes when shaken, as if it contains water. The decanter weighs 2 pounds.\n\nYou can take a [Magic](srd:rule/magic) action to remove the stopper and issue one of three command words, whereupon an amount of fresh water or salt water (your choice) pours out of the flask. The water stops pouring out at the start of your next turn. Choose from the following command words:\n\n**Splash.** The decanter produces 1 gallon of water.\n\n**Fountain.** The decanter produces 5 gallons of water.\n\n**Geyser.** The decanter produces 30 gallons of water that gushes forth in a [Line](srd:rule/line) 30 feet long and 1 foot wide. If you’re holding the decanter, you can aim the geyser in one direction (no action required). One creature of your choice in the Line must succeed on a DC 13 Strength saving throw or take 1d4 Bludgeoning damage and have the [Prone](srd:rule/prone) condition. Instead of a creature, you can target one object in the Line that isn’t being worn or carried and that weighs no more than 200 pounds. The object is knocked over by the geyser.",
    "details": {
     "kind": "gear",
     "weight": 2,
@@ -18211,6 +18427,22 @@
      "type": "unarmedStrike",
      "damage": "1d8",
      "abilities": []
+    },
+    {
+     "type": "modifier",
+     "stat": "unarmedAttack",
+     "operation": "add",
+     "amount": "1"
+    },
+    {
+     "type": "modifier",
+     "stat": "unarmedDamage",
+     "operation": "add",
+     "amount": "1"
+    },
+    {
+     "type": "proficiency",
+     "proficiency": "language.Abyssal"
     }
    ],
    "isFullyAutomated": false
@@ -18926,7 +19158,7 @@
   {
    "id": "srd:magic-item/figurine-of-wondrous-power-ivory-goats",
    "name": "Figurine of Wondrous Power (Ivory Goats)",
-   "text": "A Figurine of Wondrous Power is a statuette small enough to fit in a pocket. If you take a Magic action to throw the figurine to a point on the ground within 60 feet of yourself, the figurine becomes a living creature specified in the figurine’s description below. If the space where the creature would appear is occupied by other creatures or objects, or if there isn’t enough space for the creature, the figurine doesn’t become a creature.\n\nThe creature is Friendly to you and your allies. It understands your languages, obeys your commands, and takes its turn immediately after you on your [Initiative](srd:rule/initiative) count. If you issue no commands, the creature defends itself but takes no other actions.\n\nThe creature exists for a duration specific to each figurine. At the end of the duration, the creature reverts to its figurine form. It reverts to a figurine early if its creature form drops to 0 [Hit Points](srd:rule/hit-points) or if you take a Magic action while touching the creature to make it revert to figurine form. When the creature becomes a figurine again, its property can’t be used again until a certain amount of time has passed, as specified in the figurine’s description.\n\nThese ivory statuettes of goats are always created in sets of three. Each goat looks unique and functions differently from the others. Their properties are as follows: Goat of Terror. This figurine can become a Giant Goat for up to 3 hours. The goat can’t attack, but you can (harmlessly) remove its horns and use them as weapons. One horn becomes a +1 Lance, and the other becomes a +2 Longsword. Removing a horn requires a Magic action, and the weapons disappear and the horns return when the goat reverts to figurine form. While you ride the goat, any Hostile creature that starts its turn within a 30-foot [Emanation](srd:rule/emanation) originating from the goat must succeed on a DC 15 Wisdom saving throw or have the [Frightened](srd:rule/frightened) condition for 1 minute, until you are no longer riding the goat, or until the goat reverts to figurine form. The Frightened creature repeats the save at the end of each of its turns, ending the effect on itself on a success. Once it succeeds on the save, a creature is immune to this effect for the next 24 hours. Once the figurine has been used, it can’t be used again until 15 days have passed.\n\n**Goat of Traveling.** This figurine can become a Large goat with the same statistics as a Riding Horse. It has 24 charges, and each hour or portion thereof it spends in goat form costs 1 charge. While it has charges, you can use it as often as you wish. When it runs out of charges, it reverts to a figurine and can’t be used again until 7 days have passed, when it regains all expended charges.\n\n**Goat of Travail.** This figurine can become a Giant Goat for up to 3 hours. Once it has been used, it can’t be used again until 30 days have passed.",
+   "text": "A Figurine of Wondrous Power is a statuette small enough to fit in a pocket. If you take a Magic action to throw the figurine to a point on the ground within 60 feet of yourself, the figurine becomes a living creature specified in the figurine’s description below. If the space where the creature would appear is occupied by other creatures or objects, or if there isn’t enough space for the creature, the figurine doesn’t become a creature.\n\nThe creature is Friendly to you and your allies. It understands your languages, obeys your commands, and takes its turn immediately after you on your [Initiative](srd:rule/initiative) count. If you issue no commands, the creature defends itself but takes no other actions.\n\nThe creature exists for a duration specific to each figurine. At the end of the duration, the creature reverts to its figurine form. It reverts to a figurine early if its creature form drops to 0 [Hit Points](srd:rule/hit-points) or if you take a Magic action while touching the creature to make it revert to figurine form. When the creature becomes a figurine again, its property can’t be used again until a certain amount of time has passed, as specified in the figurine’s description.\n\nThese ivory statuettes of goats are always created in sets of three. Each goat looks unique and functions differently from the others. Their properties are as follows:\n\n**Goat of Terror.** This figurine can become a Giant Goat for up to 3 hours. The goat can’t attack, but you can (harmlessly) remove its horns and use them as weapons. One horn becomes a +1 Lance, and the other becomes a +2 Longsword. Removing a horn requires a Magic action, and the weapons disappear and the horns return when the goat reverts to figurine form. While you ride the goat, any Hostile creature that starts its turn within a 30-foot [Emanation](srd:rule/emanation) originating from the goat must succeed on a DC 15 Wisdom saving throw or have the [Frightened](srd:rule/frightened) condition for 1 minute, until you are no longer riding the goat, or until the goat reverts to figurine form. The Frightened creature repeats the save at the end of each of its turns, ending the effect on itself on a success. Once it succeeds on the save, a creature is immune to this effect for the next 24 hours. Once the figurine has been used, it can’t be used again until 15 days have passed.\n\n**Goat of Traveling.** This figurine can become a Large goat with the same statistics as a Riding Horse. It has 24 charges, and each hour or portion thereof it spends in goat form costs 1 charge. While it has charges, you can use it as often as you wish. When it runs out of charges, it reverts to a figurine and can’t be used again until 7 days have passed, when it regains all expended charges.\n\n**Goat of Travail.** This figurine can become a Giant Goat for up to 3 hours. Once it has been used, it can’t be used again until 30 days have passed.",
    "details": {
     "kind": "gear",
     "rarity": "rare"
@@ -18936,7 +19168,7 @@
   {
    "id": "srd:magic-item/figurine-of-wondrous-power-marble-elephant",
    "name": "Figurine of Wondrous Power (Marble Elephant)",
-   "text": "A Figurine of Wondrous Power is a statuette small enough to fit in a pocket. If you take a Magic action to throw the figurine to a point on the ground within 60 feet of yourself, the figurine becomes a living creature specified in the figurine’s description below. If the space where the creature would appear is occupied by other creatures or objects, or if there isn’t enough space for the creature, the figurine doesn’t become a creature.\n\nThe creature is Friendly to you and your allies. It understands your languages, obeys your commands, and takes its turn immediately after you on your [Initiative](srd:rule/initiative) count. If you issue no commands, the creature defends itself but takes no other actions.\n\nThe creature exists for a duration specific to each figurine. At the end of the duration, the creature reverts to its figurine form. It reverts to a figurine early if its creature form drops to 0 [Hit Points](srd:rule/hit-points) or if you take a Magic action while touching the creature to make it revert to figurine form. When the creature becomes a figurine again, its property can’t be used again until a certain amount of time has passed, as specified in the figurine’s description.\n\nThis marble statuette\n\nresembles a trumpeting elephant. It can become an Elephant for up to 24 hours. Once it has been used, it can’t be used again until 7 days have passed.",
+   "text": "A Figurine of Wondrous Power is a statuette small enough to fit in a pocket. If you take a Magic action to throw the figurine to a point on the ground within 60 feet of yourself, the figurine becomes a living creature specified in the figurine’s description below. If the space where the creature would appear is occupied by other creatures or objects, or if there isn’t enough space for the creature, the figurine doesn’t become a creature.\n\nThe creature is Friendly to you and your allies. It understands your languages, obeys your commands, and takes its turn immediately after you on your [Initiative](srd:rule/initiative) count. If you issue no commands, the creature defends itself but takes no other actions.\n\nThe creature exists for a duration specific to each figurine. At the end of the duration, the creature reverts to its figurine form. It reverts to a figurine early if its creature form drops to 0 [Hit Points](srd:rule/hit-points) or if you take a Magic action while touching the creature to make it revert to figurine form. When the creature becomes a figurine again, its property can’t be used again until a certain amount of time has passed, as specified in the figurine’s description.\n\nThis marble statuette resembles a trumpeting elephant. It can become an Elephant for up to 24 hours. Once it has been used, it can’t be used again until 7 days have passed.",
    "details": {
     "kind": "gear",
     "rarity": "rare"
@@ -19024,7 +19256,7 @@
   {
    "id": "srd:magic-item/folding-boat",
    "name": "Folding Boat",
-   "text": "This object appears as a wooden box that measures 12 inches long, 6 inches wide, and 6 inches deep. It weighs 4 pounds and floats. It can be opened to store items inside. This item also has three command words, each requiring a [Magic](srd:rule/magic) action to use: First Command Word. The box unfolds into a Rowboat.\n\n**Second Command Word.** The box unfolds into a Keelboat.\n\n**Third Command Word.** The Folding Boat folds back into a box if no creatures are aboard. Any objects in the vessel that can’t fit inside the box remain outside the box as it folds. Any objects in the vessel that can fit inside the box do so.\n\nWhen the box becomes a vessel, its weight becomes that of a normal vessel its size, and anything that was stored in the box remains in the boat.\n\nStatistics for the Rowboat and Keelboat appear in “Equipment.” If either vessel is reduced to 0 [Hit Points](srd:rule/hit-points), the Folding Boat is destroyed.",
+   "text": "This object appears as a wooden box that measures 12 inches long, 6 inches wide, and 6 inches deep. It weighs 4 pounds and floats. It can be opened to store items inside. This item also has three command words, each requiring a [Magic](srd:rule/magic) action to use:\n\n**First Command Word.** The box unfolds into a Rowboat.\n\n**Second Command Word.** The box unfolds into a Keelboat.\n\n**Third Command Word.** The Folding Boat folds back into a box if no creatures are aboard. Any objects in the vessel that can’t fit inside the box remain outside the box as it folds. Any objects in the vessel that can fit inside the box do so.\n\nWhen the box becomes a vessel, its weight becomes that of a normal vessel its size, and anything that was stored in the box remains in the boat.\n\nStatistics for the Rowboat and Keelboat appear in “Equipment.” If either vessel is reduced to 0 [Hit Points](srd:rule/hit-points), the Folding Boat is destroyed.",
    "details": {
     "kind": "gear",
     "weight": 4,
@@ -19089,7 +19321,7 @@
   {
    "id": "srd:magic-item/gem-of-brightness",
    "name": "Gem of Brightness",
-   "text": "This prism has 50 charges. While you are holding it, you can take a [Magic](srd:rule/magic) action and use one of three command words to cause one of the following effects: First Command Word. The gem sheds [Bright Light](srd:rule/bright-light) in a 30-foot radius and [Dim Light](srd:rule/dim-light) for an additional 30 feet. This effect doesn’t expend a charge. It lasts until you take a [Bonus Action](srd:rule/bonus-action) to repeat the command word or until you use another function of the gem.\n\n**Second Command Word.** You expend 1 charge and cause the gem to fire a brilliant beam of light at one creature you can see within 60 feet of yourself. The creature must succeed on a DC 15 Constitution saving throw or have the [Blinded](srd:rule/blinded) condition for 1 minute. The creature repeats the save at the end of each of its turns, ending the effect on itself on a success.\n\n**Third Command Word.** You expend 5 charges and cause the gem to flare with intense light in a 30-foot [Cone](srd:rule/cone). Each creature in the Cone makes a saving throw as if struck by the beam created with the second command word.\n\nWhen all of the gem’s charges are expended, the gem becomes a nonmagical jewel worth 50 GP.",
+   "text": "This prism has 50 charges. While you are holding it, you can take a [Magic](srd:rule/magic) action and use one of three command words to cause one of the following effects:\n\n**First Command Word.** The gem sheds [Bright Light](srd:rule/bright-light) in a 30-foot radius and [Dim Light](srd:rule/dim-light) for an additional 30 feet. This effect doesn’t expend a charge. It lasts until you take a [Bonus Action](srd:rule/bonus-action) to repeat the command word or until you use another function of the gem.\n\n**Second Command Word.** You expend 1 charge and cause the gem to fire a brilliant beam of light at one creature you can see within 60 feet of yourself. The creature must succeed on a DC 15 Constitution saving throw or have the [Blinded](srd:rule/blinded) condition for 1 minute. The creature repeats the save at the end of each of its turns, ending the effect on itself on a success.\n\n**Third Command Word.** You expend 5 charges and cause the gem to flare with intense light in a 30-foot [Cone](srd:rule/cone). Each creature in the Cone makes a saving throw as if struck by the beam created with the second command word.\n\nWhen all of the gem’s charges are expended, the gem becomes a nonmagical jewel worth 50 GP.",
    "details": {
     "kind": "gear",
     "rarity": "uncommon"
@@ -19302,7 +19534,7 @@
   {
    "id": "srd:magic-item/hammer-of-thunderbolts",
    "name": "Hammer of Thunderbolts",
-   "text": "You gain a +1 bonus to attack rolls and damage rolls made with this magic weapon.\n\nThe weapon has 5 charges. You can expend 1 charge and make a ranged attack with the weapon, hurling it as if it had the Thrown property with a normal range of 20 feet and a long range of 60 feet. If the attack hits, the weapon unleashes a thunderclap audible out to 300 feet. The target and every creature within 30 feet of it other than you must succeed on a DC 17 Constitution saving throw or have the [Stunned](srd:rule/stunned) condition until the end of your next turn. Immediately after hitting or missing, the weapon flies back to your hand. The weapon regains 1d4 + 1 expended charges daily at dawn.\n\n**Giant’s Bane.** While you are attuned to the weapon and wearing either a Belt of Giant Strength or Gauntlets of Ogre Power to which you are also attuned, you gain the following benefits: Giants’ Bane. When you roll a 20 on the d20 for an attack roll made with this weapon against a Giant, the creature must succeed on a DC 17 Constitution saving throw or die.\n\n**Might of Giants.** The Strength score bestowed by your Belt of Giant Strength or Gauntlets of Ogre Power increases by 4, to a maximum of 30.",
+   "text": "You gain a +1 bonus to attack rolls and damage rolls made with this magic weapon.\n\nThe weapon has 5 charges. You can expend 1 charge and make a ranged attack with the weapon, hurling it as if it had the Thrown property with a normal range of 20 feet and a long range of 60 feet. If the attack hits, the weapon unleashes a thunderclap audible out to 300 feet. The target and every creature within 30 feet of it other than you must succeed on a DC 17 Constitution saving throw or have the [Stunned](srd:rule/stunned) condition until the end of your next turn. Immediately after hitting or missing, the weapon flies back to your hand. The weapon regains 1d4 + 1 expended charges daily at dawn.\n\n**Giant’s Bane.** While you are attuned to the weapon and wearing either a Belt of Giant Strength or Gauntlets of Ogre Power to which you are also attuned, you gain the following benefits:\n\n**Giants’ Bane.** When you roll a 20 on the d20 for an attack roll made with this weapon against a Giant, the creature must succeed on a DC 17 Constitution saving throw or die.\n\n**Might of Giants.** The Strength score bestowed by your Belt of Giant Strength or Gauntlets of Ogre Power increases by 4, to a maximum of 30.",
    "details": {
     "kind": "variant",
     "item": {
@@ -19330,6 +19562,23 @@
        "amount": "1d4 + 1"
       }
      ]
+    },
+    {
+     "type": "action",
+     "id": "thunderclap",
+     "name": "Thunderclap",
+     "activation": "free",
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ],
+     "save": {
+      "ability": "con",
+      "dc": "17",
+      "isHalfOnSuccess": false
+     }
     }
    ],
    "isFullyAutomated": false
@@ -19441,13 +19690,47 @@
      "type": "spell",
      "id": "detect-thoughts",
      "spell": "srd:spell/detect-thoughts",
-     "dc": "13"
+     "dc": "13",
+     "costs": [
+      {
+       "resource": "detect-thoughts-use",
+       "amount": "1"
+      }
+     ]
     },
     {
      "type": "spell",
      "id": "suggestion",
      "spell": "srd:spell/suggestion",
-     "dc": "13"
+     "dc": "13",
+     "costs": [
+      {
+       "resource": "suggestion-use",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "detect-thoughts-use",
+     "name": "Detect Thoughts (Helm of Telepathy)",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "suggestion-use",
+     "name": "Suggestion (Helm of Telepathy)",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
+      }
+     ]
     }
    ],
    "isFullyAutomated": false
@@ -20634,7 +20917,17 @@
     "rarity": "rare",
     "requiresAttunement": true
    },
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "immunity",
+     "damageType": "poison"
+    },
+    {
+     "type": "conditionImmunity",
+     "condition": "poisoned"
+    }
+   ]
   },
   {
    "id": "srd:magic-item/periapt-of-wound-closure",
@@ -20780,7 +21073,24 @@
     {
      "type": "spell",
      "id": "etherealness",
-     "spell": "srd:spell/etherealness"
+     "spell": "srd:spell/etherealness",
+     "costs": [
+      {
+       "resource": "etherealness-use",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "etherealness-use",
+     "name": "Etherealness (Plate Armor of Etherealness)",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
+      }
+     ]
     }
    ],
    "isFullyAutomated": false
@@ -21432,11 +21742,71 @@
    },
    "grants": [
     {
+     "type": "effect",
+     "id": "invulnerable",
+     "name": "Invulnerability",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "acid"
+      },
+      {
+       "type": "resistance",
+       "damageType": "bludgeoning"
+      },
+      {
+       "type": "resistance",
+       "damageType": "cold"
+      },
+      {
+       "type": "resistance",
+       "damageType": "fire"
+      },
+      {
+       "type": "resistance",
+       "damageType": "force"
+      },
+      {
+       "type": "resistance",
+       "damageType": "lightning"
+      },
+      {
+       "type": "resistance",
+       "damageType": "necrotic"
+      },
+      {
+       "type": "resistance",
+       "damageType": "piercing"
+      },
+      {
+       "type": "resistance",
+       "damageType": "poison"
+      },
+      {
+       "type": "resistance",
+       "damageType": "psychic"
+      },
+      {
+       "type": "resistance",
+       "damageType": "radiant"
+      },
+      {
+       "type": "resistance",
+       "damageType": "slashing"
+      },
+      {
+       "type": "resistance",
+       "damageType": "thunder"
+      }
+     ]
+    },
+    {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "bonusAction",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "invulnerable"
     }
    ],
    "tags": [
@@ -21524,11 +21894,130 @@
    },
    "grants": [
     {
+     "type": "effect",
+     "id": "resistance",
+     "name": "Potion of Resistance",
+     "grants": [
+      {
+       "type": "choice",
+       "id": "damage",
+       "name": "Damage Type",
+       "count": "1",
+       "from": {
+        "type": "options",
+        "options": [
+         {
+          "id": "acid",
+          "name": "Acid",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "acid"
+           }
+          ]
+         },
+         {
+          "id": "cold",
+          "name": "Cold",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "cold"
+           }
+          ]
+         },
+         {
+          "id": "fire",
+          "name": "Fire",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "fire"
+           }
+          ]
+         },
+         {
+          "id": "force",
+          "name": "Force",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "force"
+           }
+          ]
+         },
+         {
+          "id": "lightning",
+          "name": "Lightning",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "lightning"
+           }
+          ]
+         },
+         {
+          "id": "necrotic",
+          "name": "Necrotic",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "necrotic"
+           }
+          ]
+         },
+         {
+          "id": "poison",
+          "name": "Poison",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "poison"
+           }
+          ]
+         },
+         {
+          "id": "psychic",
+          "name": "Psychic",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "psychic"
+           }
+          ]
+         },
+         {
+          "id": "radiant",
+          "name": "Radiant",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "radiant"
+           }
+          ]
+         },
+         {
+          "id": "thunder",
+          "name": "Thunder",
+          "grants": [
+           {
+            "type": "resistance",
+            "damageType": "thunder"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
      "type": "action",
      "id": "drink-potion",
      "name": "Drink Potion",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "resistance"
     }
    ],
    "tags": [
@@ -21627,7 +22116,7 @@
   {
    "id": "srd:magic-item/quarterstaff-of-the-acrobat",
    "name": "Quarterstaff of the Acrobat",
-   "text": "You have a +2 bonus to attack rolls and damage rolls made with this magic weapon.\n\nWhile holding this weapon, you can cause it to emit green [Dim Light](srd:rule/dim-light) out to 10 feet, either as a [Bonus Action](srd:rule/bonus-action) or after you roll [Initiative](srd:rule/initiative), or you can extinguish the light as a Bonus Action.\n\nWhile holding this weapon, you can take a Bonus Action to alter its form, turning it into a 6-inch rod (for ease of storage) or a 10-foot pole, or reverting it a Quarterstaff; the weapon will elongate only as far as the surrounding space allows.\n\nIn certain forms, the weapon has the following additional properties.\n\nAcrobatic Assist (Quarterstaff and 10-Foot Pole\n\n**Forms Only).** While holding this weapon, you have [Advantage](srd:rule/advantage) on Dexterity (Acrobatics) checks.\n\nAttack Deflection (Quarterstaff Form Only).\n\nWhen you are hit by an attack while holding the weapon, you can take a [Reaction](srd:rule/reaction) to twirl the weapon around you, gaining a +5 bonus to your [Armor Class](srd:rule/armor-class) against the triggering attack, potentially causing the attack to miss you. You can’t use this property again until you finish a [Short](srd:rule/short-rest) or [Long Rest](srd:rule/long-rest).\n\n**Ranged Weapon (Quarterstaff Form Only).** This weapon has the Thrown property with a normal range of 30 feet and a long range of 120 feet. Immediately after you make a ranged attack with the weapon, it flies back to your hand.",
+   "text": "You have a +2 bonus to attack rolls and damage rolls made with this magic weapon.\n\nWhile holding this weapon, you can cause it to emit green [Dim Light](srd:rule/dim-light) out to 10 feet, either as a [Bonus Action](srd:rule/bonus-action) or after you roll [Initiative](srd:rule/initiative), or you can extinguish the light as a Bonus Action.\n\nWhile holding this weapon, you can take a Bonus Action to alter its form, turning it into a 6-inch rod (for ease of storage) or a 10-foot pole, or reverting it a Quarterstaff; the weapon will elongate only as far as the surrounding space allows.\n\nIn certain forms, the weapon has the following additional properties.\n\n**Acrobatic Assist (Quarterstaff and 10-Foot Pole Forms Only).** While holding this weapon, you have [Advantage](srd:rule/advantage) on Dexterity (Acrobatics) checks.\n\n**Attack Deflection (Quarterstaff Form Only).** When you are hit by an attack while holding the weapon, you can take a [Reaction](srd:rule/reaction) to twirl the weapon around you, gaining a +5 bonus to your [Armor Class](srd:rule/armor-class) against the triggering attack, potentially causing the attack to miss you. You can’t use this property again until you finish a [Short](srd:rule/short-rest) or [Long Rest](srd:rule/long-rest).\n\n**Ranged Weapon (Quarterstaff Form Only).** This weapon has the Thrown property with a normal range of 30 feet and a long range of 120 feet. Immediately after you make a ranged attack with the weapon, it flies back to your hand.",
    "details": {
     "kind": "weapon",
     "item": {
@@ -21724,7 +22213,19 @@
      "id": "use",
      "name": "Ring of Djinni Summoning",
      "activation": "action",
-     "consumesItem": true
+     "costs": [
+      {
+       "resource": "uses",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "uses",
+     "name": "Ring of Djinni Summoning",
+     "maximum": "1",
+     "recovery": []
     }
    ],
    "tags": [
@@ -21735,7 +22236,7 @@
   {
    "id": "srd:magic-item/ring-of-elemental-command",
    "name": "Ring of Elemental Command",
-   "text": "Each Ring of Elemental Command is linked to one of the four Elemental Planes. The GM chooses or randomly determines the linked plane. For example, a Ring of Elemental Command (air) is linked to the Elemental Plane of Air.\n\nEvery Ring of Elemental Command has the following two properties: Elemental Bane. While wearing the ring, you have [Advantage](srd:rule/advantage) on attack rolls against Elementals and they have [Disadvantage](srd:rule/disadvantage) on attack rolls against you.\n\n**Elemental Compulsion.** While wearing the ring, you can take a Magic action to try to compel an Elemental you see within 60 feet of yourself. The Elemental makes a DC 18 Wisdom saving throw. On a failed save, the Elemental has the [Charmed](srd:rule/charmed) condition until the start your next turn, and you determine what it does with its move and action on its next turn.\n\n**Elemental Focus.** While wearing the ring, you\n\nbenefit from additional properties corresponding to the ring’s linked Elemental Plane: Air. You know Auran, you have [Resistance](srd:rule/resistance) to Lightning damage, and you have a [Fly Speed](srd:rule/fly-speed) equal to your Speed and can hover.\n\n**Earth.** You know Terran, and you have Resistance to Acid damage. Terrain composed of rubble, rocks, or dirt isn’t [Difficult Terrain](srd:rule/difficult-terrain) for you. In addition, you can move through solid earth or rock as if those areas were Difficult Terrain without disturbing the matter through which you pass. If you end your turn in solid earth or rock, you are shunted out to the nearest unoccupied space you last occupied.\n\n**Fire.** You know Ignan, and you have [Immunity](srd:rule/immunity) to Fire damage.\n\n**Water.** You know Aquan, you gain a [Swim Speed](srd:rule/swim-speed) of 60 feet, and you can breathe underwater.\n\n**Spellcasting.** The ring has 5 charges and re-\n\ngains 1d4 + 1 expended charges daily at dawn. While wearing the ring, you can cast a spell from it. Choose the spell from the list of available spells based on the Elemental Plane the ring is linked to, as shown in the following table. The table indicates how many charges you must expend to cast the spell, which has a save DC of 18.\n\n| Plane | Spells (Charges) |\n| --- | --- |\n| Air | Chain Lightning (3 charges), Feather Fall (0 charges), Gust of Wind (2 charges), Wind Wall (1 charge) |\n| Earth | Earthquake (5 charges), Stone Shape (2 charges), Stoneskin (3 charges), Wall of Stone (3 charges) |\n| Fire | Burning Hands (1 charge), Fireball (2 charges), Fire Storm (4 charges), Wall of Fire (3 charges) |\n| Water | Create or Destroy Water (1 charge), Ice Storm (2 charges), Tsunami (5 charges), Wall of Ice (3 charges), Water Walk (2 charges) |",
+   "text": "Each Ring of Elemental Command is linked to one of the four Elemental Planes. The GM chooses or randomly determines the linked plane. For example, a Ring of Elemental Command (air) is linked to the Elemental Plane of Air.\n\nEvery Ring of Elemental Command has the following two properties:\n\n**Elemental Bane.** While wearing the ring, you have [Advantage](srd:rule/advantage) on attack rolls against Elementals and they have [Disadvantage](srd:rule/disadvantage) on attack rolls against you.\n\n**Elemental Compulsion.** While wearing the ring, you can take a Magic action to try to compel an Elemental you see within 60 feet of yourself. The Elemental makes a DC 18 Wisdom saving throw. On a failed save, the Elemental has the [Charmed](srd:rule/charmed) condition until the start your next turn, and you determine what it does with its move and action on its next turn.\n\n**Elemental Focus.** While wearing the ring, you benefit from additional properties corresponding to the ring’s linked Elemental Plane:\n\n**Air.** You know Auran, you have [Resistance](srd:rule/resistance) to Lightning damage, and you have a [Fly Speed](srd:rule/fly-speed) equal to your Speed and can hover.\n\n**Earth.** You know Terran, and you have Resistance to Acid damage. Terrain composed of rubble, rocks, or dirt isn’t [Difficult Terrain](srd:rule/difficult-terrain) for you. In addition, you can move through solid earth or rock as if those areas were Difficult Terrain without disturbing the matter through which you pass. If you end your turn in solid earth or rock, you are shunted out to the nearest unoccupied space you last occupied.\n\n**Fire.** You know Ignan, and you have [Immunity](srd:rule/immunity) to Fire damage.\n\n**Water.** You know Aquan, you gain a [Swim Speed](srd:rule/swim-speed) of 60 feet, and you can breathe underwater.\n\n**Spellcasting.** The ring has 5 charges and regains 1d4 + 1 expended charges daily at dawn. While wearing the ring, you can cast a spell from it. Choose the spell from the list of available spells based on the Elemental Plane the ring is linked to, as shown in the following table. The table indicates how many charges you must expend to cast the spell, which has a save DC of 18.\n\n| Plane | Spells (Charges) |\n| --- | --- |\n| Air | Chain Lightning (3 charges), Feather Fall (0 charges), Gust of Wind (2 charges), Wind Wall (1 charge) |\n| Earth | Earthquake (5 charges), Stone Shape (2 charges), Stoneskin (3 charges), Wall of Stone (3 charges) |\n| Fire | Burning Hands (1 charge), Fireball (2 charges), Fire Storm (4 charges), Wall of Fire (3 charges) |\n| Water | Create or Destroy Water (1 charge), Ice Storm (2 charges), Tsunami (5 charges), Wall of Ice (3 charges), Water Walk (2 charges) |",
    "details": {
     "kind": "gear",
     "rarity": "legendary",
@@ -22227,7 +22728,8 @@
      "activation": "action",
      "attack": {
       "kind": "spell",
-      "range": "ranged"
+      "range": "ranged",
+      "bonus": "7"
      },
      "damage": [
       {
@@ -22305,12 +22807,7 @@
     "rarity": "uncommon",
     "requiresAttunement": true
    },
-   "grants": [
-    {
-     "type": "resistance",
-     "damageType": "cold"
-    }
-   ],
+   "grants": [],
    "tags": [
     "ring"
    ],
@@ -22353,7 +22850,7 @@
   {
    "id": "srd:magic-item/robe-of-eyes",
    "name": "Robe of Eyes",
-   "text": "This robe is adorned with eyelike patterns. While you wear the robe, you gain the following benefits: All-Around Vision. The robe gives you [Advantage](srd:rule/advantage) on Wisdom (Perception) checks that rely on sight.\n\n**Special Senses.** You have [Darkvision](srd:rule/darkvision) and [Truesight](srd:rule/truesight), both with a range of 120 feet.\n\n**Drawbacks.** A [Light](srd:spell/light) spell cast on the robe or a\n\n[Daylight](srd:spell/daylight) spell cast within 5 feet of the robe gives you the [Blinded](srd:rule/blinded) condition for 1 minute. At the end of each of your turns, you make a Constitution saving throw (DC 11 for Light or DC 15 for Daylight), ending the condition on yourself on a success.",
+   "text": "This robe is adorned with eyelike patterns. While you wear the robe, you gain the following benefits:\n\n**All-Around Vision.** The robe gives you [Advantage](srd:rule/advantage) on Wisdom (Perception) checks that rely on sight.\n\n**Special Senses.** You have [Darkvision](srd:rule/darkvision) and [Truesight](srd:rule/truesight), both with a range of 120 feet.\n\n**Drawbacks.** A [Light](srd:spell/light) spell cast on the robe or a\n\n[Daylight](srd:spell/daylight) spell cast within 5 feet of the robe gives you the [Blinded](srd:rule/blinded) condition for 1 minute. At the end of each of your turns, you make a Constitution saving throw (DC 11 for Light or DC 15 for Daylight), ending the condition on yourself on a success.",
    "details": {
     "kind": "gear",
     "rarity": "rare",
@@ -22405,16 +22902,6 @@
     },
     {
      "type": "action",
-     "id": "use",
-     "name": "Robe of Scintillating Colors",
-     "activation": "free",
-     "save": {
-      "ability": "wis",
-      "dc": "15"
-     }
-    },
-    {
-     "type": "action",
      "id": "display-dazzling-hues",
      "name": "Display Dazzling Hues",
      "activation": "action",
@@ -22423,7 +22910,12 @@
        "resource": "charges",
        "amount": "1"
       }
-     ]
+     ],
+     "save": {
+      "ability": "wis",
+      "dc": "15",
+      "isHalfOnSuccess": false
+     }
     }
    ],
    "isFullyAutomated": false
@@ -22578,6 +23070,69 @@
      "type": "rollMode",
      "on": "initiative",
      "mode": "advantage"
+    },
+    {
+     "type": "spell",
+     "id": "detect-evil-and-good",
+     "spell": "srd:spell/detect-evil-and-good"
+    },
+    {
+     "type": "spell",
+     "id": "detect-magic",
+     "spell": "srd:spell/detect-magic"
+    },
+    {
+     "type": "spell",
+     "id": "detect-poison-and-disease",
+     "spell": "srd:spell/detect-poison-and-disease"
+    },
+    {
+     "type": "spell",
+     "id": "see-invisibility",
+     "spell": "srd:spell/see-invisibility"
+    },
+    {
+     "type": "resource",
+     "id": "aura-use",
+     "name": "Protective Aura",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
+      }
+     ]
+    },
+    {
+     "type": "effect",
+     "id": "aura",
+     "name": "Protective Aura",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "armorClass",
+       "operation": "add",
+       "amount": "1"
+      },
+      {
+       "type": "modifier",
+       "stat": "savingThrow.all",
+       "operation": "add",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "type": "action",
+     "id": "protective-aura",
+     "name": "Protective Aura",
+     "activation": "action",
+     "costs": [
+      {
+       "resource": "aura-use",
+       "amount": "1"
+      }
+     ],
+     "effect": "aura"
     }
    ],
    "tags": [
@@ -22588,7 +23143,7 @@
   {
    "id": "srd:magic-item/rod-of-lordly-might",
    "name": "Rod of Lordly Might",
-   "text": "This rod has a flanged head, and it functions as a magic Mace that grants a +3 bonus to attack rolls and damage rolls made with it. The rod has properties associated with six different buttons that are set in a row along the haft. It has three other properties as well, detailed below.\n\n**Buttons.** You can press one of the following buttons as a [Bonus Action](srd:rule/bonus-action); a button’s effect lasts until you push a different button or until you push the same button again, which causes the rod to revert to its normal form: Button 1. A fiery blade sprouts from the end opposite the rod’s flanged head. The flames shed [Bright Light](srd:rule/bright-light) in a 40-foot radius and [Dim Light](srd:rule/dim-light) for an additional 40 feet, and the blade functions as a magic Longsword or Shortsword (your choice) that deals an extra 2d6 Fire damage on a hit.\n\n**Button 2.** The rod’s flanged head folds down and two crescent-shaped blades spring out, transforming the rod into a magic Battleaxe that grants a +3 bonus to attack rolls and damage rolls made with it.\n\n**Button 3.** The rod’s flanged head folds down, a spear point springs from the rod’s tip, and the rod’s handle lengthens into a 6-foot haft, transforming the rod into a magic Spear that grants a +3 bonus to attack rolls and damage rolls made with it.\n\n**Button 4.** The rod transforms into a climbing pole up to 50 feet long (you specify the length), though the rod’s buttons remain within your reach. In surfaces as hard as granite, a spike at the bottom and three hooks at the top anchor the pole. Horizontal bars 3 inches long fold out from the sides, 1 foot apart, forming a ladder. The pole can bear up to 4,000 pounds. More weight or lack of solid anchoring causes the rod to revert to its normal form.\n\n**Button 5.** The rod transforms into a handheld battering ram and grants its user a +10 bonus to Strength (Athletics) checks made to break through doors, barricades, and other barriers.\n\n**Button 6.** The rod assumes or remains in its normal form and indicates magnetic north. (Nothing happens if this function of the rod is used in a location that has no magnetic north.) The rod also gives you knowledge of your approximate depth beneath the ground or your height above it.\n\n**Drain Life.** When you hit a creature with a melee\n\nattack using the rod, you can force the target to make a DC 17 Constitution saving throw. On a failed save, the target takes an extra 4d6 Necrotic damage, and you regain a number of [Hit Points](srd:rule/hit-points) equal to half that Necrotic damage. Once used, this property can’t be used again until the next dawn.\n\n**Paralyze.** When you hit a creature with a melee attack using the rod, you can force the target to make a DC 17 Constitution saving throw. On a failed save, the target has the [Paralyzed](srd:rule/paralyzed) condition for 1 minute. The target repeats the save at the end of each of its turns, ending the effect on a success. Once used, this property can’t be used again until the next dawn.\n\n**Terrify.** While holding the rod, you can take a [Magic](srd:rule/magic) action to force each creature you can see within 30 feet of yourself to make a DC 17 Wisdom saving throw. On a failed save, a target has the [Frightened](srd:rule/frightened) condition for 1 minute. A Frightened target repeats the save at the end of each of its turns, ending the effect on itself on a success. Once used, this property can’t be used again until the next dawn.",
+   "text": "This rod has a flanged head, and it functions as a magic Mace that grants a +3 bonus to attack rolls and damage rolls made with it. The rod has properties associated with six different buttons that are set in a row along the haft. It has three other properties as well, detailed below.\n\n**Buttons.** You can press one of the following buttons as a [Bonus Action](srd:rule/bonus-action); a button’s effect lasts until you push a different button or until you push the same button again, which causes the rod to revert to its normal form:\n\n**Button 1.** A fiery blade sprouts from the end opposite the rod’s flanged head. The flames shed [Bright Light](srd:rule/bright-light) in a 40-foot radius and [Dim Light](srd:rule/dim-light) for an additional 40 feet, and the blade functions as a magic Longsword or Shortsword (your choice) that deals an extra 2d6 Fire damage on a hit.\n\n**Button 2.** The rod’s flanged head folds down and two crescent-shaped blades spring out, transforming the rod into a magic Battleaxe that grants a +3 bonus to attack rolls and damage rolls made with it.\n\n**Button 3.** The rod’s flanged head folds down, a spear point springs from the rod’s tip, and the rod’s handle lengthens into a 6-foot haft, transforming the rod into a magic Spear that grants a +3 bonus to attack rolls and damage rolls made with it.\n\n**Button 4.** The rod transforms into a climbing pole up to 50 feet long (you specify the length), though the rod’s buttons remain within your reach. In surfaces as hard as granite, a spike at the bottom and three hooks at the top anchor the pole. Horizontal bars 3 inches long fold out from the sides, 1 foot apart, forming a ladder. The pole can bear up to 4,000 pounds. More weight or lack of solid anchoring causes the rod to revert to its normal form.\n\n**Button 5.** The rod transforms into a handheld battering ram and grants its user a +10 bonus to Strength (Athletics) checks made to break through doors, barricades, and other barriers.\n\n**Button 6.** The rod assumes or remains in its normal form and indicates magnetic north. (Nothing happens if this function of the rod is used in a location that has no magnetic north.) The rod also gives you knowledge of your approximate depth beneath the ground or your height above it.\n\n**Drain Life.** When you hit a creature with a melee attack using the rod, you can force the target to make a DC 17 Constitution saving throw. On a failed save, the target takes an extra 4d6 Necrotic damage, and you regain a number of [Hit Points](srd:rule/hit-points) equal to half that Necrotic damage. Once used, this property can’t be used again until the next dawn.\n\n**Paralyze.** When you hit a creature with a melee attack using the rod, you can force the target to make a DC 17 Constitution saving throw. On a failed save, the target has the [Paralyzed](srd:rule/paralyzed) condition for 1 minute. The target repeats the save at the end of each of its turns, ending the effect on a success. Once used, this property can’t be used again until the next dawn.\n\n**Terrify.** While holding the rod, you can take a [Magic](srd:rule/magic) action to force each creature you can see within 30 feet of yourself to make a DC 17 Wisdom saving throw. On a failed save, a target has the [Frightened](srd:rule/frightened) condition for 1 minute. A Frightened target repeats the save at the end of each of its turns, ending the effect on itself on a success. Once used, this property can’t be used again until the next dawn.",
    "details": {
     "kind": "gear",
     "weight": 3,
@@ -22710,7 +23265,19 @@
      "id": "transport-to-demiplane",
      "name": "Transport to Demiplane",
      "activation": "action",
-     "consumesItem": true
+     "costs": [
+      {
+       "resource": "uses",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "uses",
+     "name": "Rod of Security",
+     "maximum": "1",
+     "recovery": []
     }
    ],
    "tags": [
@@ -22973,7 +23540,7 @@
      },
      "damage": [
       {
-       "amount": "2d6 + 2 + spellMod",
+       "amount": "2d6 + 2 + mod(str)",
        "type": "force"
       }
      ]
@@ -23002,7 +23569,15 @@
     "rarity": "uncommon",
     "requiresAttunement": true
    },
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "modifier",
+     "stat": "speed.climb",
+     "operation": "atLeast",
+     "amount": "speed"
+    }
+   ]
   },
   {
    "id": "srd:magic-item/sovereign-glue",
@@ -23273,7 +23848,7 @@
   {
    "id": "srd:magic-item/staff-of-charming",
    "name": "Staff of Charming",
-   "text": "*Requires Attunement by a Bard, Cleric, Druid, Sorcerer, Warlock, or Wizard*\n\nThis staff has 10 charges. While holding the staff, you can use any of its properties: Cast Spell. You can expend 1 of the staff’s charges to cast [Charm Person](srd:spell/charm-person), [Command](srd:spell/command), or [Comprehend Languages](srd:spell/comprehend-languages) from it using your spell save DC.\n\n**Reflect Enchantment.** If you succeed on a saving throw against an Enchantment spell that targets only you, you can take a [Reaction](srd:rule/reaction) to expend 1 charge from the staff and turn the spell back on its caster as if you had cast the spell.\n\n**Resist Enchantment.** If you fail a saving throw against an Enchantment spell that targets only you, you can turn your failed save into a successful one. You can’t use this property of the staff again until the next dawn.\n\n**Regaining Charges.** The staff regains 1d8 + 2 ex-\n\npended charges daily at dawn. If you expend the last charge, roll 1d20. On a 1, the staff crumbles to dust and is destroyed.",
+   "text": "*Requires Attunement by a Bard, Cleric, Druid, Sorcerer, Warlock, or Wizard*\n\nThis staff has 10 charges. While holding the staff, you can use any of its properties:\n\n**Cast Spell.** You can expend 1 of the staff’s charges to cast [Charm Person](srd:spell/charm-person), [Command](srd:spell/command), or [Comprehend Languages](srd:spell/comprehend-languages) from it using your spell save DC.\n\n**Reflect Enchantment.** If you succeed on a saving throw against an Enchantment spell that targets only you, you can take a [Reaction](srd:rule/reaction) to expend 1 charge from the staff and turn the spell back on its caster as if you had cast the spell.\n\n**Resist Enchantment.** If you fail a saving throw against an Enchantment spell that targets only you, you can turn your failed save into a successful one. You can’t use this property of the staff again until the next dawn.\n\n**Regaining Charges.** The staff regains 1d8 + 2 expended charges daily at dawn. If you expend the last charge, roll 1d20. On a 1, the staff crumbles to dust and is destroyed.",
    "details": {
     "kind": "gear",
     "weight": 4,
@@ -23337,6 +23912,29 @@
        "amount": "1"
       }
      ]
+    },
+    {
+     "type": "resource",
+     "id": "resist-use",
+     "name": "Resist Enchantment",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
+      }
+     ]
+    },
+    {
+     "type": "action",
+     "id": "resist",
+     "name": "Resist Enchantment",
+     "activation": "free",
+     "costs": [
+      {
+       "resource": "resist-use",
+       "amount": "1"
+      }
+     ]
     }
    ],
    "tags": [
@@ -23355,6 +23953,10 @@
     "requiresAttunement": true
    },
    "grants": [
+    {
+     "type": "resistance",
+     "damageType": "fire"
+    },
     {
      "type": "resource",
      "id": "charges",
@@ -23417,6 +24019,10 @@
     "requiresAttunement": true
    },
    "grants": [
+    {
+     "type": "resistance",
+     "damageType": "cold"
+    },
     {
      "type": "resource",
      "id": "charges",
@@ -23630,24 +24236,6 @@
      ]
     },
     {
-     "type": "modifier",
-     "stat": "armorClass",
-     "operation": "add",
-     "amount": "2"
-    },
-    {
-     "type": "modifier",
-     "stat": "savingThrow.all",
-     "operation": "add",
-     "amount": "2"
-    },
-    {
-     "type": "modifier",
-     "stat": "spellAttack",
-     "operation": "add",
-     "amount": "2"
-    },
-    {
      "type": "spell",
      "id": "cone-of-cold",
      "spell": "srd:spell/cone-of-cold",
@@ -23843,7 +24431,7 @@
      "recovery": [
       {
        "on": "dawn",
-       "amount": "1d6"
+       "amount": "1d6 + 4"
       }
      ]
     },
@@ -23926,12 +24514,6 @@
        "amount": "4d6 + 2"
       }
      ]
-    },
-    {
-     "type": "modifier",
-     "stat": "spellAttack",
-     "operation": "add",
-     "amount": "2"
     },
     {
      "type": "spell",
@@ -24187,12 +24769,6 @@
      ]
     },
     {
-     "type": "modifier",
-     "stat": "spellAttack",
-     "operation": "add",
-     "amount": "2"
-    },
-    {
      "type": "spell",
      "id": "animal-friendship",
      "spell": "srd:spell/animal-friendship",
@@ -24321,17 +24897,6 @@
    },
    "grants": [
     {
-     "type": "resource",
-     "id": "charges",
-     "name": "Staff of Thunder and Lightning",
-     "maximum": "1",
-     "recovery": [
-      {
-       "on": "dawn"
-      }
-     ]
-    },
-    {
      "type": "action",
      "id": "thunder",
      "name": "Thunder",
@@ -24339,7 +24904,13 @@
      "save": {
       "ability": "con",
       "dc": "17"
-     }
+     },
+     "costs": [
+      {
+       "resource": "thunder-use",
+       "amount": "1"
+      }
+     ]
     },
     {
      "type": "action",
@@ -24350,6 +24921,12 @@
       {
        "amount": "2d6",
        "type": "lightning"
+      }
+     ],
+     "costs": [
+      {
+       "resource": "lightning-use",
+       "amount": "1"
       }
      ]
     },
@@ -24366,6 +24943,12 @@
       {
        "amount": "2d6",
        "type": "lightning"
+      }
+     ],
+     "costs": [
+      {
+       "resource": "thunder-lightning-use",
+       "amount": "1"
       }
      ]
     },
@@ -24384,6 +24967,12 @@
        "amount": "9d6",
        "type": "lightning"
       }
+     ],
+     "costs": [
+      {
+       "resource": "lightning-strike-use",
+       "amount": "1"
+      }
      ]
     },
     {
@@ -24400,6 +24989,67 @@
       {
        "amount": "2d6",
        "type": "thunder"
+      }
+     ],
+     "costs": [
+      {
+       "resource": "thunderclap-use",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "thunder-use",
+     "name": "Thunder",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "lightning-use",
+     "name": "Lightning",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "thunder-lightning-use",
+     "name": "Thunder & Lightning",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "lightning-strike-use",
+     "name": "Lightning Strike",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "thunderclap-use",
+     "name": "Thunderclap",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "dawn"
       }
      ]
     }
@@ -24631,6 +25281,11 @@
    },
    "grants": [
     {
+     "type": "hitDamage",
+     "amount": "2d6",
+     "damageType": "necrotic"
+    },
+    {
      "type": "action",
      "id": "sword-of-wounding-save",
      "name": "Sword of Wounding Save",
@@ -24659,6 +25314,29 @@
      "name": "Charges",
      "maximum": "7",
      "recovery": []
+    },
+    {
+     "type": "modifier",
+     "stat": "spellAttack",
+     "operation": "add",
+     "amount": "2"
+    },
+    {
+     "type": "action",
+     "id": "fissure",
+     "name": "Pure Rebuke",
+     "activation": "action",
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ],
+     "save": {
+      "ability": "dex",
+      "dc": "20",
+      "isHalfOnSuccess": false
+     }
     }
    ],
    "isFullyAutomated": false
@@ -24690,6 +25368,29 @@
      "name": "Charges",
      "maximum": "6",
      "recovery": []
+    },
+    {
+     "type": "modifier",
+     "stat": "spellAttack",
+     "operation": "add",
+     "amount": "2"
+    },
+    {
+     "type": "action",
+     "id": "fissure",
+     "name": "Ultimate End",
+     "activation": "action",
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ],
+     "save": {
+      "ability": "dex",
+      "dc": "20",
+      "isHalfOnSuccess": false
+     }
     }
    ],
    "isFullyAutomated": false
@@ -24722,6 +25423,33 @@
      "stat": "abilityScore.str",
      "operation": "atLeast",
      "amount": "20"
+    },
+    {
+     "type": "hitDamage",
+     "amount": "1d8",
+     "damageType": "thunder"
+    },
+    {
+     "type": "action",
+     "id": "clap",
+     "name": "Clap of Thunder",
+     "activation": "action",
+     "save": {
+      "ability": "str",
+      "dc": "15",
+      "isHalfOnSuccess": false
+     }
+    },
+    {
+     "type": "action",
+     "id": "earthquake",
+     "name": "Earthquake",
+     "activation": "action",
+     "save": {
+      "ability": "dex",
+      "dc": "20",
+      "isHalfOnSuccess": false
+     }
     }
    ],
    "isFullyAutomated": false
@@ -25311,7 +26039,13 @@
      "type": "spell",
      "id": "polymorph",
      "spell": "srd:spell/polymorph",
-     "dc": "15"
+     "dc": "15",
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ]
     }
    ],
    "tags": [
@@ -25450,7 +26184,13 @@
      "type": "spell",
      "id": "web",
      "spell": "srd:spell/web",
-     "dc": "13"
+     "dc": "13",
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ]
     }
    ],
    "tags": [
@@ -25470,7 +26210,34 @@
    "tags": [
     "wand"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "resource",
+     "id": "charges",
+     "name": "Charges",
+     "maximum": "7",
+     "recovery": [
+      {
+       "on": "dawn",
+       "amount": "1d6 + 1"
+      }
+     ]
+    },
+    {
+     "type": "action",
+     "id": "use",
+     "name": "Wand of Wonder",
+     "activation": "action",
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ],
+     "roll": "1d100"
+    }
+   ]
   },
   {
    "id": "srd:magic-item/weapon-1",
@@ -25651,8 +26418,20 @@
      "id": "open-wings",
      "name": "Open Wings",
      "activation": "action",
-     "consumesItem": true,
-     "effect": "winged-effect"
+     "effect": "winged-effect",
+     "costs": [
+      {
+       "resource": "uses",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "type": "resource",
+     "id": "uses",
+     "name": "Wings of Flying",
+     "maximum": "1",
+     "recovery": []
     }
    ],
    "isFullyAutomated": false
@@ -28559,7 +29338,7 @@
     },
     {
      "type": "entry",
-     "entry": "srd:feat/magic-initiate"
+     "entry": "srd:feat/magic-initiate-cleric"
     },
     {
      "type": "proficiency",
@@ -28707,7 +29486,7 @@
     },
     {
      "type": "entry",
-     "entry": "srd:feat/magic-initiate"
+     "entry": "srd:feat/magic-initiate-wizard"
     },
     {
      "type": "proficiency",
@@ -28887,16 +29666,10 @@
        "mode": "advantage"
       },
       {
-       "type": "modifier",
-       "stat": "weaponDamage.melee",
-       "operation": "add",
-       "amount": "scale(damage)"
-      },
-      {
-       "type": "modifier",
-       "stat": "unarmedDamage",
-       "operation": "add",
-       "amount": "scale(damage)"
+       "type": "hitDamage",
+       "amount": "scale(damage)",
+       "ability": "str",
+       "includesUnarmed": true
       }
      ]
     },
@@ -29004,7 +29777,8 @@
       {
        "type": "rollMode",
        "on": "attack",
-       "mode": "advantage"
+       "mode": "advantage",
+       "ability": "str"
       }
      ]
     },
@@ -29085,8 +29859,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 4
@@ -29101,8 +29874,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 8
@@ -29117,8 +29889,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 12
@@ -29133,8 +29904,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 16
@@ -29225,7 +29995,9 @@
     {
      "type": "hitDamage",
      "amount": "scale(dice)",
-     "note": "forgoing Advantage from Reckless Attack"
+     "note": "forgoing Advantage from Reckless Attack",
+     "ability": "str",
+     "includesUnarmed": true
     }
    ],
    "isFullyAutomated": false
@@ -29315,8 +30087,7 @@
       "tags": [
        "epic-boon",
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      }
     }
@@ -29370,7 +30141,9 @@
     {
      "type": "hitDamage",
      "amount": "scale(dice)",
-     "note": "first hit on your turn, with Reckless Attack while raging"
+     "note": "first hit on your turn, with Reckless Attack while raging",
+     "ability": "str",
+     "includesUnarmed": true
     }
    ],
    "isFullyAutomated": true
@@ -29382,7 +30155,24 @@
    "details": {
     "kind": "feature"
    },
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "effect",
+     "id": "mindless",
+     "name": "Mindless Rage",
+     "grants": [
+      {
+       "type": "conditionImmunity",
+       "condition": "charmed"
+      },
+      {
+       "type": "conditionImmunity",
+       "condition": "frightened"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "srd:feature/retaliation",
@@ -29910,8 +30700,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 4
@@ -29926,8 +30715,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 8
@@ -29942,8 +30730,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 12
@@ -29958,8 +30745,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 16
@@ -29983,7 +30769,15 @@
    "details": {
     "kind": "feature"
    },
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "grants": [
+    {
+     "type": "action",
+     "id": "countercharm",
+     "name": "Countercharm",
+     "activation": "reaction"
+    }
+   ]
   },
   {
    "id": "srd:feature/magical-secrets",
@@ -30058,8 +30852,7 @@
       "tags": [
        "epic-boon",
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      }
     }
@@ -30236,7 +31029,7 @@
   {
    "id": "srd:class/bard",
    "name": "Bard",
-   "text": "**Primary Ability:** Charisma\n\n**Hit Point Die:** D8 per Bard level\n\n**Saving Throw Proficiencies:** Dexterity and Charisma\n\n**Skill Proficiencies:** Choose any 3 skills (see “Playing the Game”)\n\n**Weapon Proficiencies:** Simple weapons\n\n**Tool Proficiencies:** Choose 3 Musical Instruments (see “Equipment”)\n\n**Armor Training:** Light armor\n\n**Starting Equipment:** Choose A or B: (A) Leather Armor, 2 Daggers, Musical Instrument of your choice, Entertainer’s Pack, and 19 GP; or (B) 90 GP\n\n### As a Multiclass Character\n\n- Gain the following traits from the Core Bard Traits table: Hit Point Die, proficiency in one skill of your choice, proficiency with one Musical Instrument of your choice, and training with Light armor.\n- Gain the Bard’s level 1 features, which are listed in the Bard Features table. See the multiclassing rules in “Character Creation” to determine your available spell slots.\n\n### Bard Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Bardic Die | Cantrips | Prepared Spells | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 1 | +2 | Bardic Inspiration, Spellcasting | 1d6 | 2 | 4 | 2 | — | — | — | — | — | — | — | — |\n| 2 | +2 | [Expertise](srd:rule/expertise), Jack of All Trades | 1d6 | 2 | 5 | 3 | — | — | — | — | — | — | — | — |\n| 3 | +2 | Bard Subclass | 1d6 | 2 | 6 | 4 | 2 | — | — | — | — | — | — | — |\n| 4 | +2 | Ability Score Improvement | 1d6 | 3 | 7 | 4 | 3 | — | — | — | — | — | — | — |\n| 5 | +3 | Font of Inspiration | 1d8 | 3 | 9 | 4 | 3 | 2 | — | — | — | — | — | — |\n| 6 | +3 | Subclass feature | 1d8 | 3 | 10 | 4 | 3 | 3 | — | — | — | — | — | — |\n| 7 | +3 | Countercharm | 1d8 | 3 | 11 | 4 | 3 | 3 | 1 | — | — | — | — | — |\n| 8 | +3 | Ability Score Improvement | 1d8 | 3 | 12 | 4 | 3 | 3 | 2 | — | — | — | — | — |\n| 9 | +4 | — | 1d8 | 3 | 14 | 4 | 3 | 3 | 3 | 1 | — | — | — | — |\n| 10 | +4 | Magical Secrets | 1d10 | 4 | 15 | 4 | 3 | 3 | 3 | 2 | — | — | — | — |\n| 11 | +4 | — | 1d10 | 4 | 16 | 4 | 3 | 3 | 3 | 2 | 1 | — | — | — |\n| 12 | +4 | Ability Score Improvement | 1d10 | 4 | 16 | 4 | 3 | 3 | 3 | 2 | 1 | — | — | — |\n| 13 | +5 | — | 1d10 | 4 | 17 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | — | — |\n| 14 | +5 | Subclass feature | 1d10 | 4 | 17 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | — | — |\n| 15 | +5 | — | 1d12 | 4 | 18 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | — |\n| 16 | +5 | Ability Score Improvement | 1d12 | 4 | 18 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | — |\n| 17 | +6 | — | 1d12 | 4 | 19 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | 1 |\n| 18 | +6 | Superior Inspiration | 1d12 | 4 | 20 | 4 | 3 | 3 | 3 | 3 | 1 | 1 | 1 | 1 |\n| 19 | +6 | Epic Boon | 1d12 | 4 | 21 | 4 | 3 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |\n| 20 | +6 | Words of Creation | 1d12 | 4 | 22 | 4 | 3 | 3 | 3 | 3 | 2 | 2 | 1 | 1 |",
+   "text": "**Primary Ability:** Charisma\n\n**Hit Point Die:** D8 per Bard level\n\n**Saving Throw Proficiencies:** Dexterity and Charisma\n\n**Skill Proficiencies:** Choose any 3 skills (see “Playing the Game”)\n\n**Weapon Proficiencies:** Simple weapons\n\n**Tool Proficiencies:** Choose 3 Musical Instruments (see “Equipment”)\n\n**Armor Training:** Light armor\n\n**Starting Equipment:** Choose A or B: (A) Leather Armor, 2 Daggers, Musical Instrument of your choice, Entertainer’s Pack, and 19 GP; or (B) 90 GP\n\n### As a Multiclass Character\n\n- Gain the following traits from the Core Bard Traits table: Hit Point Die, proficiency in one skill of your choice, proficiency with one Musical Instrument of your choice, and training with Light armor.\n- Gain the Bard’s level 1 features, which are listed in the Bard Features table. See the multiclassing rules in “Character Creation” to determine your available spell slots.\n\n### Bard Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Bardic Die | Cantrips | Prepared Spells | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 1 | +2 | Bardic Inspiration, Spellcasting | 1d6 | 2 | 4 | 2 | — | — | — | — | — | — | — | — |\n| 2 | +2 | [Expertise](srd:rule/expertise), Jack of All Trades | 1d6 | 2 | 5 | 3 | — | — | — | — | — | — | — | — |\n| 3 | +2 | Bard Subclass | 1d6 | 2 | 6 | 4 | 2 | — | — | — | — | — | — | — |\n| 4 | +2 | Ability Score Improvement | 1d6 | 3 | 7 | 4 | 3 | — | — | — | — | — | — | — |\n| 5 | +3 | Font of Inspiration | 1d8 | 3 | 9 | 4 | 3 | 2 | — | — | — | — | — | — |\n| 6 | +3 | Subclass feature | 1d8 | 3 | 10 | 4 | 3 | 3 | — | — | — | — | — | — |\n| 7 | +3 | Countercharm | 1d8 | 3 | 11 | 4 | 3 | 3 | 1 | — | — | — | — | — |\n| 8 | +3 | Ability Score Improvement | 1d8 | 3 | 12 | 4 | 3 | 3 | 2 | — | — | — | — | — |\n| 9 | +4 | Expertise | 1d8 | 3 | 14 | 4 | 3 | 3 | 3 | 1 | — | — | — | — |\n| 10 | +4 | Magical Secrets | 1d10 | 4 | 15 | 4 | 3 | 3 | 3 | 2 | — | — | — | — |\n| 11 | +4 | — | 1d10 | 4 | 16 | 4 | 3 | 3 | 3 | 2 | 1 | — | — | — |\n| 12 | +4 | Ability Score Improvement | 1d10 | 4 | 16 | 4 | 3 | 3 | 3 | 2 | 1 | — | — | — |\n| 13 | +5 | — | 1d10 | 4 | 17 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | — | — |\n| 14 | +5 | Subclass feature | 1d10 | 4 | 17 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | — | — |\n| 15 | +5 | — | 1d12 | 4 | 18 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | — |\n| 16 | +5 | Ability Score Improvement | 1d12 | 4 | 18 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | — |\n| 17 | +6 | — | 1d12 | 4 | 19 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | 1 |\n| 18 | +6 | Superior Inspiration | 1d12 | 4 | 20 | 4 | 3 | 3 | 3 | 3 | 1 | 1 | 1 | 1 |\n| 19 | +6 | Epic Boon | 1d12 | 4 | 21 | 4 | 3 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |\n| 20 | +6 | Words of Creation | 1d12 | 4 | 22 | 4 | 3 | 3 | 3 | 3 | 2 | 2 | 1 | 1 |",
    "details": {
     "kind": "class",
     "hitDie": 8,
@@ -30761,8 +31554,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 4
@@ -30777,8 +31569,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 8
@@ -30793,8 +31584,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 12
@@ -30809,8 +31599,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 16
@@ -30937,8 +31726,7 @@
       "tags": [
        "epic-boon",
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      }
     }
@@ -31519,7 +32307,7 @@
      ]
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/druid-subclass",
@@ -31560,8 +32348,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 4
@@ -31576,8 +32363,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 8
@@ -31592,8 +32378,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 12
@@ -31608,8 +32393,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 16
@@ -31724,8 +32508,7 @@
       "tags": [
        "epic-boon",
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      }
     }
@@ -32883,7 +33666,7 @@
   {
    "id": "srd:class/fighter",
    "name": "Fighter",
-   "text": "**Primary Ability:** Strength or Dexterity\n\n**Hit Point Die:** D10 per Fighter level\n\n**Saving Throw Proficiencies:** Strength and Constitution\n\n**Skill Proficiencies:** Choose 2: Acrobatics, Animal Handling, Athletics, History, Insight, Intimidation, Persuasion, Perception, or Survival\n\n**Weapon Proficiencies:** Simple and Martial weapons\n\n**Armor Training:** Light, Medium, and Heavy armor and Shields\n\n**Starting Equipment:** Choose A, B, or C: (A) Chain Mail, Greatsword, Flail, 8 Javelins, Dungeoneer’s Pack, and 4 GP; (B) Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Dungeoneer’s Pack, and 11 GP; or (C) 155 GP\n\n### As a Multiclass Character\n\n- Gain the following traits from the Core Fighter Traits table: Hit Point Die, proficiency with Martial weapons, and training with Light and Medium armor and Shields.\n- Gain the Fighter’s level 1 features, which are listed in the Fighter Features table.\n\n### Fighter Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Second Wind | Weapon Mastery |\n| --- | --- | --- | --- | --- |\n| 1 | +2 | Fighting Style, Second Wind, Weapon Mastery | 2 | 3 |\n| 2 | +2 | Action Surge, Tactical Mind | 2 | 3 |\n| 3 | +2 | Fighter Subclass | 2 | 3 |\n| 4 | +2 | Ability Score Improvement | 3 | 4 |\n| 5 | +3 | Extra Attack, Tactical Shift | 3 | 4 |\n| 6 | +3 | Ability Score Improvement | 3 | 4 |\n| 7 | +3 | Subclass feature | 3 | 4 |\n| 8 | +3 | Ability Score Improvement | 3 | 4 |\n| 9 | +4 | Indomitable, Tactical Master | 3 | 4 |\n| 10 | +4 | Subclass feature | 4 | 5 |\n| 11 | +4 | Two Extra Attacks | 4 | 5 |\n| 12 | +4 | Ability Score Improvement | 4 | 5 |\n| 13 | +5 | Studied Attacks | 4 | 5 |\n| 14 | +5 | Ability Score Improvement | 4 | 5 |\n| 15 | +5 | Subclass feature | 4 | 5 |\n| 16 | +5 | Ability Score Improvement | 4 | 6 |\n| 17 | +6 | — | 4 | 6 |\n| 18 | +6 | Subclass feature | 4 | 6 |\n| 19 | +6 | Epic Boon | 4 | 6 |\n| 20 | +6 | Three Extra Attacks | 4 | 6 |",
+   "text": "**Primary Ability:** Strength or Dexterity\n\n**Hit Point Die:** D10 per Fighter level\n\n**Saving Throw Proficiencies:** Strength and Constitution\n\n**Skill Proficiencies:** Choose 2: Acrobatics, Animal Handling, Athletics, History, Insight, Intimidation, Persuasion, Perception, or Survival\n\n**Weapon Proficiencies:** Simple and Martial weapons\n\n**Armor Training:** Light, Medium, and Heavy armor and Shields\n\n**Starting Equipment:** Choose A, B, or C: (A) Chain Mail, Greatsword, Flail, 8 Javelins, Dungeoneer’s Pack, and 4 GP; (B) Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Dungeoneer’s Pack, and 11 GP; or (C) 155 GP\n\n### As a Multiclass Character\n\n- Gain the following traits from the Core Fighter Traits table: Hit Point Die, proficiency with Martial weapons, and training with Light and Medium armor and Shields.\n- Gain the Fighter’s level 1 features, which are listed in the Fighter Features table.\n\n### Fighter Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Second Wind | Weapon Mastery |\n| --- | --- | --- | --- | --- |\n| 1 | +2 | Fighting Style, Second Wind, Weapon Mastery | 2 | 3 |\n| 2 | +2 | Action Surge, Tactical Mind | 2 | 3 |\n| 3 | +2 | Fighter Subclass | 2 | 3 |\n| 4 | +2 | Ability Score Improvement | 3 | 4 |\n| 5 | +3 | Extra Attack, Tactical Shift | 3 | 4 |\n| 6 | +3 | Ability Score Improvement | 3 | 4 |\n| 7 | +3 | Subclass feature | 3 | 4 |\n| 8 | +3 | Ability Score Improvement | 3 | 4 |\n| 9 | +4 | Indomitable, Tactical Master | 3 | 4 |\n| 10 | +4 | Subclass feature | 4 | 5 |\n| 11 | +4 | Two Extra Attacks | 4 | 5 |\n| 12 | +4 | Ability Score Improvement | 4 | 5 |\n| 13 | +5 | Studied Attacks, Indomitable (two uses) | 4 | 5 |\n| 14 | +5 | Ability Score Improvement | 4 | 5 |\n| 15 | +5 | Subclass feature | 4 | 5 |\n| 16 | +5 | Ability Score Improvement | 4 | 6 |\n| 17 | +6 | Action Surge (two uses), Indomitable (three uses) | 4 | 6 |\n| 18 | +6 | Subclass feature | 4 | 6 |\n| 19 | +6 | Epic Boon | 4 | 6 |\n| 20 | +6 | Three Extra Attacks | 4 | 6 |",
    "details": {
     "kind": "class",
     "hitDie": 10,
@@ -33141,6 +33924,10 @@
      "damage": "scale(die)",
      "abilities": [
       "dex"
+     ],
+     "conditions": [
+      "notWearingArmor",
+      "notUsingShield"
      ]
     },
     {
@@ -33159,7 +33946,11 @@
      "abilities": [
       "dex"
      ],
-     "damage": "scale(die)"
+     "damage": "scale(die)",
+     "conditions": [
+      "notWearingArmor",
+      "notUsingShield"
+     ]
     },
     {
      "type": "action",
@@ -33250,7 +34041,7 @@
      ]
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/unarmored-movement",
@@ -33402,8 +34193,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 4
@@ -33418,8 +34208,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 8
@@ -33434,8 +34223,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 12
@@ -33450,8 +34238,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 16
@@ -33741,8 +34528,7 @@
       "tags": [
        "epic-boon",
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      }
     }
@@ -34602,7 +35388,8 @@
      "type": "hitDamage",
      "amount": "1d8",
      "damageType": "radiant",
-     "range": "melee"
+     "range": "melee",
+     "includesUnarmed": true
     }
    ],
    "isFullyAutomated": false
@@ -34840,7 +35627,7 @@
      ]
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:subclass/oath-of-devotion",
@@ -36200,7 +36987,27 @@
    "details": {
     "kind": "feature"
    },
-   "isFullyAutomated": false
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "action",
+     "id": "dash",
+     "name": "Cunning Action: Dash",
+     "activation": "bonusAction"
+    },
+    {
+     "type": "action",
+     "id": "disengage",
+     "name": "Cunning Action: Disengage",
+     "activation": "bonusAction"
+    },
+    {
+     "type": "action",
+     "id": "hide",
+     "name": "Cunning Action: Hide",
+     "activation": "bonusAction"
+    }
+   ]
   },
   {
    "id": "srd:feature/rogue-subclass",
@@ -36271,8 +37078,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 4
@@ -36287,8 +37093,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 8
@@ -36303,8 +37108,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 10
@@ -36319,8 +37123,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 12
@@ -36335,8 +37138,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 16
@@ -36347,7 +37149,7 @@
   {
    "id": "srd:feature/cunning-strike",
    "name": "Cunning Strike",
-   "text": "You’ve developed cunning ways to use your Sneak Attack. When you deal Sneak Attack damage, you can add one of the following Cunning Strike effects. Each effect has a die cost, which is the number of Sneak Attack damage dice you must forgo to add the effect. You remove the die before rolling, and the effect occurs immediately after the attack’s damage is dealt. For example, if you add the Poison effect, remove 1d6 from the Sneak Attack’s damage before rolling.\n\nIf a Cunning Strike effect requires a saving throw, the DC equals 8 plus your Dexterity modifier and [Proficiency Bonus](srd:rule/proficiency).\n\nPoison (Cost: 1d6). You add a toxin to your strike, forcing the target to make a Constitution saving throw. On a failed save, the target has the [Poisoned](srd:rule/poisoned) condition for 1 minute. At the end of each of its turns, the Poisoned target repeats the save, ending the effect on itself on a success.\n\nTo use this effect, you must have a Poisoner’s Kit on your person.\n\nTrip (Cost: 1d6). If the target is Large or smaller, it must succeed on a Dexterity saving throw or have the [Prone](srd:rule/prone) condition.\n\nWithdraw (Cost: 1d6). Immediately after the attack, you move up to half your Speed without provoking [Opportunity Attacks](srd:rule/opportunity-attacks).",
+   "text": "You’ve developed cunning ways to use your Sneak Attack. When you deal Sneak Attack damage, you can add one of the following Cunning Strike effects. Each effect has a die cost, which is the number of Sneak Attack damage dice you must forgo to add the effect. You remove the die before rolling, and the effect occurs immediately after the attack’s damage is dealt. For example, if you add the Poison effect, remove 1d6 from the Sneak Attack’s damage before rolling.\n\nIf a Cunning Strike effect requires a saving throw, the DC equals 8 plus your Dexterity modifier and [Proficiency Bonus](srd:rule/proficiency).\n\n**Poison (Cost: 1d6).** You add a toxin to your strike, forcing the target to make a Constitution saving throw. On a failed save, the target has the [Poisoned](srd:rule/poisoned) condition for 1 minute. At the end of each of its turns, the Poisoned target repeats the save, ending the effect on itself on a success.\n\nTo use this effect, you must have a Poisoner’s Kit on your person.\n\n**Trip (Cost: 1d6).** If the target is Large or smaller, it must succeed on a Dexterity saving throw or have the [Prone](srd:rule/prone) condition.\n\n**Withdraw (Cost: 1d6).** Immediately after the attack, you move up to half your Speed without provoking [Opportunity Attacks](srd:rule/opportunity-attacks).",
    "details": {
     "kind": "feature"
    },
@@ -36422,7 +37224,7 @@
   {
    "id": "srd:feature/devious-strikes",
    "name": "Devious Strikes",
-   "text": "You’ve practiced new ways to use your Sneak Attack deviously. The following effects are now among your Cunning Strike options.\n\nDaze (Cost: 2d6). The target must succeed on a Constitution saving throw, or on its next turn, it can do only one of the following: move or take an action or a [Bonus Action](srd:rule/bonus-action).\n\nKnock Out (Cost: 6d6). The target must succeed on a Constitution saving throw, or it has the [Unconscious](srd:rule/unconscious) condition for 1 minute or until it takes any damage. The Unconscious target repeats the save at the end of each of its turns, ending the effect on itself on a success.\n\nObscure (Cost: 3d6). The target must succeed on a Dexterity saving throw, or it has the [Blinded](srd:rule/blinded) condition until the end of its next turn.",
+   "text": "You’ve practiced new ways to use your Sneak Attack deviously. The following effects are now among your Cunning Strike options.\n\n**Daze (Cost: 2d6).** The target must succeed on a Constitution saving throw, or on its next turn, it can do only one of the following: move or take an action or a [Bonus Action](srd:rule/bonus-action).\n\n**Knock Out (Cost: 6d6).** The target must succeed on a Constitution saving throw, or it has the [Unconscious](srd:rule/unconscious) condition for 1 minute or until it takes any damage. The Unconscious target repeats the save at the end of each of its turns, ending the effect on itself on a success.\n\n**Obscure (Cost: 3d6).** The target must succeed on a Dexterity saving throw, or it has the [Blinded](srd:rule/blinded) condition until the end of its next turn.",
    "details": {
     "kind": "feature"
    },
@@ -36507,8 +37309,7 @@
       "tags": [
        "epic-boon",
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      }
     }
@@ -36581,7 +37382,7 @@
   {
    "id": "srd:feature/supreme-sneak",
    "name": "Supreme Sneak",
-   "text": "You gain the following Cunning Strike option.\n\nStealth Attack (Cost: 1d6). If you have the [Hide](srd:rule/hide) action’s [Invisible](srd:rule/invisible) condition, this attack doesn’t end that condition on you if you end the turn behind [Three-Quarters Cover](srd:rule/cover) or Total Cover.",
+   "text": "You gain the following Cunning Strike option.\n\n**Stealth Attack (Cost: 1d6).** If you have the [Hide](srd:rule/hide) action’s [Invisible](srd:rule/invisible) condition, this attack doesn’t end that condition on you if you end the turn behind [Three-Quarters Cover](srd:rule/cover) or Total Cover.",
    "details": {
     "kind": "feature"
    },
@@ -36653,7 +37454,7 @@
   {
    "id": "srd:class/rogue",
    "name": "Rogue",
-   "text": "**Primary Ability:** Dexterity\n\n**Hit Point Die:** D8 per Rogue level\n\n**Saving Throw Proficiencies:** Dexterity and Intelligence\n\n**Skill Proficiencies:** Choose 4: Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand, or Stealth\n\n**Weapon Proficiencies:** Simple weapons and Martial weapons that have the Finesse or Light property\n\n**Tool Proficiencies:** Thieves’ Tools\n\n**Armor Training:** Light armor\n\n**Starting Equipment:** Choose A or B: (A) Leather Armor, 2 Daggers, Shortsword, Shortbow, 20 Arrows, Quiver, Thieves’ Tools, Burglar’s Pack, and 8 GP; or (B) 100 GP\n\n### As a Multiclass Character\n\n- Gain the following traits from the Core Rogue Traits table: Hit Point Die, proficiency in one skill of your choice from the Rogue’s skill list, proficiency with Thieves’ Tools, and training with Light armor.\n- Gain the Rogue’s level 1 features, which are listed in the Rogue Features table.\n\n### Rogue Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Sneak Attack |\n| --- | --- | --- | --- |\n| 1 | +2 | [Expertise](srd:rule/expertise), Sneak Attack, Thieves’ Cant, Weapon Mastery | 1d6 |\n| 2 | +2 | Cunning Action | 1d6 |\n| 3 | +2 | Rogue Subclass, Steady Aim | 2d6 |\n| 4 | +2 | Ability Score Improvement | 2d6 |\n| 5 | +3 | Cunning Strike, Uncanny Dodge | 3d6 |\n| 6 | +3 | — | 3d6 |\n| 7 | +3 | Evasion, Reliable Talent | 4d6 |\n| 8 | +3 | Ability Score Improvement | 4d6 |\n| 9 | +4 | Subclass feature | 5d6 |\n| 10 | +4 | Ability Score Improvement | 5d6 |\n| 11 | +4 | Improved Cunning Strike | 6d6 |\n| 12 | +4 | Ability Score Improvement | 6d6 |\n| 13 | +5 | Subclass feature | 7d6 |\n| 14 | +5 | Devious Strikes | 7d6 |\n| 15 | +5 | Slippery Mind | 8d6 |\n| 16 | +5 | Ability Score Improvement | 8d6 |\n| 17 | +6 | Subclass feature | 9d6 |\n| 18 | +6 | Elusive | 9d6 |\n| 19 | +6 | Epic Boon | 10d6 |\n| 20 | +6 | Stroke of Luck | 10d6 |",
+   "text": "**Primary Ability:** Dexterity\n\n**Hit Point Die:** D8 per Rogue level\n\n**Saving Throw Proficiencies:** Dexterity and Intelligence\n\n**Skill Proficiencies:** Choose 4: Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand, or Stealth\n\n**Weapon Proficiencies:** Simple weapons and Martial weapons that have the Finesse or Light property\n\n**Tool Proficiencies:** Thieves’ Tools\n\n**Armor Training:** Light armor\n\n**Starting Equipment:** Choose A or B: (A) Leather Armor, 2 Daggers, Shortsword, Shortbow, 20 Arrows, Quiver, Thieves’ Tools, Burglar’s Pack, and 8 GP; or (B) 100 GP\n\n### As a Multiclass Character\n\n- Gain the following traits from the Core Rogue Traits table: Hit Point Die, proficiency in one skill of your choice from the Rogue’s skill list, proficiency with Thieves’ Tools, and training with Light armor.\n- Gain the Rogue’s level 1 features, which are listed in the Rogue Features table.\n\n### Rogue Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Sneak Attack |\n| --- | --- | --- | --- |\n| 1 | +2 | [Expertise](srd:rule/expertise), Sneak Attack, Thieves’ Cant, Weapon Mastery | 1d6 |\n| 2 | +2 | Cunning Action | 1d6 |\n| 3 | +2 | Rogue Subclass, Steady Aim | 2d6 |\n| 4 | +2 | Ability Score Improvement | 2d6 |\n| 5 | +3 | Cunning Strike, Uncanny Dodge | 3d6 |\n| 6 | +3 | Expertise | 3d6 |\n| 7 | +3 | Evasion, Reliable Talent | 4d6 |\n| 8 | +3 | Ability Score Improvement | 4d6 |\n| 9 | +4 | Subclass feature | 5d6 |\n| 10 | +4 | Ability Score Improvement | 5d6 |\n| 11 | +4 | Improved Cunning Strike | 6d6 |\n| 12 | +4 | Ability Score Improvement | 6d6 |\n| 13 | +5 | Subclass feature | 7d6 |\n| 14 | +5 | Devious Strikes | 7d6 |\n| 15 | +5 | Slippery Mind | 8d6 |\n| 16 | +5 | Ability Score Improvement | 8d6 |\n| 17 | +6 | Subclass feature | 9d6 |\n| 18 | +6 | Elusive | 9d6 |\n| 19 | +6 | Epic Boon | 10d6 |\n| 20 | +6 | Stroke of Luck | 10d6 |",
    "details": {
     "kind": "class",
     "hitDie": 8,
@@ -37126,8 +37927,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 4
@@ -37142,8 +37942,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 8
@@ -37158,8 +37957,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 12
@@ -37174,8 +37972,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 16
@@ -37248,8 +38045,7 @@
       "tags": [
        "epic-boon",
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      }
     }
@@ -37562,7 +38358,7 @@
   {
    "id": "srd:class/sorcerer",
    "name": "Sorcerer",
-   "text": "**Primary Ability:** Charisma\n\n**Hit Point Die:** D6 per Sorcerer level\n\n**Saving Throw Proficiencies:** Constitution and Charisma\n\n**Skill Proficiencies:** Choose 2: Arcana, Deception, Insight, Intimidation, Persuasion, or Religion\n\n**Weapon Proficiencies:** Simple weapons\n\n**Armor Training:** None\n\n**Starting Equipment:** Choose A or B: (A) Spear, 2 Daggers, Arcane Focus (crystal), Dungeoneer’s Pack, and 28 GP; or (B) 50 GP\n\n### As a Multiclass Character\n\n- Gain the Hit Point Die from the Core Sorcerer Traits table.\n- Gain the Sorcerer’s level 1 features, which are listed in the Sorcerer Features table. See the multiclassing rules in “Character Creation” to determine your available spell slots.\n\n### Sorcerer Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Sorcery Points | Cantrips | Prepared Spells | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 1 | +2 | Spellcasting, Innate Sorcery | — | 4 | 2 | 2 | — | — | — | — | — | — | — | — |\n| 2 | +2 | Font of Magic, Metamagic | 2 | 4 | 4 | 3 | — | — | — | — | — | — | — | — |\n| 3 | +2 | Sorcerer Subclass | 3 | 4 | 6 | 4 | 2 | — | — | — | — | — | — | — |\n| 4 | +2 | Ability Score Improvement | 4 | 5 | 7 | 4 | 3 | — | — | — | — | — | — | — |\n| 5 | +3 | Sorcerous Restoration | 5 | 5 | 9 | 4 | 3 | 2 | — | — | — | — | — | — |\n| 6 | +3 | Subclass feature | 6 | 5 | 10 | 4 | 3 | 3 | — | — | — | — | — | — |\n| 7 | +3 | Sorcery Incarnate | 7 | 5 | 11 | 4 | 3 | 3 | 1 | — | — | — | — | — |\n| 8 | +3 | Ability Score Improvement | 8 | 5 | 12 | 4 | 3 | 3 | 2 | — | — | — | — | — |\n| 9 | +4 | — | 9 | 5 | 14 | 4 | 3 | 3 | 3 | 1 | — | — | — | — |\n| 10 | +4 | — | 10 | 6 | 15 | 4 | 3 | 3 | 3 | 2 | — | — | — | — |\n| 11 | +4 | — | 11 | 6 | 16 | 4 | 3 | 3 | 3 | 2 | 1 | — | — | — |\n| 12 | +4 | Ability Score Improvement | 12 | 6 | 16 | 4 | 3 | 3 | 3 | 2 | 1 | — | — | — |\n| 13 | +5 | — | 13 | 6 | 17 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | — | — |\n| 14 | +5 | Subclass feature | 14 | 6 | 17 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | — | — |\n| 15 | +5 | — | 15 | 6 | 18 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | — |\n| 16 | +5 | Ability Score Improvement | 16 | 6 | 18 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | — |\n| 17 | +6 | — | 17 | 6 | 19 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | 1 |\n| 18 | +6 | Subclass feature | 18 | 6 | 20 | 4 | 3 | 3 | 3 | 3 | 1 | 1 | 1 | 1 |\n| 19 | +6 | Epic Boon | 19 | 6 | 21 | 4 | 3 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |\n| 20 | +6 | Arcane Apotheosis | 20 | 6 | 22 | 4 | 3 | 3 | 3 | 3 | 2 | 2 | 1 | 1 |",
+   "text": "**Primary Ability:** Charisma\n\n**Hit Point Die:** D6 per Sorcerer level\n\n**Saving Throw Proficiencies:** Constitution and Charisma\n\n**Skill Proficiencies:** Choose 2: Arcana, Deception, Insight, Intimidation, Persuasion, or Religion\n\n**Weapon Proficiencies:** Simple weapons\n\n**Armor Training:** None\n\n**Starting Equipment:** Choose A or B: (A) Spear, 2 Daggers, Arcane Focus (crystal), Dungeoneer’s Pack, and 28 GP; or (B) 50 GP\n\n### As a Multiclass Character\n\n- Gain the Hit Point Die from the Core Sorcerer Traits table.\n- Gain the Sorcerer’s level 1 features, which are listed in the Sorcerer Features table. See the multiclassing rules in “Character Creation” to determine your available spell slots.\n\n### Sorcerer Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Sorcery Points | Cantrips | Prepared Spells | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 1 | +2 | Spellcasting, Innate Sorcery | — | 4 | 2 | 2 | — | — | — | — | — | — | — | — |\n| 2 | +2 | Font of Magic, Metamagic | 2 | 4 | 4 | 3 | — | — | — | — | — | — | — | — |\n| 3 | +2 | Sorcerer Subclass | 3 | 4 | 6 | 4 | 2 | — | — | — | — | — | — | — |\n| 4 | +2 | Ability Score Improvement | 4 | 5 | 7 | 4 | 3 | — | — | — | — | — | — | — |\n| 5 | +3 | Sorcerous Restoration | 5 | 5 | 9 | 4 | 3 | 2 | — | — | — | — | — | — |\n| 6 | +3 | Subclass feature | 6 | 5 | 10 | 4 | 3 | 3 | — | — | — | — | — | — |\n| 7 | +3 | Sorcery Incarnate | 7 | 5 | 11 | 4 | 3 | 3 | 1 | — | — | — | — | — |\n| 8 | +3 | Ability Score Improvement | 8 | 5 | 12 | 4 | 3 | 3 | 2 | — | — | — | — | — |\n| 9 | +4 | — | 9 | 5 | 14 | 4 | 3 | 3 | 3 | 1 | — | — | — | — |\n| 10 | +4 | Metamagic | 10 | 6 | 15 | 4 | 3 | 3 | 3 | 2 | — | — | — | — |\n| 11 | +4 | — | 11 | 6 | 16 | 4 | 3 | 3 | 3 | 2 | 1 | — | — | — |\n| 12 | +4 | Ability Score Improvement | 12 | 6 | 16 | 4 | 3 | 3 | 3 | 2 | 1 | — | — | — |\n| 13 | +5 | — | 13 | 6 | 17 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | — | — |\n| 14 | +5 | Subclass feature | 14 | 6 | 17 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | — | — |\n| 15 | +5 | — | 15 | 6 | 18 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | — |\n| 16 | +5 | Ability Score Improvement | 16 | 6 | 18 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | — |\n| 17 | +6 | Metamagic | 17 | 6 | 19 | 4 | 3 | 3 | 3 | 2 | 1 | 1 | 1 | 1 |\n| 18 | +6 | Subclass feature | 18 | 6 | 20 | 4 | 3 | 3 | 3 | 3 | 1 | 1 | 1 | 1 |\n| 19 | +6 | Epic Boon | 19 | 6 | 21 | 4 | 3 | 3 | 3 | 3 | 2 | 1 | 1 | 1 |\n| 20 | +6 | Arcane Apotheosis | 20 | 6 | 22 | 4 | 3 | 3 | 3 | 3 | 2 | 2 | 1 | 1 |",
    "details": {
     "kind": "class",
     "hitDie": 6,
@@ -37726,7 +38522,7 @@
      }
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/pact-magic",
@@ -37883,8 +38679,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 4
@@ -37899,8 +38694,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 8
@@ -37915,8 +38709,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 12
@@ -37931,8 +38724,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 16
@@ -38143,8 +38935,7 @@
       "tags": [
        "epic-boon",
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      }
     }
@@ -38503,7 +39294,7 @@
   {
    "id": "srd:class/warlock",
    "name": "Warlock",
-   "text": "**Primary Ability:** Charisma\n\n**Hit Point Die:** D8 per Warlock level\n\n**Saving Throw Proficiencies:** Wisdom and Charisma\n\n**Skill Proficiencies:** Choose 2: Arcana, Deception, History, Intimidation, Investigation, Nature, or Religion\n\n**Weapon Proficiencies:** Simple weapons\n\n**Armor Training:** Light armor\n\n**Starting Equipment:** Choose A or B: (A) Leather Armor, Sickle, 2 Daggers, Arcane Focus (orb), Book (occult lore), Scholar’s Pack, and 15 GP; or (B) 100 GP\n\n### As a Multiclass Character\n\n- Gain the following traits from the Core Warlock Traits table: Hit Point Die and training with Light armor.\n- Gain the Warlock’s level 1 features, which are listed in the Warlock Features table. See the multiclassing rules in “Character Creation” to determine your available spell slots.\n\n### Warlock Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Invocations | Cantrips | Prepared Spells | Spell Slots | Slot Level |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| 1 | +2 | Eldritch Invocations, Pact Magic | 1 | 2 | 2 | 1 | 1 |\n| 2 | +2 | Magical Cunning | 3 | 2 | 3 | 2 | 1 |\n| 3 | +2 | Warlock Subclass | 3 | 2 | 4 | 2 | 2 |\n| 4 | +2 | Ability Score Improvement | 3 | 3 | 5 | 2 | 2 |\n| 5 | +3 | — | 5 | 3 | 6 | 2 | 3 |\n| 6 | +3 | Subclass feature | 5 | 3 | 7 | 2 | 3 |\n| 7 | +3 | — | 6 | 3 | 8 | 2 | 4 |\n| 8 | +3 | Ability Score Improvement | 6 | 3 | 9 | 2 | 4 |\n| 9 | +4 | Contact Patron | 7 | 3 | 10 | 2 | 5 |\n| 10 | +4 | Subclass feature | 7 | 4 | 10 | 2 | 5 |\n| 11 | +4 | Mystic Arcanum | 7 | 4 | 11 | 3 | 5 |\n| 12 | +4 | Ability Score Improvement | 8 | 4 | 11 | 3 | 5 |\n| 13 | +5 | — | 8 | 4 | 12 | 3 | 5 |\n| 14 | +5 | Subclass feature | 8 | 4 | 12 | 3 | 5 |\n| 15 | +5 | — | 9 | 4 | 13 | 3 | 5 |\n| 16 | +5 | Ability Score Improvement | 9 | 4 | 13 | 3 | 5 |\n| 17 | +6 | — | 9 | 4 | 14 | 4 | 5 |\n| 18 | +6 | — | 10 | 4 | 14 | 4 | 5 |\n| 19 | +6 | Epic Boon | 10 | 4 | 15 | 4 | 5 |\n| 20 | +6 | Eldritch Master | 10 | 4 | 15 | 4 | 5 |",
+   "text": "**Primary Ability:** Charisma\n\n**Hit Point Die:** D8 per Warlock level\n\n**Saving Throw Proficiencies:** Wisdom and Charisma\n\n**Skill Proficiencies:** Choose 2: Arcana, Deception, History, Intimidation, Investigation, Nature, or Religion\n\n**Weapon Proficiencies:** Simple weapons\n\n**Armor Training:** Light armor\n\n**Starting Equipment:** Choose A or B: (A) Leather Armor, Sickle, 2 Daggers, Arcane Focus (orb), Book (occult lore), Scholar’s Pack, and 15 GP; or (B) 100 GP\n\n### As a Multiclass Character\n\n- Gain the following traits from the Core Warlock Traits table: Hit Point Die and training with Light armor.\n- Gain the Warlock’s level 1 features, which are listed in the Warlock Features table. See the multiclassing rules in “Character Creation” to determine your available spell slots.\n\n### Warlock Features\n\n| Level | [Proficiency Bonus](srd:rule/proficiency) | Features | Invocations | Cantrips | Prepared Spells | Spell Slots | Slot Level |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| 1 | +2 | Eldritch Invocations, Pact Magic | 1 | 2 | 2 | 1 | 1 |\n| 2 | +2 | Magical Cunning | 3 | 2 | 3 | 2 | 1 |\n| 3 | +2 | Warlock Subclass | 3 | 2 | 4 | 2 | 2 |\n| 4 | +2 | Ability Score Improvement | 3 | 3 | 5 | 2 | 2 |\n| 5 | +3 | — | 5 | 3 | 6 | 2 | 3 |\n| 6 | +3 | Subclass feature | 5 | 3 | 7 | 2 | 3 |\n| 7 | +3 | — | 6 | 3 | 8 | 2 | 4 |\n| 8 | +3 | Ability Score Improvement | 6 | 3 | 9 | 2 | 4 |\n| 9 | +4 | Contact Patron | 7 | 3 | 10 | 2 | 5 |\n| 10 | +4 | Subclass feature | 7 | 4 | 10 | 2 | 5 |\n| 11 | +4 | Mystic Arcanum | 7 | 4 | 11 | 3 | 5 |\n| 12 | +4 | Ability Score Improvement | 8 | 4 | 11 | 3 | 5 |\n| 13 | +5 | Mystic Arcanum (level 7 spell) | 8 | 4 | 12 | 3 | 5 |\n| 14 | +5 | Subclass feature | 8 | 4 | 12 | 3 | 5 |\n| 15 | +5 | Mystic Arcanum (level 8 spell) | 9 | 4 | 13 | 3 | 5 |\n| 16 | +5 | Ability Score Improvement | 9 | 4 | 13 | 3 | 5 |\n| 17 | +6 | Mystic Arcanum (level 9 spell) | 9 | 4 | 14 | 4 | 5 |\n| 18 | +6 | — | 10 | 4 | 14 | 4 | 5 |\n| 19 | +6 | Epic Boon | 10 | 4 | 15 | 4 | 5 |\n| 20 | +6 | Eldritch Master | 10 | 4 | 15 | 4 | 5 |",
    "details": {
     "kind": "class",
     "hitDie": 8,
@@ -38832,8 +39623,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 4
@@ -38848,8 +39638,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 8
@@ -38864,8 +39653,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 12
@@ -38880,8 +39668,7 @@
       "kind": "feat",
       "tags": [
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      },
      "level": 16
@@ -38939,7 +39726,7 @@
      }
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/wizard-epic-boon",
@@ -38960,8 +39747,7 @@
       "tags": [
        "epic-boon",
        "general-feat",
-       "origin-feat",
-       "fighting-style"
+       "origin-feat"
       ]
      }
     }
@@ -39532,7 +40318,8 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "minimumLevel": 2
   },
   {
    "id": "srd:feature/armor-of-shadows",
@@ -39570,7 +40357,8 @@
      "spell": "srd:spell/levitate"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 5
   },
   {
    "id": "srd:feature/devils-sight",
@@ -39582,7 +40370,8 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "minimumLevel": 2
   },
   {
    "id": "srd:feature/devouring-blade",
@@ -39602,7 +40391,8 @@
      "amount": "3"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 12
   },
   {
    "id": "srd:feature/eldritch-mind",
@@ -39634,7 +40424,8 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "minimumLevel": 5
   },
   {
    "id": "srd:feature/eldritch-spear",
@@ -39646,7 +40437,8 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "minimumLevel": 2
   },
   {
    "id": "srd:feature/fiendish-vigor",
@@ -39665,7 +40457,8 @@
      "spell": "srd:spell/false-life"
     }
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "minimumLevel": 2
   },
   {
    "id": "srd:feature/gaze-of-two-minds",
@@ -39685,7 +40478,8 @@
      "activation": "bonusAction"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 5
   },
   {
    "id": "srd:feature/gift-of-the-depths",
@@ -39727,7 +40521,8 @@
      ]
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 5
   },
   {
    "id": "srd:feature/gift-of-the-protectors",
@@ -39739,7 +40534,8 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "minimumLevel": 9
   },
   {
    "id": "srd:feature/investment-of-the-chain-master",
@@ -39751,7 +40547,8 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "minimumLevel": 5
   },
   {
    "id": "srd:feature/lessons-of-the-first-ones",
@@ -39778,7 +40575,8 @@
      }
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 2
   },
   {
    "id": "srd:feature/lifedrinker",
@@ -39797,7 +40595,8 @@
      "note": "Necrotic, Psychic, or Radiant, once per turn with your pact weapon"
     }
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "minimumLevel": 9
   },
   {
    "id": "srd:feature/mask-of-many-faces",
@@ -39816,7 +40615,8 @@
      "spell": "srd:spell/disguise-self"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 2
   },
   {
    "id": "srd:feature/master-of-myriad-forms",
@@ -39835,7 +40635,8 @@
      "spell": "srd:spell/alter-self"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 5
   },
   {
    "id": "srd:feature/misty-visions",
@@ -39854,7 +40655,8 @@
      "spell": "srd:spell/silent-image"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 2
   },
   {
    "id": "srd:feature/one-with-shadows",
@@ -39873,7 +40675,8 @@
      "spell": "srd:spell/invisibility"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 5
   },
   {
    "id": "srd:feature/otherworldly-leap",
@@ -39892,7 +40695,8 @@
      "spell": "srd:spell/jump"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 2
   },
   {
    "id": "srd:feature/pact-of-the-blade",
@@ -39999,7 +40803,8 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": false,
+   "minimumLevel": 2
   },
   {
    "id": "srd:feature/thirsting-blade",
@@ -40019,7 +40824,8 @@
      "amount": "2"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 5
   },
   {
    "id": "srd:feature/visions-of-distant-realms",
@@ -40038,7 +40844,8 @@
      "spell": "srd:spell/arcane-eye"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 9
   },
   {
    "id": "srd:feature/whispers-of-the-grave",
@@ -40057,7 +40864,8 @@
      "spell": "srd:spell/speak-with-dead"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 7
   },
   {
    "id": "srd:feature/witch-sight",
@@ -40077,26 +40885,147 @@
      "amount": "30"
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "minimumLevel": 15
   },
   {
-   "id": "srd:feature/fighting-style",
-   "name": "Fighting Style",
-   "text": "You have honed your martial prowess and gain a Fighting Style feat of your choice (see “Feats”). [Defense](srd:feat/defense) is recommended.\n\nWhenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat.",
+   "id": "srd:feat/magic-initiate-cleric",
+   "name": "Magic Initiate (Cleric)",
+   "text": "*Origin Feat*\n\nYou gain the following benefits.\n\n**Two Cantrips.** You learn two cantrips of your choice from the Cleric, Druid, or Wizard spell list. Intelligence, Wisdom, or Charisma is your spellcasting ability for this feat’s spells (choose when you select this feat).\n\n**Level 1 Spell.** Choose a level 1 spell from the same list you selected for this feat’s cantrips. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a [Long Rest](srd:rule/long-rest). You can also cast the spell using any spell slots you have.\n\n**Spell Change.** Whenever you gain a new level, you can replace one of the spells you chose for this feat with a different spell of the same level from the chosen spell list.\n\n**Repeatable.** You can take this feat more than once, but you must choose a different spell list each time.",
    "details": {
-    "kind": "feature"
+    "kind": "feat",
+    "isRepeatable": true
    },
    "grants": [
     {
      "type": "choice",
-     "id": "style",
-     "name": "Fighting Style",
+     "id": "ability",
+     "name": "Spellcasting Ability",
+     "count": "1",
+     "from": {
+      "type": "spellcastingAbility",
+      "abilities": [
+       "int",
+       "wis",
+       "cha"
+      ]
+     }
+    },
+    {
+     "type": "choice",
+     "id": "cleric-cantrips",
+     "name": "Cleric Cantrips",
+     "count": "2",
+     "from": {
+      "type": "entries",
+      "kind": "spell",
+      "tags": [
+       "cleric-spell"
+      ],
+      "maximumSpellLevel": "0"
+     }
+    },
+    {
+     "type": "resource",
+     "id": "cleric-use",
+     "name": "Magic Initiate (Cleric)",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "longRest"
+      }
+     ]
+    },
+    {
+     "type": "choice",
+     "id": "cleric-spell",
+     "name": "Cleric Spell",
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "feat",
+      "kind": "spell",
       "tags": [
-       "fighting-style"
+       "cleric-spell"
+      ],
+      "minimumSpellLevel": "1",
+      "maximumSpellLevel": "1",
+      "castingCosts": [
+       {
+        "resource": "cleric-use",
+        "amount": "1"
+       }
+      ]
+     }
+    }
+   ],
+   "isFullyAutomated": true
+  },
+  {
+   "id": "srd:feat/magic-initiate-wizard",
+   "name": "Magic Initiate (Wizard)",
+   "text": "*Origin Feat*\n\nYou gain the following benefits.\n\n**Two Cantrips.** You learn two cantrips of your choice from the Cleric, Druid, or Wizard spell list. Intelligence, Wisdom, or Charisma is your spellcasting ability for this feat’s spells (choose when you select this feat).\n\n**Level 1 Spell.** Choose a level 1 spell from the same list you selected for this feat’s cantrips. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a [Long Rest](srd:rule/long-rest). You can also cast the spell using any spell slots you have.\n\n**Spell Change.** Whenever you gain a new level, you can replace one of the spells you chose for this feat with a different spell of the same level from the chosen spell list.\n\n**Repeatable.** You can take this feat more than once, but you must choose a different spell list each time.",
+   "details": {
+    "kind": "feat",
+    "isRepeatable": true
+   },
+   "grants": [
+    {
+     "type": "choice",
+     "id": "ability",
+     "name": "Spellcasting Ability",
+     "count": "1",
+     "from": {
+      "type": "spellcastingAbility",
+      "abilities": [
+       "int",
+       "wis",
+       "cha"
+      ]
+     }
+    },
+    {
+     "type": "choice",
+     "id": "wizard-cantrips",
+     "name": "Wizard Cantrips",
+     "count": "2",
+     "from": {
+      "type": "entries",
+      "kind": "spell",
+      "tags": [
+       "wizard-spell"
+      ],
+      "maximumSpellLevel": "0"
+     }
+    },
+    {
+     "type": "resource",
+     "id": "wizard-use",
+     "name": "Magic Initiate (Wizard)",
+     "maximum": "1",
+     "recovery": [
+      {
+       "on": "longRest"
+      }
+     ]
+    },
+    {
+     "type": "choice",
+     "id": "wizard-spell",
+     "name": "Wizard Spell",
+     "count": "1",
+     "from": {
+      "type": "entries",
+      "kind": "spell",
+      "tags": [
+       "wizard-spell"
+      ],
+      "minimumSpellLevel": "1",
+      "maximumSpellLevel": "1",
+      "castingCosts": [
+       {
+        "resource": "wizard-use",
+        "amount": "1"
+       }
       ]
      }
     }
