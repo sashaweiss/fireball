@@ -9,7 +9,9 @@ export async function charactersPage() {
     event.preventDefault();
     try {
       const sheet = await post("characters", { name: input.value });
-      location.href = `/characters/${sheet.id}`;
+      const common = { type: "proficiency", proficiency: "language.Common" };
+      await post(`characters/${sheet.id}/grants`, { grants: [common] });
+      location.href = `/characters/${sheet.id}/build`;
     } catch (error) {
       toast(error.message);
     }

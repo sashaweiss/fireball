@@ -59,6 +59,13 @@ enum Details: Codable, Equatable, Sendable {
         }
     }
 
+    var spell: Spell? {
+        switch self {
+        case .spell(let spell): spell
+        default: nil
+        }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case kind
     }

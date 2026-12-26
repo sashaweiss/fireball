@@ -1,3 +1,4 @@
+import { buildPage } from "./build.js";
 import { charactersPage } from "./characters.js";
 import { contentPage, editPage, newPage } from "./content.js";
 import { h } from "./dom.js";
@@ -6,6 +7,7 @@ import { createTray } from "./tray.js";
 
 async function page() {
   const [section, id, ...rest] = location.pathname.split("/").filter(Boolean);
+  if (section === "characters" && rest[0] === "build") return buildPage(id);
   if (section === "characters" && id) {
     document.body.append(createTray());
     return sheetPage(id);

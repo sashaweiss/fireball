@@ -5,7 +5,10 @@ export function h(tag, properties, ...children) {
   for (const [name, value] of Object.entries(properties ?? {})) {
     if (value === undefined || value === null || value === false) continue;
     if (name.startsWith("on")) element.addEventListener(name.slice(2), value);
-    else if (name === "value") element.value = value;
+    else if (name === "value") {
+      element.value = value;
+      if ("defaultValue" in element) element.defaultValue = value;
+    }
     else element.setAttribute(name, value === true ? "" : value);
   }
   element.append(...children.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
@@ -29,6 +32,32 @@ export function showDialog(title, build) {
   dialog.showModal();
   dialog.querySelector(".dialog-body input, .dialog-body button.primary")?.focus();
   return dialog;
+}
+
+// Draws a page again, keeping the keyboard's place and what's open. Elements
+// say which they are with `data-key`.
+export function redraw(page, children) {
+  const active = document.activeElement;
+  const focused = active?.getAttribute?.("data-key");
+  const typed = "defaultValue" in (active ?? {}) && active.value !== active.defaultValue ? active.value : undefined;
+  const open = new Set([...page.querySelectorAll("details[open][data-key]")].map((x) => x.dataset.key));
+  page.replaceChildren(...children.filter(Boolean));
+  for (const details of page.querySelectorAll("details")) {
+    if (open.has(details.dataset.key)) details.open = true;
+  }
+  const replacement = focused && page.querySelector(`[data-key="${CSS.escape(focused)}"]`);
+  if (!replacement) return;
+  replacement.focus();
+  if (typed !== undefined && typed !== replacement.value) keepTyping(replacement, typed);
+}
+
+// Puts back what was being typed. The browser doesn't know that it changed, so
+// this says so when the player leaves the field.
+function keepTyping(input, value) {
+  input.value = value;
+  let isSent = false;
+  input.addEventListener("change", () => { isSent = true; });
+  input.addEventListener("blur", () => { if (!isSent) input.dispatchEvent(new Event("change", { bubbles: true })); }, { once: true });
 }
 
 let toastTimer;

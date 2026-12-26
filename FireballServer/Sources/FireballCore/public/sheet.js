@@ -1,9 +1,10 @@
 // The character sheet.
 import { get, post } from "./api.js";
-import { h, showDialog, signed, toast } from "./dom.js";
+import { h, redraw, showDialog, signed, toast } from "./dom.js";
 import { openEntry } from "./entry.js";
 import { renderMarkdown } from "./markdown.js";
 import { capitalize } from "./schema.js";
+import { Catalog, pick } from "./picker.js";
 import { rollAmount, rollTest } from "./tray.js";
 
 const activationNames = {
@@ -53,15 +54,8 @@ export async function sheetPage(id) {
   }
 
   function render() {
-    // Keeps the keyboard's place, and which features are open.
-    const focused = document.activeElement?.getAttribute?.("data-key");
-    const open = new Set([...page.querySelectorAll("details[open]")].map((x) => x.dataset.key));
     document.title = `${sheet.name} · Fireball`;
-    page.replaceChildren(...content().filter(Boolean));
-    for (const details of page.querySelectorAll("details")) {
-      if (open.has(details.dataset.key)) details.open = true;
-    }
-    if (focused) page.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus();
+    redraw(page, content());
   }
 
   const content = () => [
@@ -80,8 +74,12 @@ export async function sheetPage(id) {
       link(sheet.species), link(sheet.background),
       ...sheet.classes.map((c) => [link(c), ` ${c.level}`]),
     ].filter(Boolean);
+    const open = sheet.choices.filter((x) => x.answer.length < x.count).length;
     return h("header", { class: "sheet-header" },
-      h("h1", {}, sheet.name),
+      h("div", { class: "row" },
+        h("h1", { class: "grow" }, sheet.name),
+        open > 0 && h("a", { href: `/characters/${id}/build#choices` }, `${open} ${open === 1 ? "choice" : "choices"} to make`),
+        h("a", { href: `/characters/${id}/build` }, "Edit character")),
       h("p", { class: "muted" }, parts.flatMap((part, index) => (index ? [" · ", part] : [part]))));
   }
 
@@ -375,7 +373,7 @@ export async function sheetPage(id) {
     const facts = [
       details.castingTime, details.range,
       [details.isVerbal && "V", details.isSomatic && "S", details.material && "M"].filter(Boolean).join(", "),
-      `${details.isConcentration ? "Concentration, " : ""}${details.duration}`,
+      details.duration,
     ].filter(Boolean).join(" · ");
     return h("li", { class: "stacked" },
       h("div", { class: "row" },
@@ -478,6 +476,7 @@ export async function sheetPage(id) {
           h("span", { class: "grow" },
             h("button", { type: "button", class: "link", onclick: () => openEntry(item.entry) }, item.name),
             item.quantity > 1 && ` × ${item.quantity}`),
+          h("button", { type: "button", class: "plain", "aria-label": `Change quantity of ${item.name}`, onclick: () => changeQuantity(item) }, "⋯"),
           item.requiresAttunement && h("label", {}, h("input", {
             type: "checkbox", checked: item.isAttuned, "data-key": `attune-${item.id}`, "aria-label": `Attune ${item.name}`,
             onchange: (event) => toggle(event, "attune", { item: item.id, isAttuned: event.target.checked }),
@@ -487,7 +486,56 @@ export async function sheetPage(id) {
             onchange: (event) => toggle(event, "equip", { item: item.id, isEquipped: event.target.checked }),
           }), "Equipped"))))
         : h("p", { class: "muted" }, "Nothing here."),
-      h("p", { class: "muted small" }, `${money(sheet.copper)} · ${sheet.carriedWeight} lb. carried`));
+      h("div", { class: "row" },
+        h("p", { class: "muted small grow" }, `${money(sheet.copper)} · ${sheet.carriedWeight} lb. carried`),
+        h("button", { type: "button", onclick: changeMoney }, "Money"),
+        h("button", { type: "button", onclick: addItem }, "Add item")));
+  }
+
+  async function addItem() {
+    try {
+      const catalog = await Catalog.load();
+      const add = (item, base) => change("add-item", { item, base, quantity: 1 });
+      pick("Add an item", {
+        choices: catalog.choices({ source: "entries", kinds: ["weapon", "armor", "gear", "variant"] }),
+        onPick: async ({ value: item, name }) => {
+          const { bases } = await get(`entries/${item}`);
+          if (!bases) return add(item);
+          const choices = bases.map((x) => ({ value: x.id, name: x.name }));
+          return pick(`${name}: which kind?`, { choices, onPick: (base) => add(item, base.value) });
+        },
+      });
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  function changeQuantity(item) {
+    showDialog(item.name, (close) => {
+      const quantity = h("input", { type: "number", min: 0, value: String(item.quantity), "aria-label": "Quantity" });
+      const save = async (count) => { if (await change("quantity", { item: item.id, quantity: count })) close(); };
+      return h("form", { class: "row", onsubmit: (event) => { event.preventDefault(); save(Number(quantity.value)); } },
+        h("label", { class: "field" }, "Quantity", quantity),
+        h("button", { type: "submit", class: "primary" }, "Save"),
+        h("button", { type: "button", onclick: () => save(0) }, "Remove it"));
+    });
+  }
+
+  function changeMoney() {
+    showDialog("Money", (close) => {
+      const amount = h("input", { type: "number", min: 0, step: 0.01, "aria-label": "Amount in GP" });
+      const add = (sign) => async () => {
+        const copper = sheet.copper + sign * Math.round(Number(amount.value) * 100);
+        if (copper < 0) toast("You don't have that much");
+        else if (await change("profile", { copper })) close();
+      };
+      return [
+        h("p", {}, `You have ${money(sheet.copper)}.`),
+        h("div", { class: "row" }, h("label", {}, "GP", amount),
+          h("button", { type: "button", class: "primary", onclick: add(1) }, "Gain"),
+          h("button", { type: "button", onclick: add(-1) }, "Spend")),
+      ];
+    });
   }
 
   async function toggle(event, name, body) {

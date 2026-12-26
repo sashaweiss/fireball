@@ -1,0 +1,326 @@
+// Creates a character, and levels them up.
+import { ApiError, get, post, remove } from "./api.js";
+import { randomRoll } from "./dice.js";
+import { h, redraw, showDialog, signed, toast } from "./dom.js";
+import { openEntry } from "./entry.js";
+import { Form } from "./form.js";
+import { Catalog, describe, pick } from "./picker.js";
+import { abilities, adjustmentsType, assignIDs } from "./schema.js";
+import { money } from "./sheet.js";
+
+const pointCosts = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+// Choices with more options than this get a search.
+const listLimit = 12;
+
+// The language a grant gives, if it does.
+const languageOf = (x) => (x.type === "proficiency" && x.proficiency?.startsWith("language.") ? x.proficiency : undefined);
+
+export async function buildPage(id) {
+  const page = h("main", { class: "medium" });
+  let [sheet, character, catalog] = await Promise.all([get(`characters/${id}`), get(`characters/${id}/file`), Catalog.load()]);
+  let equipment = await startingEquipment();
+  let adjustments = newAdjustments();
+
+  async function change(name, body) {
+    try {
+      sheet = await post(`characters/${id}/${name}`, body);
+      character = await get(`characters/${id}/file`);
+      return true;
+    } catch (error) {
+      toast(error.message);
+      return false;
+    } finally {
+      render();
+    }
+  }
+
+  async function changeProfile(body) {
+    const before = [character.classes[0]?.id, character.background].join();
+    const isChanged = await change("profile", body);
+    if ([character.classes[0]?.id, character.background].join() !== before) {
+      equipment = await startingEquipment();
+      render();
+    }
+    return isChanged;
+  }
+
+  const panel = (title, ...children) => h("section", { class: "panel", "aria-label": title }, h("h2", {}, title), children);
+
+  function render() {
+    document.title = `${character.name} · Fireball`;
+    redraw(page, [
+      h("div", { class: "row" },
+        h("h1", { class: "grow" }, character.name), h("a", { class: "button primary", href: `/characters/${id}` }, "Open sheet")),
+      sheet.warnings.length > 0 && h("ul", { class: "warnings", "aria-label": "Warnings" }, sheet.warnings.map((x) => h("li", {}, x))),
+      basics(), abilityScores(), choices(), languages(), equipmentPanel(), adjustmentsPanel(),
+      h("p", {}, h("button", { type: "button", onclick: confirmDelete }, "Delete character")),
+    ]);
+  }
+
+  // MARK: Basics
+
+  // A button that shows an entry's name, and picks another.
+  function entryButton(label, value, kind, onPick) {
+    const name = value ? catalog.name(value) : "Choose…";
+    return h("button", {
+      type: "button", class: "picker", "data-key": label, "aria-label": `${label}: ${name}`,
+      onclick: () => pick(label, { choices: catalog.choices({ source: "entries", kinds: [kind] }), onPick: (x) => onPick(x.value) }),
+    }, name);
+  }
+
+  const info = (value) => catalog.isEntry(value)
+    ? h("button", { type: "button", class: "plain info", "aria-label": `About ${catalog.name(value)}`, onclick: () => openEntry(value) }, "ⓘ")
+    : null;
+
+  function basics() {
+    const name = h("input", {
+      type: "text", id: "build-name", value: character.name, "data-key": "name", onchange: () => changeProfile({ name: name.value }),
+    });
+    const field = (label, control, value) => h("div", { class: "field" }, h("div", { class: "row label" }, label, value && info(value)), control);
+    return panel("Basics", h("div", { class: "form" },
+      h("div", { class: "fields" },
+        h("div", { class: "field" }, h("label", { for: "build-name" }, "Name"), name),
+        field("Species", entryButton("Species", character.species, "species", (species) => changeProfile({ species })), character.species),
+        field("Background", entryButton("Background", character.background, "background", (background) => changeProfile({ background })), character.background)),
+      h("h3", {}, "Classes"),
+      h("ul", { class: "plain-list" }, character.classes.map((x, index) => classRow(x, index))),
+      h("button", { type: "button", "data-key": "add-class", onclick: addClass }, character.classes.length ? "Add another class" : "Choose a class")));
+  }
+
+  const setClasses = (classes) => changeProfile({ classes });
+
+  function classRow(characterClass, index) {
+    const name = catalog.name(characterClass.id);
+    const setLevel = (level) => setClasses(character.classes.map((x, i) => (i === index ? { ...x, level } : x)));
+    return h("li", { class: "row" },
+      h("span", { class: "grow" }, name, " ", info(characterClass.id), index === 0 && character.classes.length > 1 && h("span", { class: "muted small" }, " started here")),
+      h("button", {
+        type: "button", disabled: characterClass.level <= 1, "aria-label": `Lower ${name} level`, "data-key": `lower-${characterClass.id}`,
+        onclick: () => setLevel(characterClass.level - 1),
+      }, "−"),
+      h("span", {}, `Level ${characterClass.level}`),
+      h("button", {
+        type: "button", disabled: sheet.level >= 20, "aria-label": `Raise ${name} level`, "data-key": `raise-${characterClass.id}`,
+        onclick: () => setLevel(characterClass.level + 1),
+      }, "+"),
+      h("button", { type: "button", "aria-label": `Remove ${name}`, onclick: () => setClasses(character.classes.filter((_, i) => i !== index)) }, "Remove"));
+  }
+
+  function addClass() {
+    const taken = new Set(character.classes.map((x) => x.id));
+    pick("Class", {
+      choices: catalog.choices({ source: "entries", kinds: ["class"] }).filter((x) => !taken.has(x.value)),
+      onPick: (x) => setClasses([...character.classes, { id: x.value, level: 1 }]),
+    });
+  }
+
+  // MARK: Abilities
+
+  function abilityScores() {
+    const base = character.baseAbilities;
+    const costs = abilities.map((x) => pointCosts[base[x.value]]);
+    const cost = costs.includes(undefined) ? undefined : costs.reduce((a, b) => a + b);
+    const set = (value, score) => changeProfile({ baseAbilities: { ...character.baseAbilities, [value]: score } });
+    return panel("Ability scores",
+      h("p", { class: "muted small" }, "Before any increases. The standard array is 15, 14, 13, 12, 10, and 8. ",
+        cost === undefined ? "" : `As a point buy, these cost ${cost} of 27.`),
+      h("ul", { class: "scores" }, abilities.map(({ value, name }) => {
+        const summary = sheet.abilities.find((x) => x.id === value);
+        const input = h("input", {
+          type: "number", min: 1, max: 30, value: String(base[value]), "aria-label": name, "data-key": `score-${value}`,
+          onchange: () => set(value, Number(input.value)),
+        });
+        return h("li", {}, h("span", {}, name), input,
+          h("span", { class: "muted small" }, `${summary.score.total} (${signed(summary.modifier)}) in all`));
+      })),
+      h("button", { type: "button", onclick: rollScores }, "Roll for scores"));
+  }
+
+  function rollScores() {
+    const scores = abilities.map(() => {
+      const dice = Array.from({ length: 4 }, () => randomRoll(6));
+      return dice.reduce((a, b) => a + b) - Math.min(...dice);
+    }).sort((a, b) => b - a);
+    showDialog("Roll for scores", () => [
+      h("p", {}, "4d6 for each, without the lowest die:"), h("p", { class: "big" }, scores.join(", ")),
+      h("p", { class: "muted" }, "Enter them for whichever abilities you like."),
+    ]);
+  }
+
+  // MARK: Choices
+
+  function choices() {
+    const all = sheet.choices.filter((x) => x.count > 0);
+    const open = all.filter((x) => x.answer.length < x.count);
+    const done = all.filter((x) => x.answer.length >= x.count);
+    return h("section", { class: "panel", id: "choices", "aria-label": "Choices" }, h("h2", {}, "Choices"),
+      !all.length && h("p", { class: "muted" }, "None yet. Choose a class, species, and background first."),
+      all.length > 0 && !open.length && h("p", { class: "muted" }, "All made."),
+      open.map((x) => choice(x)),
+      done.length > 0 && h("details", { "data-key": "done" }, h("summary", {}, `Made (${done.length})`), done.map((x) => choice(x))));
+  }
+
+  function choice(item) {
+    const answer = (values) => change("answer", { choice: item.id, answer: values });
+    const progress = h("span", { class: "muted small" }, ` ${item.answer.length} of ${item.count}`);
+    const element = (control) => h("fieldset", { class: "choice" },
+      h("legend", {}, item.name, progress),
+      item.source.name !== item.name && h("p", { class: "muted small" }, item.source.name), control);
+    if (item.maximumEach > 1) return element(counters(item, answer));
+    if (item.options.length > listLimit) return element(searchable(item, answer));
+    return element(h("div", { class: "checks" }, item.options.map(({ value, name }) => {
+      const isPicked = item.answer.includes(value);
+      return h("span", {}, h("label", {}, h("input", {
+        type: item.count === 1 ? "radio" : "checkbox", name: item.id, checked: isPicked, "data-key": `${item.id} ${value}`,
+        disabled: !isPicked && item.count > 1 && item.answer.length >= item.count,
+        onchange: () => answer(item.count === 1 ? [value] : isPicked ? item.answer.filter((x) => x !== value) : [...item.answer, value]),
+      }), name), info(value));
+    })));
+  }
+
+  // For picking the same thing several times.
+  function counters(item, answer) {
+    return h("div", { class: "checks" }, item.options.map(({ value, name }) => {
+      const count = item.answer.filter((x) => x === value).length;
+      const without = () => { const values = [...item.answer]; values.splice(values.indexOf(value), 1); return values; };
+      return h("span", { class: "row" }, name,
+        h("button", {
+          type: "button", disabled: !count, "aria-label": `Less ${name}`, "data-key": `less ${item.id} ${value}`, onclick: () => answer(without()),
+        }, "−"),
+        `+${count}`,
+        h("button", {
+          type: "button", disabled: count >= item.maximumEach || item.answer.length >= item.count, "aria-label": `More ${name}`,
+          "data-key": `more ${item.id} ${value}`, onclick: () => answer([...item.answer, value]),
+        }, "+"));
+    }));
+  }
+
+  function searchable(item, answer) {
+    const entries = new Map(catalog.entries.map((x) => [x.id, x]));
+    const free = item.options.filter((x) => !item.answer.includes(x.value))
+      .map((x) => ({ ...x, note: entries.has(x.value) ? describe(entries.get(x.value)) : undefined }));
+    return h("div", { class: "row" },
+      item.answer.map((value) => {
+        const name = item.options.find((x) => x.value === value).name;
+        return h("span", { class: "chip" }, name, info(value),
+          h("button", { type: "button", class: "plain", "aria-label": `Remove ${name}`, onclick: () => answer(item.answer.filter((x) => x !== value)) }, "✕"));
+      }),
+      item.answer.length < item.count && h("button", {
+        type: "button", "data-key": `add ${item.id}`, "aria-label": `Add to ${item.name}`,
+        onclick: () => pick(item.name, { choices: free, onPick: (x) => answer([...item.answer, x.value]) }),
+      }, "Add…"));
+  }
+
+  // MARK: Languages and adjustments
+
+  async function setGrants(grants) {
+    const isChanged = await change("grants", { grants });
+    if (isChanged) {
+      adjustments = newAdjustments();
+      render();
+    }
+  }
+
+  function languages() {
+    const known = character.grants.map((x) => languageOf(x)).filter(Boolean);
+    const from = { source: "proficiencies" };
+    const options = catalog.choices(from).filter((x) => x.value.startsWith("language.") && !known.includes(x.value));
+    return panel("Languages",
+      h("p", { class: "muted small" }, "Common and two more, besides any that features give."),
+      h("div", { class: "row" },
+        known.map((value) => h("span", { class: "chip" }, catalog.name(value), h("button", {
+          type: "button", class: "plain", "aria-label": `Remove ${catalog.name(value)}`,
+          onclick: () => setGrants(character.grants.filter((x) => languageOf(x) !== value)),
+        }, "✕"))),
+        h("button", {
+          type: "button", "data-key": "add-language", "aria-label": "Add a language",
+          onclick: () => pick("Language", {
+            from: { source: "languages" }, choices: options,
+            onPick: (x) => setGrants([...character.grants, { type: "proficiency", proficiency: x.value }]),
+          }),
+        }, "Add…")));
+  }
+
+  // The form keeps its own copy until it's saved.
+  function newAdjustments() {
+    // Languages have their own section.
+    const value = { id: "character", grants: structuredClone(character.grants.filter((x) => !languageOf(x))) };
+    const save = h("button", { type: "button", class: "primary", hidden: true, onclick: () => saveAdjustments(value, form) }, "Save adjustments");
+    const form = new Form({
+      type: adjustmentsType, value, catalog, context: { kind: "character" },
+      onChange: () => { assignIDs(value, { onlyNamed: true }); save.hidden = false; },
+    });
+    return h("div", {}, form.element, save);
+  }
+
+  async function saveAdjustments(value, form) {
+    assignIDs(value);
+    form.showIssues([]);
+    try {
+      sheet = await post(`characters/${id}/grants`, { grants: [...value.grants, ...character.grants.filter((x) => languageOf(x))] });
+      character = await get(`characters/${id}/file`);
+      adjustments = newAdjustments();
+      render();
+      toast("Saved");
+    } catch (error) {
+      if (error instanceof ApiError && error.issues) form.showIssues(error.issues);
+      toast(error.message);
+    }
+  }
+
+  function adjustmentsPanel() {
+    return h("section", { class: "panel", "aria-label": "Your adjustments" }, h("h2", {}, "Your adjustments"),
+      h("p", { class: "muted small" }, "For anything else about this character, such as a blessing, or a rule that isn't automated."), adjustments);
+  }
+
+  // MARK: Equipment
+
+  async function startingEquipment() {
+    const ids = [character.classes[0]?.id, character.background].filter(Boolean);
+    const responses = await Promise.all(ids.map((x) => get(`entries/${x}`).catch(() => null)));
+    return responses.filter(Boolean).map(({ entry }) => ({ name: entry.name, options: entry.details.startingEquipment ?? [] }))
+      .filter((x) => x.options.length);
+  }
+
+  function equipmentPanel() {
+    if (!equipment.length) return null;
+    const describeOption = ({ items, copper, note }) => [
+      ...items.map((x) => `${x.quantity > 1 ? `${x.quantity} × ` : ""}${catalog.name(x.item)}`), copper > 0 && money(copper), note,
+    ].filter(Boolean).join(", ");
+    return panel("Starting equipment",
+      sheet.inventory.length > 0 && h("p", { class: "muted small" }, `Already carrying ${sheet.inventory.length} kinds of items.`),
+      equipment.map((source) => [
+        h("h3", {}, source.name),
+        h("ul", { class: "plain-list" }, source.options.map((x, index) => h("li", { class: "row" },
+          h("span", { class: "grow" }, describeOption(x)),
+          h("button", { type: "button", "aria-label": `Take option ${index + 1} from ${source.name}`, onclick: () => take(x) }, "Take this")))),
+      ]));
+  }
+
+  async function take({ items, copper, note }) {
+    for (const { item, quantity } of items) {
+      if (!await change("add-item", { item, quantity })) return;
+    }
+    if (copper && !await change("profile", { copper: character.copper + copper })) return;
+    toast(note ? `Added. Still to add: ${note}` : "Added to the inventory");
+  }
+
+  function confirmDelete() {
+    showDialog(`Delete ${character.name}?`, () => [
+      h("p", {}, "This can't be undone."),
+      h("button", { type: "button", class: "primary", onclick: async () => {
+        try {
+          await remove(`characters/${id}`);
+          location.href = "/";
+        } catch (error) {
+          toast(error.message);
+        }
+      } }, "Delete"),
+    ]);
+  }
+
+  render();
+  // The page wasn't there yet when the browser looked for it.
+  if (location.hash) requestAnimationFrame(() => page.querySelector(location.hash)?.scrollIntoView());
+  return page;
+}

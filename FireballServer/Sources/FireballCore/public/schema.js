@@ -344,7 +344,7 @@ const details = {
     )), { initial: "evocation" }),
     field("castingTime", "Casting time", text, { initial: "Action" }),
     field("range", "Range", text, { initial: "60 feet" }),
-    field("duration", "Duration", text, { initial: "Instantaneous" }),
+    field("duration", "Duration", text, { initial: "Instantaneous", hint: "Such as Concentration, up to 1 minute" }),
     field("isVerbal", "Verbal", flag), field("isSomatic", "Somatic", flag),
     optional("material", "Material", text),
     field("isConcentration", "Concentration", flag), field("isRitual", "Ritual", flag),
@@ -385,6 +385,9 @@ export function entryType(kind) {
     field("tags", "Tags", tags, { hint: "These put it in lists that choices offer, such as wizard-spell" }),
   );
 }
+
+// The form for a character's own grants.
+export const adjustmentsType = object(field("grants", "Adjustments", list(() => grant, "benefit")));
 
 // MARK: Values
 

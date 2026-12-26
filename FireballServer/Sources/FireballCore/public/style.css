@@ -40,6 +40,7 @@ ul, ol, dl {
   list-style: none;
 }
 
+a { color: var(--accent); }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .grow { flex: 1; min-width: 0; }
@@ -309,6 +310,30 @@ summary .muted { font-weight: 400; }
 .spells h3 { margin: 12px 0 2px; font-size: 15px; }
 .slots li { padding: 3px 0; }
 
+/* Building a character */
+
+a.button {
+  padding: 5px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+main.medium .panel > * + * { margin-top: 10px; }
+main.medium h3 { margin: 12px 0 4px; font-size: 15px; }
+.row.label { gap: 4px; font-weight: 600; }
+button.info { color: var(--accent); }
+.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.panel .scores li { display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; }
+.scores input { width: 84px; }
+.choice { min-width: 0; margin: 0; padding: 10px 0; border: 0; border-top: 1px solid var(--border); }
+.choice legend { float: left; width: 100%; padding: 0; font-weight: 600; }
+.choice legend + * { clear: both; }
+.choice p { margin: 0 0 4px; }
+.big { font: 700 24px/1.2 var(--serif); }
+
 /* Content */
 
 [hidden] { display: none !important; }
@@ -352,6 +377,8 @@ summary .muted { font-weight: 400; }
 .items:not(:empty) { margin: 6px 0 8px; }
 .card { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
 .card .card { background: var(--soft); }
+main .card { padding: 10px 12px; }
+.panel .card + .card { border-top: 1px solid var(--border); }
 details.card[open] > summary { margin-bottom: 10px; }
 .item-buttons { justify-content: flex-end; margin-top: 12px; font-size: 13px; }
 .issue { margin: 4px 0 0; color: var(--bad); font-weight: 600; }

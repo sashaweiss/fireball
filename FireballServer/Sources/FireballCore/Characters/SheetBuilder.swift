@@ -74,6 +74,26 @@ struct SheetBuilder {
         })
         updateAbilityModifiers()
         walkingSpeed = speed().total
+        if character.classes.count > 1 { checkMulticlassing() }
+    }
+
+    private mutating func checkMulticlassing() {
+        for characterClass in character.classes {
+            guard
+                let entry = content.entries[characterClass.id],
+                case .characterClass(let details) = entry.details,
+                !details.primaryAbilities.isEmpty
+            else { continue }
+            let abilities = details.primaryAbilities
+            let highEnough = abilities.filter { scores[$0]?.total ?? 0 >= 13 }
+            let isAllowed = details.needsAllPrimaryAbilities
+                ? highEnough == abilities : !highEnough.isEmpty
+            if !isAllowed {
+                let names = abilities.map { $0.name }
+                    .joined(separator: details.needsAllPrimaryAbilities ? " and " : " or ")
+                warnings.append("Multiclassing with \(entry.name) needs 13 \(names)")
+            }
+        }
     }
 
     private mutating func updateAbilityModifiers() {

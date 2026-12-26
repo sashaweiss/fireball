@@ -16,6 +16,7 @@ struct EntrySummary: Encodable {
     let isEdited: Bool
     /// The classes, species, and so on that give a feature.
     let sources: [String]
+    let spellLevel: Int?
     /// What other entries can refer to.
     let resources: [Part]
     let effects: [Part]
@@ -53,6 +54,7 @@ struct ContentSummary: Encodable {
                     isHomebrew: pack.id != "srd",
                     isEdited: content.edits[entry.id] != nil,
                     sources: entry.details.kind == .feature ? (sources[entry.id] ?? []).sorted() : [],
+                    spellLevel: entry.details.spell?.level,
                     resources: grants.compactMap {
                         switch $0 {
                         case .resource(let part): EntrySummary.Part(id: part.id, name: part.name)

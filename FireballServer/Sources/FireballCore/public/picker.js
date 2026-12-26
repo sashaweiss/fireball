@@ -20,6 +20,7 @@ export class Catalog {
     this.entries = content.entries;
     this.problems = content.problems;
     this.vocabulary = vocabulary;
+    this.entryIDs = new Set(this.entries.map((x) => x.id));
     this.names = new Map(this.entries.map((x) => [x.id, x.name]));
     for (const list of Object.values(vocabulary)) {
       for (const { value, name } of list) this.names.set(value, name);
@@ -29,6 +30,10 @@ export class Catalog {
         this.names.set(`${entry.id}#${part.id}`, `${part.name} (${entry.name})`);
       }
     }
+  }
+
+  isEntry(id) {
+    return this.entryIDs.has(id);
   }
 
   name(id) {
@@ -59,11 +64,12 @@ export class Catalog {
 
 // Things that aren't listed but can be picked anyway, by typing them.
 function custom(from, search) {
-  if (!search) return [];
+  if (!search || !from) return [];
   switch (from.source) {
     case "tags": return [{ value: search.toLowerCase().replace(/\s+/g, "-"), name: search, note: "New tag" }];
     case "proficiencies":
       return ["tool", "language"].map((kind) => ({ value: `${kind}.${search}`, name: search, note: `New ${kind}` }));
+    case "languages": return [{ value: `language.${search}`, name: search, note: "New language" }];
     default: return [];
   }
 }
@@ -108,9 +114,11 @@ export function find(choices, search) {
   return [...matches.filter(startsWith), ...matches.filter((x) => !startsWith(x))];
 }
 
+const spellLevel = (level) => (level ? `Level ${level} spell` : "Cantrip");
+
 // What tells an entry from others with the same name.
 export const describe = (entry) => [
-  kindName(entry.kind), ...entry.sources, entry.isHomebrew && entry.pack, entry.isEdited && "edited",
+  entry.spellLevel === undefined ? kindName(entry.kind) : spellLevel(entry.spellLevel), ...entry.sources, entry.isHomebrew && entry.pack, entry.isEdited && "edited",
 ].filter(Boolean).join(", ");
 
 export const kindName = (kind) => kindNames.get(kind) ?? capitalize(kind);

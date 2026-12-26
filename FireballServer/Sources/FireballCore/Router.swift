@@ -7,6 +7,7 @@ let uiFiles: [String: Data] = [
     "style.css": Data(PackageResources.style_css),
     "app.js": Data(PackageResources.app_js),
     "api.js": Data(PackageResources.api_js),
+    "build.js": Data(PackageResources.build_js),
     "characters.js": Data(PackageResources.characters_js),
     "content.js": Data(PackageResources.content_js),
     "dice.js": Data(PackageResources.dice_js),
@@ -47,6 +48,8 @@ struct EntryResponse: Encodable {
     let original: Entry?
     /// Whether an update changed the original after the edit.
     let isEditOutdated: Bool
+    /// What a variant can be a version of.
+    let bases: [Sheet.Reference]?
 }
 
 /// What a form needs to show next to the fields that are wrong.
@@ -218,6 +221,12 @@ public struct Router: Sendable {
         else {
             return .error("not found", status: 404)
         }
+        var bases: [Sheet.Reference]?
+        if case .variant(let variant) = entry.details {
+            bases = content.entries.values.filter { variant.bases.matches($0) }
+                .map { Sheet.Reference(id: $0.id, name: $0.name) }
+                .sorted { $0.name < $1.name }
+        }
         return .json(
             EntryResponse(
                 entry: entry,
@@ -225,6 +234,7 @@ public struct Router: Sendable {
                 isHomebrew: pack.id != "srd",
                 original: content.edits[id] == nil ? nil : content.original(id: id),
                 isEditOutdated: content.isEditOutdated(id: id),
+                bases: bases,
             ),
             status: status,
         )
