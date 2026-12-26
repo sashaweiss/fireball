@@ -27,10 +27,27 @@ const weaponProperties = [
   { value: "twoHanded", name: "Two-Handed" },
 ];
 export const kinds = named({
-  weapon: "Weapon", armor: "Armor", gear: "Gear", variant: "Magic version of an item", spell: "Spell",
+  weapon: "Weapon", armor: "Armor", gear: "Gear or wondrous item", variant: "Magic weapon or armor", spell: "Spell",
   class: "Class", subclass: "Subclass", feature: "Feature", feat: "Feat", race: "Race", subrace: "Subrace", background: "Background",
   rule: "Rule",
 });
+// What the "New" menu offers. Some start with fields filled in.
+export const templates = [
+  { label: "Items", items: [
+    { id: "wondrous", kind: "gear", name: "Wondrous item", details: { rarity: "uncommon" }, hint: "A magic item that isn't a weapon or armor, such as a cloak, ring, or potion." },
+    { id: "magic-weapon", kind: "variant", name: "Magic weapon", details: { bases: { kind: "weapon" }, item: { rarity: "uncommon" } },
+      hint: "It can be any weapon that fits below. The player picks which when they add it to their inventory." },
+    { id: "magic-armor", kind: "variant", name: "Magic armor or shield", details: { bases: { kind: "armor" }, item: { rarity: "uncommon" } },
+      hint: "It can be any armor that fits below. The player picks which when they add it to their inventory." },
+    { id: "weapon", kind: "weapon", name: "New kind of weapon", hint: "With its own damage and properties. For a magic version of a weapon that already exists, make a magic weapon instead." },
+    { id: "armor", kind: "armor", name: "New kind of armor", hint: "With its own Armor Class. For a magic version of armor that already exists, make magic armor instead." },
+    { id: "gear", kind: "gear", name: "Gear", hint: "Ordinary equipment, such as rope or a tool." },
+  ] },
+  { label: "Character options", items: ["class", "subclass", "race", "subrace", "background", "feat", "feature"] },
+  { label: "Other", items: ["spell", "rule"] },
+].map(({ label, items }) => ({
+  label, items: items.map((x) => (typeof x === "string" ? { id: x, kind: x, name: kinds.find((y) => y.value === x).name } : x)),
+}));
 const itemKinds = ["weapon", "armor", "gear", "variant"];
 
 // MARK: Types
@@ -403,13 +420,15 @@ const details = {
   ],
   gear: itemFields,
   variant: [
-    field("bases", "Which items it can be", { ...object(
-      field("kind", "A version of", select(named({ weapon: "Weapons", armor: "Armor" })), { initial: "weapon", rerenders: true }),
+    field("bases", "What it can be", { ...object(
+      field("kind", "Made from", select(named({ weapon: "Any weapon", armor: "Any armor" })), { initial: "weapon", rerenders: true }),
       optional("range", "Range", select(ranges), { when: (_, value) => value.kind === "weapon", hint: "Leave empty for both" }),
-      field("armorCategories", "Categories", checks(armorCategories), {
+      field("armorCategories", "Kinds of armor", checks(armorCategories), {
         when: (_, value) => value.kind === "armor", hint: "Leave empty for all",
       }),
-      field("items", "Only these", entries("weapon", "armor"), { hint: "Leave empty for all that match" }),
+      field("items", "Limit to specific items", entries("weapon", "armor"), {
+        hint: "Such as Longsword and Greatsword, for a magic sword. If empty, it can be anything that fits the choices above",
+      }),
     ), isPlain: true }),
     magicBonus, item,
   ],
@@ -492,9 +511,12 @@ export function blankCase(type, name) {
   return { [type.key]: name, ...blankFields(type.cases[name].fields) };
 }
 
-export function blankEntry(kind, entryID) {
+export function blankEntry(kind, entryID, template) {
   const { details: detailFields, ...rest } = blank(entryType(kind));
-  return { id: entryID, name: "", text: "", ...rest, details: { kind, ...detailFields } };
+  const merge = (value, changes) => Object.entries(changes ?? {}).reduce((result, [key, x]) => ({
+    ...result, [key]: typeof x === "object" ? merge(result[key], x) : x,
+  }), { ...value });
+  return { id: entryID, name: "", text: "", ...rest, details: { kind, ...merge(detailFields, template?.details) } };
 }
 
 // Gives every part that has no ID yet one made from its name. IDs never change

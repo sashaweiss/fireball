@@ -4,7 +4,7 @@ import { h, showDialog, toast } from "./dom.js";
 import { openEntry } from "./entry.js";
 import { Form } from "./form.js";
 import { Catalog, describe, find, kindName } from "./picker.js";
-import { assignIDs, blankEntry, entryType, kinds } from "./schema.js";
+import { assignIDs, blankEntry, entryType, kinds, templates } from "./schema.js";
 
 const limit = 200;
 
@@ -41,8 +41,8 @@ export async function contentPage() {
   render();
 
   const create = h("select", { "aria-label": "Make something new", onchange: () => {
-    if (create.value) location.href = `/content/new?kind=${create.value}`;
-  } }, h("option", { value: "" }, "New…"), kinds.map((x) => h("option", { value: x.value }, x.name)));
+    if (create.value) location.href = `/content/new?make=${create.value}`;
+  } }, h("option", { value: "" }, "New…"), templates.map((x) => h("optgroup", { label: x.label }, x.items.map((y) => h("option", { value: y.id }, y.name)))));
 
   return h("main", { class: "medium" },
     h("div", { class: "row" }, h("h1", { class: "grow" }, "Content"), create),
@@ -59,13 +59,13 @@ export async function contentPage() {
 
 export async function newPage(query) {
   const copied = query.get("copy");
-  const kind = query.get("kind");
+  const template = templates.flatMap((x) => x.items).find((x) => x.id === query.get("make"));
   if (copied) {
     const { entry } = await get(`entries/${copied}`);
     return editor({ entry: { ...entry, id: uuid(), name: `${entry.name} (copy)` }, isNew: true });
   }
-  if (!kinds.some((x) => x.value === kind)) throw new Error("There's no such kind of content.");
-  return editor({ entry: blankEntry(kind, uuid()), isNew: true });
+  if (!template) throw new Error("There's no such kind of content.");
+  return editor({ entry: blankEntry(template.kind, uuid(), template), isNew: true, template });
 }
 
 export async function editPage(id) {
@@ -86,12 +86,13 @@ function uuid() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
-async function editor({ entry, isNew = false, isHomebrew = true, original, isEditOutdated = false, issues, pack }) {
+async function editor({ entry, isNew = false, isHomebrew = true, original, isEditOutdated = false, issues, pack, template }) {
   const catalog = await Catalog.load();
   const { kind } = entry.details;
   let saved = JSON.stringify(entry);
   const loaded = saved;
-  document.title = `${entry.name || `New ${kindName(kind).toLowerCase()}`} · Fireball`;
+  const newName = template?.name.toLowerCase().replace(/^new /, "") ?? kindName(kind).toLowerCase();
+  document.title = `${entry.name || `New ${newName}`} · Fireball`;
 
   const problems = h("div", { class: "issues" });
   const save = h("button", { type: "submit", class: "primary" }, "Save");
@@ -169,7 +170,8 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
   }
 
   return h("main", { class: "medium" },
-    h("h1", {}, isNew ? `New ${kindName(kind).toLowerCase()}` : entry.name),
+    h("h1", {}, isNew ? `New ${newName}` : entry.name),
+    template?.hint && h("p", {}, template.hint),
     h("p", { class: "muted" }, isNew || isHomebrew ? `${kindName(kind)}, homebrew`
       : `${kindName(kind)} from ${pack}. Your edits are kept separately, so you can always bring back the original.`),
     issues && h("p", { class: "warnings", role: "alert" }, original ? "This edit isn't in use, so the original is used instead. " : "This isn't in use. ",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { assignIDs, blankCase, blankEntry, entryType, grant, kinds, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
+import { assignIDs, blankCase, blankEntry, entryType, grant, kinds, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
 const content = new URL("../content/", import.meta.url);
@@ -48,6 +48,15 @@ test("every kind and grant can start blank", () => {
     assert.equal(value.type, type);
     assert.equal(title(value, grant, (x) => x), grant.cases[type].label);
   }
+});
+
+test("every template fits its form", () => {
+  for (const template of templates.flatMap((x) => x.items)) {
+    const { id, ...entry } = blankEntry(template.kind, "x", template);
+    const wrong = problems({ ...entry, name: "x", text: "x" }, entryType(template.kind), template.id).filter((x) => !x.endsWith("is missing"));
+    assert.deepEqual(wrong, []);
+  }
+  assert.equal(blankEntry("gear", "x", templates[0].items[0]).details.rarity, "uncommon");
 });
 
 test("the menu has every grant", () => {
