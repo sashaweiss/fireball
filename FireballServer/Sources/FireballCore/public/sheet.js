@@ -71,7 +71,7 @@ export async function sheetPage(id) {
       type: "button", class: "link", onclick: () => openEntry(reference.id),
     }, reference.name);
     const parts = [
-      link(sheet.race), link(sheet.background),
+      link(sheet.race), link(sheet.subrace), link(sheet.background),
       ...sheet.classes.map((c) => [link(c), ` ${c.level}`]),
     ].filter(Boolean);
     const open = sheet.choices.filter((x) => !x.isOptional && x.answer.length < x.count).length;

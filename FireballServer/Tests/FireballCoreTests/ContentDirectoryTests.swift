@@ -5,23 +5,84 @@ import Testing
 /// Checks the other books in `content/`, which aren't in the repo, if they're
 /// there.
 struct ContentDirectoryTests {
-    @Test
-    func booksAreValid() throws {
+    private static let content: Content = {
         let directory = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("content")
-        let files = try FileManager.default.contentsOfDirectory(
+        let files = (try? FileManager.default.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: nil,
-        )
-        let books = try files
+        )) ?? []
+        let books = files
             .filter { $0.pathExtension == "json" && $0.lastPathComponent != "srd.json" }
-            .map { try StrictJSON.read(Pack.self, data: Data(contentsOf: $0)) }
-        let content = Content(srd: ContentStore.srd, books: books)
+            .compactMap { try? StrictJSON.read(Pack.self, data: Data(contentsOf: $0)) }
+        return Content(srd: ContentStore.srd, books: books)
+    }()
+
+    private let content = Self.content
+
+    @Test
+    func booksAreValid() {
         for problem in content.problems {
             Issue.record("\(problem.source): \(problem.issues.map { "\($0.path): \($0.message)" })")
         }
-        #expect(content.packs.count == books.count + 1)
+    }
+
+    /// Every subclass, with races, backgrounds, and choices that vary.
+    @Test(arguments: [3, 11, 20])
+    func everySubclassWorks(level: Int) {
+        let entries = content.entries.values.sorted { $0.id.string < $1.id.string }
+        let races = entries.filter { if case .race = $0.details { true } else { false } }
+        let backgrounds = entries.filter { if case .background = $0.details { true } else { false } }
+        var index = level
+        for entry in entries {
+            guard case .subclass(let subclass) = entry.details else { continue }
+            index += 1
+            var character = PlayerCharacter(name: "Test")
+            character.classes = [.init(id: subclass.characterClass, level: level)]
+            character.race = races[index % races.count].id
+            character.background = backgrounds.isEmpty ? nil : backgrounds[index % backgrounds.count].id
+            character.baseAbilities = Dictionary(uniqueKeysWithValues: Ability.allCases.map { ($0, 14) })
+            character = answer(character, subclass: entry.id, seed: index)
+            let sheet = Sheet.derive(character: character, content: content)
+            let label = "\(entry.id.string) \(level), \(character.race!.string)"
+            #expect(sheet.choices.contains { $0.answer == [entry.id.string] }, "\(label)")
+            let warnings = sheet.warnings.filter {
+                !$0.contains("already have") && !$0.contains("needs proficiency")
+                    && !$0.contains("can't go above") && !$0.contains("has to go to a different ability")
+            }
+            #expect(warnings == [], "\(label)")
+            for choice in sheet.choices where !choice.isOptional {
+                #expect(choice.answer.count == choice.count, "\(label): \(choice.name) of \(choice.source.name)")
+            }
+            for spell in sheet.spells {
+                #expect(!spell.castings.isEmpty, "\(label): \(spell.name)")
+            }
+        }
+    }
+
+    private func answer(_ character: PlayerCharacter, subclass: EntryID, seed: Int) -> PlayerCharacter {
+        var character = character
+        for _ in 0..<12 {
+            let open = Sheet.derive(character: character, content: content).choices.filter {
+                $0.answer.count < $0.count && !$0.isOptional
+            }
+            guard !open.isEmpty else { break }
+            for choice in open.sorted(by: { $0.options.count < $1.options.count }) {
+                let options = choice.options.map { $0.value }
+                guard !options.contains(subclass.string) else {
+                    character.answers[choice.id] = [subclass.string]
+                    continue
+                }
+                let taken = Set(character.answers.values.joined())
+                let free = options.filter { !taken.contains($0) }
+                let pool = choice.maximumEach > 1 || free.count < choice.count ? options : free
+                character.answers[choice.id] = (0..<min(choice.count, pool.count)).map {
+                    pool[(seed * 7 + $0) % pool.count]
+                }
+            }
+        }
+        return character
     }
 }

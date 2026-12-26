@@ -48,6 +48,14 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     /// Effects that are on.
     var activeEffects: [PartReference]
 
+    /// The chosen subrace of the character's race.
+    func subrace(content: Content) -> Entry? {
+        answers.values.joined().lazy.compactMap { content.entries[EntryID(trusted: $0)] }.first {
+            guard case .subrace(let subrace) = $0.details else { return false }
+            return subrace.race == race
+        }
+    }
+
     init(name: String) {
         schemaVersion = Self.currentSchemaVersion
         id = UUID()

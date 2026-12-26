@@ -265,6 +265,7 @@ struct Sheet: Encodable, Sendable {
     let level: Int
     let classes: [ClassSummary]
     let race: Reference?
+    let subrace: Reference?
     let background: Reference?
     let proficiencyBonus: Int
     let abilities: [AbilitySummary]

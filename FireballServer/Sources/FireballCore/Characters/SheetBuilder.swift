@@ -142,6 +142,7 @@ struct SheetBuilder {
             level: character.level,
             classes: classes(),
             race: reference(id: character.race),
+            subrace: reference(id: character.subrace(content: content)?.id),
             background: reference(id: character.background),
             proficiencyBonus: proficiencyBonus,
             abilities: Ability.allCases.map { ability(ability: $0) },

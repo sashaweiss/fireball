@@ -190,7 +190,8 @@ public struct Router: Sendable {
     }
 
     private func summary(character: PlayerCharacter, content: Content) -> CharacterSummary {
-        let race = character.race.flatMap { content.entries[$0]?.name }
+        let race = character.subrace(content: content)?.name
+            ?? character.race.flatMap { content.entries[$0]?.name }
         let classes = character.classes.map {
             "\(content.entries[$0.id]?.name ?? $0.id.string) \($0.level)"
         }

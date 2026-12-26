@@ -46,6 +46,7 @@ export class Catalog {
       case "entries":
         return this.entries
           .filter((x) => from.kinds.includes(x.kind) && (!from.tags?.length || from.tags.some((tag) => x.tags.includes(tag))))
+          .sort((a, b) => a.name.localeCompare(b.name))
           .map((x) => ({ value: x.id, name: x.name, note: describe(x) }));
       case "parts":
         return [
@@ -118,7 +119,7 @@ const spellLevel = (level) => (level ? `Level ${level} spell` : "Cantrip");
 
 // What tells an entry from others with the same name.
 export const describe = (entry) => [
-  entry.spellLevel === undefined ? kindName(entry.kind) : spellLevel(entry.spellLevel), ...entry.sources, entry.isHomebrew && entry.pack, entry.isEdited && "edited",
+  entry.spellLevel === undefined ? kindName(entry.kind) : spellLevel(entry.spellLevel), ...entry.sources, !entry.id.startsWith("srd:") && entry.pack, entry.isEdited && "edited",
 ].filter(Boolean).join(", ");
 
 export const kindName = (kind) => kindNames.get(kind) ?? capitalize(kind);

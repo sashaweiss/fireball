@@ -33,6 +33,7 @@ struct SheetTests {
     func exampleFighterNumbers() throws {
         let sheet = try sheet()
         #expect(sheet.warnings.isEmpty)
+        #expect(sheet.race?.name == "Dwarf" && sheet.subrace?.name == "Hill Dwarf")
         #expect(sheet.abilities.map { $0.score.total } == [15, 13, 16, 8, 13, 10])
         #expect(sheet.abilities.map { $0.modifier } == [2, 1, 3, -1, 1, 0])
         #expect(sheet.abilities.map { $0.save.total } == [4, 1, 5, -1, 1, 0])
