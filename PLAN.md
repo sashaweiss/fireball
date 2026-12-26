@@ -1,4 +1,4 @@
-# Cantina: plan
+# Fireball: plan
 
 We're building a "DnD character sheet" tool.
 

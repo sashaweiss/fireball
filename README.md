@@ -1,2 +1,3 @@
-# cantina
+# fireball
+
 DnD character sheets!
