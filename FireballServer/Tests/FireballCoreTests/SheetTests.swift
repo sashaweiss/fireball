@@ -183,7 +183,10 @@ struct SheetTests {
                 "skill.survival",
             ]
         }
-        #expect(sheet.notices == ["Fighter: you already have proficiency in Insight"])
+        #expect(sheet.notices == ["You have Insight from both Fighter and Acolyte"])
+        let skills = try #require(sheet.choices.first { $0.id.string == "srd:class/fighter#skills" })
+        #expect(skills.characterClass?.string == "srd:class/fighter")
+        #expect(skills.options.filter { $0.alsoFrom != nil }.map { $0.name } == ["Insight"])
         #expect(sheet.warnings.isEmpty)
     }
 

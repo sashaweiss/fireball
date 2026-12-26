@@ -187,20 +187,27 @@ export async function buildPage(id) {
   // Picks can seem not to fit because of missing content, so those are kept.
   const hasOldPicks = (item) => item.unusedPicks.length > 0 && !sheet.isMissingContent;
 
+  // Which choices are open. Those already made when the page loads start closed,
+  // but making one doesn't close it, so that nothing moves.
+  const openChoices = new Map();
+
+  const isDone = (x) => !hasOldPicks(x) && (x.isOptional || x.answer.length >= x.count);
+
   function choices() {
     const all = sheet.choices.filter((x) => x.count > 0 && !x.increase);
     const unplaced = sheet.choices.some((x) => x.increase && !x.answer.length);
-    const isOpen = (x) => hasOldPicks(x) || (!x.isOptional && x.answer.length < x.count);
-    const open = all.filter((x) => isOpen(x));
-    const optional = all.filter((x) => x.isOptional && !isOpen(x));
-    const done = all.filter((x) => !x.isOptional && !isOpen(x));
+    const groups = [
+      { name: "Race, background, and more", items: all.filter((x) => !x.characterClass) },
+      ...character.classes.map((x) => ({ name: catalog.name(x.id), items: all.filter((y) => y.characterClass === x.id) })),
+    ].filter((x) => x.items.length);
+    const left = (items) => items.filter((x) => !isDone(x)).length;
     return h("section", { class: "panel", id: "choices", "aria-label": "Choices" }, h("h2", {}, "Choices"),
       !all.length && h("p", { class: "muted" }, "None yet. Choose a class, race, and background first."),
       unplaced && h("p", {}, "Pick where your race's increases go, in Ability scores."),
-      all.length > 0 && !open.length && !unplaced && h("p", { class: "muted" }, "All made."),
-      open.map((x) => choice(x)),
-      optional.length > 0 && h("details", { "data-key": "optional" }, h("summary", {}, `Optional (${optional.length})`), optional.map((x) => choice(x))),
-      done.length > 0 && h("details", { "data-key": "done" }, h("summary", {}, `Made (${done.length})`), done.map((x) => choice(x))));
+      groups.map(({ name, items }) => [
+        h("h3", { class: "choice-group" }, name, h("span", { class: left(items) ? "left" : "muted" }, left(items) ? `${left(items)} left` : "✓ All made")),
+        items.map((x) => choice(x)),
+      ]));
   }
 
   function choice(item) {
@@ -210,10 +217,16 @@ export async function buildPage(id) {
       const kept = sheet.isMissingContent && item.count > 1 ? current?.unusedPicks ?? [] : [];
       return { choice: item.id, answer: [...picked, ...kept.filter((x) => item.maximumEach > 1 || !picked.includes(x))] };
     });
-    const progress = h("span", { class: "muted small" }, item.isOptional ? ` ${item.answer.length} picked` : ` ${item.answer.length} of ${item.count}`);
-    const element = (control) => h("fieldset", { class: "choice" },
-      h("legend", {}, item.name, progress),
-      item.source.name !== item.name && h("p", { class: "muted small" }, item.source.name), control,
+    if (!openChoices.has(item.id)) openChoices.set(item.id, !isDone(item));
+    const nameOf = (value) => item.options.find((x) => x.value === value)?.name ?? value;
+    const progress = item.isOptional ? "Optional" : isDone(item) ? "✓" : `${item.answer.length} of ${item.count}`;
+    const detail = [item.source.name !== item.name && item.source.name, item.answer.map((x) => nameOf(x)).join(", ")].filter(Boolean).join(": ");
+    const element = (control) => h("details", {
+      class: isDone(item) ? "choice" : "choice unmade", "data-key": item.id, open: openChoices.get(item.id),
+      ontoggle: (event) => openChoices.set(item.id, event.target.open),
+    },
+      h("summary", {}, h("span", {}, item.name, detail && h("span", { class: "choice-detail" }, detail)), h("span", { class: "muted small" }, progress)),
+      control,
       hasOldPicks(item) && h("button", {
         type: "button", "data-key": `old ${item.id}`, "aria-label": `Remove picks that no longer fit ${item.name}`, onclick: () => answer((picked) => picked),
       }, "Remove picks that no longer fit"));
@@ -224,15 +237,19 @@ export async function buildPage(id) {
       type: "button", class: "plain", "aria-label": `Clear ${item.name}`, "data-key": `clear ${item.id}`,
       "data-next": `${item.id} ${item.answer[0]}`, onclick: () => answer(() => []),
     }, "Clear");
-    return element(h("div", { class: "checks" }, item.options.map(({ value, name }) => {
+    return element(h("div", { class: "checks" }, item.options.map(({ value, name, alsoFrom }) => {
       const isPicked = item.answer.includes(value);
       return h("span", {}, h("label", {}, h("input", {
         type: item.count === 1 ? "radio" : "checkbox", name: item.id, checked: isPicked, "data-key": `${item.id} ${value}`,
         disabled: !isPicked && item.count > 1 && item.answer.length >= item.count,
         onchange: () => answer((picked) => (item.count === 1 ? [value] : isPicked ? picked.filter((x) => x !== value) : [...picked, value])),
-      }), name), info(value));
+      }), name), also(alsoFrom, isPicked), info(value));
     }), clear));
   }
+
+  // Says that the character already has an option.
+  const also = (source, isPicked) => source && h("span", { class: isPicked ? "also small picked" : "also muted small" },
+    isPicked ? `also from ${source}` : `have it from ${source}`);
 
   // For picking the same thing several times.
   function counters(item, answer) {
@@ -254,11 +271,13 @@ export async function buildPage(id) {
   function searchable(item, answer) {
     const entries = new Map(catalog.entries.map((x) => [x.id, x]));
     const free = item.options.filter((x) => !item.answer.includes(x.value))
-      .map((x) => ({ ...x, note: entries.has(x.value) ? describe(entries.get(x.value)) : undefined }));
+      .map((x) => ({
+        ...x, note: [x.alsoFrom && `✓ Have it from ${x.alsoFrom}`, entries.has(x.value) && describe(entries.get(x.value))].filter(Boolean).join(" · "),
+      }));
     return h("div", { class: "row" },
       item.answer.map((value) => {
-        const name = item.options.find((x) => x.value === value).name;
-        return h("span", { class: "chip" }, name, info(value),
+        const { name, alsoFrom } = item.options.find((x) => x.value === value);
+        return h("span", { class: "chip" }, name, also(alsoFrom, true), info(value),
           h("button", { type: "button", class: "plain", "aria-label": `Remove ${name}`, "data-key": `remove ${item.id} ${value}`, "data-next": `add ${item.id}`,
             onclick: () => answer((picked) => picked.filter((x) => x !== value)) }, "✕"));
       }),

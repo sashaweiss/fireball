@@ -37,8 +37,13 @@ export function showDialog(title, build) {
 // Buttons replaced between a press and its release would miss the click.
 let isPressed = false;
 let waiting;
+// The `data-key` of what was last pressed, which might not have the focus.
+let pressed;
 export function watchPresses() {
-  document.addEventListener("pointerdown", () => { isPressed = true; }, true);
+  document.addEventListener("pointerdown", (event) => {
+    isPressed = true;
+    pressed = event.target.closest("main [data-key]")?.dataset.key ?? pressed;
+  }, true);
   for (const name of ["pointerup", "pointercancel"]) {
     document.addEventListener(name, () => setTimeout(() => {
       isPressed = false;
@@ -55,6 +60,11 @@ export function redraw(page, children) {
   if (isPressed) return;
   const active = document.activeElement;
   const focused = active?.getAttribute?.("data-key");
+  const find = (key) => key && page.querySelector(`[data-key="${CSS.escape(key)}"]`);
+  // What the player is using stays where it is on the screen.
+  const anchor = find(focused) ?? find(pressed);
+  const anchorKeys = [anchor?.dataset.key, anchor?.dataset.next, anchor?.closest("details[data-key]")?.dataset.key];
+  const anchorTop = anchor?.getBoundingClientRect().top;
   const typed = "defaultValue" in (active ?? {}) && active.value !== active.defaultValue ? active.value : undefined;
   // Number fields don't say what's selected.
   const selection = active?.type === "text" ? [active.selectionStart, active.selectionEnd] : undefined;
@@ -68,15 +78,16 @@ export function redraw(page, children) {
     const list = page.querySelector(`[data-scroll="${name}"]`);
     if (list) list.scrollTop = top;
   }
+  const moved = anchorKeys.map((key) => find(key)).find(Boolean);
+  if (moved) window.scrollBy(0, moved.getBoundingClientRect().top - anchorTop);
   // Forms are moved instead of being replaced.
   if (page.contains(active)) {
     active.focus({ preventScroll: true });
     return;
   }
-  const find = (key) => key && page.querySelector(`[data-key="${CSS.escape(key)}"]`);
   const replacement = find(focused) ?? find(active?.dataset?.next);
   if (!replacement) return;
-  replacement.focus();
+  replacement.focus({ preventScroll: true });
   if (typed !== undefined && typed !== replacement.value) keepTyping(replacement, typed);
   if (selection && replacement.type === "text") replacement.setSelectionRange(...selection);
   else if (typed === undefined && replacement.type === "number") replacement.select();

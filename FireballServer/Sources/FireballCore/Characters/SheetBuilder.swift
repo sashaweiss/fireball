@@ -66,17 +66,7 @@ struct SheetBuilder {
         for proficiency in expertise.subtracting(proficiencies).sorted(by: { $0.name < $1.name }) {
             warnings.append("Expertise in \(proficiency.name) needs proficiency in it")
         }
-        for (proficiency, source) in active.chosenProficiencies {
-            let count = active.grants.count {
-                switch $0.grant {
-                case .proficiency(let other): other == proficiency
-                default: false
-                }
-            }
-            if count > 1 {
-                notices.append("\(source): you already have proficiency in \(proficiency.name)")
-            }
-        }
+        notices = active.repeatedPicks
 
         for ability in Ability.allCases {
             var value = Sheet.Value()

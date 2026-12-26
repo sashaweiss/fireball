@@ -224,7 +224,8 @@ struct SheetRuleTests {
         fighter.race = EntryID(trusted: "extra")
         let sheet = Sheet.derive(character: fighter, content: content)
         #expect(sheet.armorClass.total == 19)
-        #expect(sheet.warnings == ["Fighting Style: you already have Defense"])
+        #expect(sheet.warnings.isEmpty)
+        #expect(sheet.notices == ["You have Defense from both Fighting Style and extra"])
 
         fighter = try exampleFighter()
         fighter.grants = [try grant(#"{"type": "entry", "entry": "picks"}"#)]

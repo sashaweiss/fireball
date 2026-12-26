@@ -65,7 +65,11 @@ struct ActiveGrants {
     private(set) var spellTags: [EntryID: [String]] = [:]
     /// Increases of 1.
     private(set) var abilityIncreases: [(ability: Ability, label: String, maximum: Int)] = []
-    private(set) var chosenProficiencies: [(proficiency: Proficiency, source: String)] = []
+    /// Values that options can have, and each source that gives them.
+    private var sources: [String: [String]] = [:]
+    private var choiceSources: [ChoiceKey: ChoiceSource] = [:]
+    /// Picks that the character has from something else too.
+    private(set) var repeatedPicks: [String] = []
     /// For races that come in several.
     private(set) var size: Race.Size?
     private(set) var warnings: [String] = []
@@ -113,6 +117,8 @@ struct ActiveGrants {
         apply(grants: character.grants, owner: own)
         for id in character.appliedEffects ?? [] { apply(effect: id) }
 
+        markRepeats()
+
         let moved = choices.filter { $0.increase != nil }.flatMap { $0.answer }
         if Set(moved).count < moved.count {
             warnings.append("Each of your race's increases has to go to a different ability")
@@ -122,6 +128,45 @@ struct ActiveGrants {
         } else {
             // Picks may only seem not to fit because of what's missing.
             warnings.insert(missingWarning, at: 0)
+        }
+    }
+
+    /// Says which options the character has from somewhere else.
+    private mutating func markRepeats() {
+        var expertise: [String: [String]] = [:]
+        for (grant, owner) in grants {
+            switch grant {
+            case .proficiency(let proficiency):
+                sources[proficiency.string, default: []].append(owner.entry.name)
+            case .expertise(let proficiency):
+                expertise[proficiency.string, default: []].append(owner.entry.name)
+            default: break
+            }
+        }
+        var noted: Set<String> = []
+        for index in choices.indices {
+            let choice = choices[index]
+            let known: [String: [String]]
+            switch choiceSources[choice.id] {
+            case .proficiencies: known = sources
+            case .expertise: known = expertise
+            // A spellbook lists spells that other choices prepare.
+            case .entries(let filter): known = filter.isRitualOnly ? [:] : sources
+            case .abilityScores, .spellcastingAbility, .options, nil: known = [:]
+            }
+            for (position, option) in choice.options.enumerated() {
+                var others = known[option.value] ?? []
+                let isPicked = choice.answer.contains(option.value)
+                if isPicked, let own = others.firstIndex(of: choice.source.name) {
+                    others.remove(at: own)
+                }
+                guard let other = others.first else { continue }
+                choices[index].options[position].alsoFrom = other
+                guard isPicked, noted.insert(option.value).inserted else { continue }
+                repeatedPicks.append(choice.source.name == other
+                    ? "\(other): you have \(option.name) twice"
+                    : "You have \(option.name) from both \(choice.source.name) and \(other)")
+            }
         }
     }
 
@@ -192,11 +237,9 @@ struct ActiveGrants {
         }
         // Having something twice does nothing, except for some feats.
         var occurrence = id.string
-        var isFeat = false
         var classLevel = character.classes.first { $0.id == characterClass }?.level
         switch entry.details {
         case .feat(let feat):
-            isFeat = true
             if feat.isRepeatable, let choice { occurrence = "\(choice.string)>\(id.string)" }
         case .spell:
             // Cantrips go by the character's level.
@@ -204,8 +247,8 @@ struct ActiveGrants {
         default:
             break
         }
+        if occurrence == id.string { sources[id.string, default: []].append(source) }
         guard visited.insert(occurrence).inserted else {
-            if isFeat { warnings.append("\(source): you already have \(entry.name)") }
             return
         }
         let active = ActiveEntry(
@@ -329,6 +372,7 @@ struct ActiveGrants {
             id: key,
             name: "Size",
             source: Sheet.Reference(id: entry.id, name: entry.name),
+            characterClass: nil,
             count: 1,
             maximumEach: 1,
             isOptional: false,
@@ -349,6 +393,7 @@ struct ActiveGrants {
             id: key,
             name: "+\(increase.amount)",
             source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
+            characterClass: owner.characterClass,
             count: 1,
             maximumEach: 1,
             isOptional: false,
@@ -376,6 +421,7 @@ struct ActiveGrants {
         case .entries, .proficiencies, .expertise, .spellcastingAbility, .options:
             maximumEach = 1
         }
+        choiceSources[key] = choice.from
         let saved = character.answers[key] ?? []
         let missingPicks = missingPicks(saved: saved, source: choice.from)
         for id in missingPicks { addMissing(id: id) }
@@ -416,6 +462,7 @@ struct ActiveGrants {
             id: key,
             name: choice.name,
             source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
+            characterClass: owner.characterClass,
             count: count,
             maximumEach: maximumEach,
             isOptional: choice.isOptional,
@@ -460,13 +507,6 @@ struct ActiveGrants {
                     let spell = SpellGrant(id: choice.id, spell: id, costs: costs)
                     grants.append((.spell(spell), owner))
                 }
-                if
-                    visited.contains(id.string),
-                    let entry = content.entries[id],
-                    case .feature = entry.details
-                {
-                    warnings.append("\(choice.name): you already have \(entry.name)")
-                }
                 follow(
                     id: id,
                     source: owner.entry.name,
@@ -483,7 +523,6 @@ struct ActiveGrants {
             case .proficiencies:
                 guard let proficiency = try? Proficiency(string: value) else { continue }
                 grants.append((.proficiency(proficiency), owner))
-                chosenProficiencies.append((proficiency, owner.entry.name))
             case .abilityScores(let scores):
                 guard let ability = Ability(rawValue: value) else { continue }
                 abilityIncreases.append((ability, owner.entry.name, scores.maximumScore))

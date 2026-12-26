@@ -235,12 +235,16 @@ struct Sheet: Encodable, Sendable {
         struct Option: Encodable, Equatable, Sendable {
             let value: String
             let name: String
+            /// What else gives the character the same thing.
+            var alsoFrom: String?
         }
 
         let id: ChoiceKey
         let name: String
         /// What asks for it.
         let source: Reference
+        /// The class that led to it, if any.
+        let characterClass: EntryID?
         let count: Int
         /// How often one option can be picked.
         let maximumEach: Int
@@ -249,7 +253,7 @@ struct Sheet: Encodable, Sendable {
         let answer: [String]
         /// Saved picks that don't fit.
         let unusedPicks: [String]
-        let options: [Option]
+        var options: [Option]
         /// For where a race's ability score increase goes.
         let increase: Increase?
 
