@@ -432,6 +432,9 @@ export async function sheetPage(id) {
             onclick: () => rollTest(action.name, action.toHit.total, { rollMode: action.mode, criticalFrom: 20 }),
           }),
           action.damage.map((damage) => damageButtons(action.name, damage, Boolean(action.toHit))),
+          action.roll && h("button", {
+            type: "button", class: "rollable", onclick: () => rollAmount(action.name, action.roll),
+          }, action.roll),
           (action.costs.length > 0 || action.healing || action.effect || action.consumesItem) && h("button", {
             type: "button", disabled: !action.isAvailable, "data-key": `use-${action.id}`,
             "aria-label": `Use ${action.name}`, onclick: () => use(action),

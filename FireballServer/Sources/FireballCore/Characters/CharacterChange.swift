@@ -303,7 +303,10 @@ enum CharacterChange: Sendable {
                 throw Rejection("this doesn't need attunement")
             }
             let others = character.inventory.count { $0.isAttuned && $0.id != change.item }
-            guard others < 3 else { throw Rejection("you can attune to 3 items at most") }
+            let maximum = Sheet.derive(character: character, content: content).maximumAttunements
+            guard others < maximum else {
+                throw Rejection("you can attune to \(maximum) items at most")
+            }
         }
         character.inventory[index].isAttuned = change.isAttuned
     }

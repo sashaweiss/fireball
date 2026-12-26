@@ -51,7 +51,7 @@
           "id": "style",
           "name": "Fighting Style",
           "count": "1",
-          "from": { "type": "entries", "kind": "feat", "tag": "fighting-style" }
+          "from": { "type": "entries", "kind": "feat", "tags": ["fighting-style"] }
         }
       ],
       "isFullyAutomated": true

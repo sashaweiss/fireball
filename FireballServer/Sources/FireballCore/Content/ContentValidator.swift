@@ -181,6 +181,8 @@ struct ContentValidator {
                 check(formula: damage.amount, use: .roll, entry: entry, path: "\(path).amount")
             case .unarmedStrike(let strike):
                 check(formula: strike.damage, use: .roll, entry: entry, path: "\(path).damage")
+            case .weaponAbility(let weapon):
+                check(formula: weapon.damage, use: .roll, entry: entry, path: "\(path).damage")
             case .effect(let effect):
                 check(id: effect.id, seen: &partIDs, path: path)
                 check(name: effect.name, path: path)
@@ -213,6 +215,9 @@ struct ContentValidator {
                     path: "\(path).maximum",
                 )
                 for (index, recovery) in resource.recovery.enumerated() {
+                    if let level = recovery.level {
+                        check(level: level, path: "\(path).recovery[\(index)].level")
+                    }
                     check(
                         formula: recovery.amount,
                         use: .rollWithDC,
@@ -254,6 +259,7 @@ struct ContentValidator {
                 path: "\(path).perExtra",
             )
         }
+        check(formula: action.roll, use: .rollWithDC, entry: entry, path: "\(path).roll")
         check(
             formula: action.healing?.amount,
             use: .rollWithDC,
@@ -307,6 +313,10 @@ struct ContentValidator {
                 entry: entry,
                 path: "\(path).maximumSpellLevel",
             )
+            check(costs: filter.castingCosts ?? [], entry: entry, path: "\(path).castingCosts")
+            if filter.castingCosts != nil, filter.kind != .spell {
+                report("\(path).castingCosts", "only works for spells")
+            }
             if !entries.values.contains(where: { filter.matches($0) }) { report(path, "matches no entries") }
         case .spellcastingAbility(let abilities):
             if abilities.isEmpty { report("\(path).abilities", "must not be empty") }
@@ -406,19 +416,19 @@ struct ContentValidator {
                 } else {
                     report(path, "no scaling value '\(reference.string)'")
                 }
-            case .sum, .negative, .product, .maximum:
+            case .sum, .negative, .product, .maximum, .half:
                 break // Made of leaves.
             }
         }
         // Which of two rolls is larger isn't known until they're rolled.
-        let hasDiceInMaximum = formula.leavesInMaximum.contains { leaf in
+        let hasDiceInFunction = formula.leavesInFunctions.contains { leaf in
             switch leaf {
             case .dice: true
             case .scaling(let reference): scaling(reference, from: entry).map { hasDice($0) } == true
             default: false
             }
         }
-        if hasDiceInMaximum { report(path, "max() can't contain dice") }
+        if hasDiceInFunction { report(path, "max() and half() can't contain dice") }
     }
 
     private func scaling(_ reference: PartReference, from entry: Entry) -> Scaling? {

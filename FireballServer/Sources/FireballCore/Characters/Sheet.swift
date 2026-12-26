@@ -135,6 +135,7 @@ struct Sheet: Encodable, Sendable {
         let save: Save?
         let damage: [Damage]
         let healing: Healing?
+        let roll: Amount?
         let effect: PartReference?
         let consumesItem: Bool
         /// False if the character can't pay the costs.
@@ -280,6 +281,7 @@ struct Sheet: Encodable, Sendable {
     let resources: [Resource]
     let features: [Feature]
     let inventory: [Item]
+    let maximumAttunements: Int
     let carriedWeight: Double
     let copper: Int
     let choices: [Choice]

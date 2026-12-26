@@ -13,6 +13,8 @@ struct Formula: StringCodable {
         case negative(Expression)
         case product(Int, Expression)
         case maximum([Expression])
+        /// Rounded down.
+        case half(Expression)
     }
 
     enum Variable: String, CaseIterable, Sendable {
@@ -42,27 +44,29 @@ struct Formula: StringCodable {
 
     /// The parts that aren't made of other parts.
     var leaves: [Expression] {
-        Self.leaves(expression, isInMaximum: false).map { $0.leaf }
+        Self.leaves(expression, isInFunction: false).map { $0.leaf }
     }
 
-    /// The parts inside `max()`.
-    var leavesInMaximum: [Expression] {
-        Self.leaves(expression, isInMaximum: false).filter { $0.isInMaximum }.map { $0.leaf }
+    /// The parts inside `max()` and `half()`.
+    var leavesInFunctions: [Expression] {
+        Self.leaves(expression, isInFunction: false).filter { $0.isInFunction }.map { $0.leaf }
     }
 
     private static func leaves(
         _ expression: Expression,
-        isInMaximum: Bool,
-    ) -> [(leaf: Expression, isInMaximum: Bool)] {
+        isInFunction: Bool,
+    ) -> [(leaf: Expression, isInFunction: Bool)] {
         switch expression {
         case .constant, .dice, .variable, .abilityModifier, .scaling:
-            [(expression, isInMaximum)]
+            [(expression, isInFunction)]
         case .sum(let parts):
-            parts.flatMap { leaves($0, isInMaximum: isInMaximum) }
+            parts.flatMap { leaves($0, isInFunction: isInFunction) }
         case .maximum(let parts):
-            parts.flatMap { leaves($0, isInMaximum: true) }
+            parts.flatMap { leaves($0, isInFunction: true) }
+        case .half(let part):
+            leaves(part, isInFunction: true)
         case .negative(let part), .product(_, let part):
-            leaves(part, isInMaximum: isInMaximum)
+            leaves(part, isInFunction: isInFunction)
         }
     }
 }
@@ -132,6 +136,14 @@ private struct FormulaParser {
             guard skip(")") else { throw error("missing ')'") }
             depth -= 1
             return .maximum(parts)
+        case "half":
+            guard skip("(") else { throw error("expected '(' after 'half'") }
+            depth += 1
+            guard depth <= 10 else { throw error("too many nested parentheses") }
+            let part = try sum()
+            guard skip(")") else { throw error("missing ')'") }
+            depth -= 1
+            return .half(part)
         case "":
             throw error(rest.isEmpty ? "unexpected end" : "unexpected '\(rest)'")
         default:

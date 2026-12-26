@@ -191,7 +191,7 @@ struct CharacterAPITests {
 
         let cleared = try await change(
             "answer",
-            #"{"choice": "srd:feature/fighting-style#style", "answer": []}"#,
+            #"{"choice": "srd:feature/fighter-fighting-style#style", "answer": []}"#,
         )
         #expect(total(cleared, "armorClass") == 18)
     }

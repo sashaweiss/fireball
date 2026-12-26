@@ -41,6 +41,10 @@ struct Amount: Encodable, Equatable, Sendable {
         )
     }
 
+    var average: Double {
+        dice.reduce(Double(bonus)) { $0 + Double($1.count) * Double($1.sides + 1) / 2 }
+    }
+
     func roll() -> Int {
         dice.reduce(bonus) { total, dice in
             // Far more dice than the rules ever use.
@@ -114,6 +118,9 @@ extension Formula {
         case .maximum(let parts):
             // The validator only allows numbers here.
             return Amount(bonus: parts.map { evaluate($0, context: context).bonus }.max() ?? 0)
+        case .half(let part):
+            // An arithmetic shift rounds down, even below zero.
+            return Amount(bonus: evaluate(part, context: context).bonus >> 1)
         }
     }
 }

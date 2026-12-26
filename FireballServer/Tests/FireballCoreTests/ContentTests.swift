@@ -42,7 +42,7 @@ struct ContentTests {
         (#""amount": "1d10 + classLevel""#, #""amount": "1d10 +""#, "entries[2].grants[1].healing.amount"),
         (#""10": "4""#, #""21": "4""#, "entries[2].scaling[0].values.21"),
         (#""id": "heal""#, #""id": "second-wind""#, "entries[2].grants[1].id"),
-        (#""tag": "fighting-style""#, #""tag": "x""#, "entries[1].grants[0].from"),
+        (#""tags": ["fighting-style"]"#, #""tags": ["x"]"#, "entries[1].grants[0].from"),
         ("(srd:feat/defense)", "(https://example.com)", "entries[1].text"),
         (
             #""details": { "kind": "rule" },"#,

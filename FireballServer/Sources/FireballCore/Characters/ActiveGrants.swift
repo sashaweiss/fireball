@@ -169,7 +169,8 @@ struct ActiveGrants {
         for item in available {
             switch item.grant {
             case .modifier, .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
-                 .rollMode, .rollBonus, .hitDamage, .unarmedStrike, .resource, .action:
+                 .rollMode, .rollBonus, .hitDamage, .unarmedStrike, .weaponAbility, .resource,
+                 .action:
                 grants.append((item.grant, owner))
             case .effect(let effect):
                 let id = PartReference(entry: owner.entry.id, part: effect.id)
@@ -290,8 +291,12 @@ struct ActiveGrants {
     ) {
         for value in answer {
             switch choice.from {
-            case .entries:
+            case .entries(let filter):
                 guard let id = try? EntryID(string: value) else { continue }
+                if let costs = filter.castingCosts {
+                    let spell = SpellGrant(id: choice.id, spell: id, costs: costs)
+                    grants.append((.spell(spell), owner))
+                }
                 follow(
                     id: id,
                     source: owner.entry.name,

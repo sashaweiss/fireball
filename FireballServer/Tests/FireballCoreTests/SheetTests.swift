@@ -144,7 +144,12 @@ struct SheetTests {
             "Weapon Mastery",
         ])
         #expect(sheet.choices.map { $0.count } == [3, 1, 2, 1, 3])
-        #expect(sheet.choices[3].options == [.init(value: "srd:feat/defense", name: "Defense")])
+        #expect(sheet.choices[3].options.map { $0.name } == [
+            "Archery",
+            "Defense",
+            "Great Weapon Fighting",
+            "Two-Weapon Fighting",
+        ])
         #expect(sheet.warnings.isEmpty)
         #expect(sheet.armorClass.total == 18)
     }
@@ -153,8 +158,8 @@ struct SheetTests {
     func ignoresAnswersThatDontFit() throws {
         let sheet = try sheet {
             $0.answers = [
-                try! ChoiceKey(string: "srd:background/soldier#abilities"): ["str", "str", "str"],
-                try! ChoiceKey(string: "srd:feature/fighting-style#style"): ["srd:feat/gone"],
+                try! ChoiceKey(string: "srd:background/soldier#scores"): ["str", "str", "str"],
+                try! ChoiceKey(string: "srd:feature/fighter-fighting-style#style"): ["srd:feat/gone"],
                 try! ChoiceKey(string: "srd:class/fighter#skills"): [
                     "skill.history",
                     "skill.insight",

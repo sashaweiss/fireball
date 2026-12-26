@@ -3,23 +3,23 @@
 
   ],
   "answers" : {
-    "srd:background/soldier#abilities" : [
+    "srd:background/soldier#gaming-set" : [
+      "tool.Dice"
+    ],
+    "srd:background/soldier#scores" : [
       "str",
       "str",
       "con"
-    ],
-    "srd:background/soldier#gaming-set" : [
-      "tool.Dice"
     ],
     "srd:class/fighter#skills" : [
       "skill.perception",
       "skill.survival"
     ],
+    "srd:feature/fighter-fighting-style#style" : [
+      "srd:feat/defense"
+    ],
     "srd:feature/fighter-weapon-mastery#weapons" : [
       "srd:weapon/longsword"
-    ],
-    "srd:feature/fighting-style#style" : [
-      "srd:feat/defense"
     ]
   },
   "background" : "srd:background/soldier",

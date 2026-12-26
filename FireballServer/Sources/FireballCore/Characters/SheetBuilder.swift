@@ -134,6 +134,7 @@ struct SheetBuilder {
             resources: resources,
             features: features(),
             inventory: inventory,
+            maximumAttunements: maximumAttunements,
             carriedWeight: inventory.reduce(0) { $0 + $1.weight },
             copper: character.copper,
             choices: active.choices,
@@ -605,13 +606,25 @@ struct SheetBuilder {
     ) -> Sheet.Attack {
         let strength = modifiers[.str] ?? 0
         let dexterity = modifiers[.dex] ?? 0
-        let ability: Ability = if weapon.properties.contains(.finesse) {
+        var ability: Ability = if weapon.properties.contains(.finesse) {
             dexterity > strength ? .dex : .str
         } else {
             switch weapon.range {
             case .melee: .str
             case .ranged: .dex
             }
+        }
+        var damage = damage.evaluate(context: context(owner: owner))
+        for (grant, owner) in active.grants {
+            guard
+                case .weaponAbility(let grant) = grant,
+                grant.weapons.isEmpty || grant.weapons.contains(where: { $0.matches(weapon) })
+            else { continue }
+            for option in grant.abilities where modifiers[option] ?? 0 > modifiers[ability] ?? 0 {
+                ability = option
+            }
+            let option = grant.damage?.evaluate(context: context(owner: owner))
+            if let option, option.average > damage.average { damage = option }
         }
         // Magic that needs attunement does nothing without it.
         let magicBonus = item.isActive ? weapon.magicBonus ?? 0 : 0
@@ -650,8 +663,7 @@ struct SheetBuilder {
             mode: rollMode([.attack], disadvantages: disadvantages),
             criticalFrom: criticalFrom,
             damage: Sheet.Damage(
-                amount: damage.evaluate(context: context(owner: owner))
-                    + Amount(bonus: bonus.total),
+                amount: damage + Amount(bonus: bonus.total),
                 type: weapon.damage.type,
                 perExtra: nil,
             ),
@@ -734,7 +746,7 @@ struct SheetBuilder {
                 source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
                 maximum: maximum,
                 used: min(maximum, character.resourcesUsed[id] ?? 0),
-                recovery: resource.recovery.map {
+                recovery: resource.recovery.filter { $0.level ?? 0 <= owner.level }.map {
                     Sheet.Resource.Recovery(
                         on: $0.on,
                         amount: $0.amount?.evaluate(context: context),
@@ -831,6 +843,7 @@ struct SheetBuilder {
                     isTemporary: $0.isTemporary,
                 )
             },
+            roll: action.roll.map { $0.evaluate(context: context) },
             effect: action.effect.map {
                 PartReference(entry: $0.entry ?? owner.entry.id, part: $0.part)
             },
@@ -1015,9 +1028,13 @@ struct SheetBuilder {
 
     // MARK: - Inventory
 
+    private var maximumAttunements: Int {
+        modified(Sheet.Value("Base", 3), stat: .attunements).total
+    }
+
     private mutating func inventory() -> [Sheet.Item] {
-        if character.inventory.count(where: { $0.isAttuned }) > 3 {
-            warnings.append("You can only attune to 3 items")
+        if character.inventory.count(where: { $0.isAttuned }) > maximumAttunements {
+            warnings.append("You can only attune to \(maximumAttunements) items")
         }
         return character.inventory.map { item in
             let carried = CarriedItem(item: item, content: content)

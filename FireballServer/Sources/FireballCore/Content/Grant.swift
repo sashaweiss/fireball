@@ -48,6 +48,7 @@ enum Grant: Codable, Equatable, Sendable {
     case rollBonus(RollBonus)
     case hitDamage(HitDamage)
     case unarmedStrike(UnarmedStrike)
+    case weaponAbility(WeaponAbility)
     case resource(Resource)
     case action(Action)
     case effect(Effect)
@@ -68,6 +69,7 @@ enum Grant: Codable, Equatable, Sendable {
         case rollBonus
         case hitDamage
         case unarmedStrike
+        case weaponAbility
         case resource
         case action
         case effect
@@ -117,6 +119,8 @@ enum Grant: Codable, Equatable, Sendable {
             self = .hitDamage(try HitDamage(from: decoder))
         case .unarmedStrike:
             self = .unarmedStrike(try UnarmedStrike(from: decoder))
+        case .weaponAbility:
+            self = .weaponAbility(try WeaponAbility(from: decoder))
         case .effect:
             self = .effect(try Effect(from: decoder))
         case .spell:
@@ -165,6 +169,9 @@ enum Grant: Codable, Equatable, Sendable {
         case .unarmedStrike(let strike):
             try container.encode(Kind.unarmedStrike, forKey: .type)
             try strike.encode(to: encoder)
+        case .weaponAbility(let weapon):
+            try container.encode(Kind.weaponAbility, forKey: .type)
+            try weapon.encode(to: encoder)
         case .effect(let effect):
             try container.encode(Kind.effect, forKey: .type)
             try effect.encode(to: encoder)
@@ -256,6 +263,36 @@ struct UnarmedStrike: Codable, Equatable, Sendable {
     var abilities: [Ability]
 }
 
+/// Better attacks with some weapons, such as a Monk's.
+struct WeaponAbility: Codable, Equatable, Sendable {
+    /// Matches weapons that have all of what's set.
+    struct Pattern: Codable, Equatable, Sendable {
+        var category: WeaponCategory?
+        var range: AttackRange?
+        var property: Weapon.Property?
+
+        func matches(_ weapon: Weapon) -> Bool {
+            (category == nil || weapon.category == category)
+                && (range == nil || weapon.range == range)
+                && property.map { weapon.properties.contains($0) } != false
+        }
+    }
+
+    /// Any of these. Empty for all weapons.
+    var weapons: [Pattern]
+    /// Can be used instead of the weapon's usual ability.
+    var abilities: [Ability]
+    /// Can be rolled instead of the weapon's own damage.
+    var damage: Formula?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        weapons = try container.decodeList(.weapons)
+        abilities = try container.decodeList(.abilities)
+        damage = try container.decodeIfPresent(Formula.self, forKey: .damage)
+    }
+}
+
 /// Something that's on for a while, such as Rage. Its grants apply while it is.
 struct Effect: Codable, Equatable, Sendable {
     let id: PartID
@@ -275,6 +312,12 @@ struct SpellGrant: Codable, Equatable, Sendable {
     var attackBonus: Formula?
     /// Free if empty.
     var costs: [Action.Cost]
+
+    init(id: PartID, spell: EntryID, costs: [Action.Cost]) {
+        self.id = id
+        self.spell = spell
+        self.costs = costs
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -301,6 +344,8 @@ struct Resource: Codable, Equatable, Sendable {
         var on: Trigger
         /// Nil restores all uses. Can have dice.
         var amount: Formula?
+        /// When a feature starts to recover this way, as for grants.
+        var level: Int?
     }
 
     let id: PartID
@@ -384,6 +429,8 @@ struct Action: Codable, Equatable, Sendable {
     var save: Save?
     var damage: [Damage]
     var healing: Healing?
+    /// Any other dice, such as a Bardic Inspiration die.
+    var roll: Formula?
     /// The effect this turns on.
     var effect: PartReference?
     /// Uses up one of the item. The character only has to carry it.
@@ -399,6 +446,7 @@ struct Action: Codable, Equatable, Sendable {
         save = try container.decodeIfPresent(Save.self, forKey: .save)
         damage = try container.decodeList(.damage)
         healing = try container.decodeIfPresent(Healing.self, forKey: .healing)
+        roll = try container.decodeIfPresent(Formula.self, forKey: .roll)
         effect = try container.decodeIfPresent(PartReference.self, forKey: .effect)
         consumesItem = try container.decodeFlag(.consumesItem)
     }
@@ -434,14 +482,33 @@ enum ChoiceSource: Codable, Equatable, Sendable {
     /// Entries from any pack that match, so homebrew can join existing lists.
     struct EntryFilter: Codable, Equatable, Sendable {
         var kind: Details.Kind
-        var tag: String?
+        /// Any of these. Empty for all entries.
+        var tags: [String]
         /// For spells.
         var minimumSpellLevel: Formula?
         var maximumSpellLevel: Formula?
+        /// For spells, lets the character cast the picked ones for this
+        /// instead of a spell slot. Free if empty.
+        var castingCosts: [Action.Cost]?
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            kind = try container.decode(Details.Kind.self, forKey: .kind)
+            tags = try container.decodeList(.tags)
+            minimumSpellLevel = try container.decodeIfPresent(
+                Formula.self,
+                forKey: .minimumSpellLevel,
+            )
+            maximumSpellLevel = try container.decodeIfPresent(
+                Formula.self,
+                forKey: .maximumSpellLevel,
+            )
+            castingCosts = try container.decodeIfPresent([Action.Cost].self, forKey: .castingCosts)
+        }
 
         /// Doesn't check spell levels, which depend on the character.
         func matches(_ entry: Entry) -> Bool {
-            entry.details.kind == kind && (tag == nil || entry.tags.contains { $0 == tag })
+            entry.details.kind == kind && (tags.isEmpty || entry.tags.contains { tags.contains($0) })
         }
     }
 

@@ -16,7 +16,7 @@ struct MechanicsTests {
            {"type": "proficiency", "proficiency": "savingThrow.int", "classUse": "first"},
            {"type": "proficiency", "proficiency": "weapon.martial.light"},
            {"type": "choice", "id": "spells", "name": "Prepared Spells", "count": "2",
-            "from": {"type": "entries", "kind": "spell", "tag": "mage-spell",
+            "from": {"type": "entries", "kind": "spell", "tags": ["mage-spell"],
                      "maximumSpellLevel": "classLevel"}}]},
         {"id": "witch", "name": "Witch", "text": "", "isFullyAutomated": true,
          "details": {"kind": "class", "hitDie": 8, "primaryAbilities": ["cha"],
@@ -256,10 +256,11 @@ struct MechanicsTests {
     @Test
     func effectsTurnOnAndOff() throws {
         var fighter = try fighter(grants: "rage")
-        #expect(sheet(fighter).effects.map { $0.isActive } == [false])
+        let rage = try PartReference(string: "rage#rage")
+        #expect(sheet(fighter).effects.first { $0.id == rage }?.isActive == false)
         try apply("use", #"{"action": "rage#start"}"#, to: &fighter)
         var sheet = sheet(fighter)
-        #expect(sheet.effects.map { $0.isActive } == [true])
+        #expect(sheet.effects.first { $0.id == rage }?.isActive == true)
         #expect(sheet.resistances == [.poison, .slashing])
         #expect(sheet.attacks[0].damage.amount.string == "1d8 + 5")
         #expect(sheet.abilities[0].checkMode.mode == .advantage)
@@ -299,7 +300,7 @@ struct MechanicsTests {
         #expect(unarmed.damage.amount.string == "1d6 + 4" && unarmed.toHit.total == 6)
         #expect(sheet.attacks[0].extraDamage.map { $0.note } == ["once per turn"])
         #expect(sheet.attacks[0].criticalFrom == 19 && sheet.attacksPerAction == 2)
-        #expect(sheet.abilities[4].saveMode.notes == ["Advantage against magic (Extras)"])
+        #expect(sheet.abilities[4].saveMode.notes.contains("Advantage against magic (Extras)"))
         #expect(sheet.abilities[4].save.total == 2)
         // Chain Mail cancels the Advantage.
         #expect(sheet.skills.first { $0.id == .stealth }?.mode.mode == nil)
