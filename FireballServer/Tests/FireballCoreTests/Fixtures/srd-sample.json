@@ -4,7 +4,7 @@
   "name": "SRD sample",
   "author": "Wizards of the Coast LLC",
   "license": "CC-BY-4.0",
-  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+  "attribution": "This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.",
   "entries": [
     {
       "id": "srd:class/fighter",
@@ -43,7 +43,7 @@
     {
       "id": "srd:feature/fighting-style",
       "name": "Fighting Style",
-      "text": "You have honed your martial prowess and gain a Fighting Style feat of your choice (see “Feats”). [Defense](srd:feat/defense) is recommended.\n\nWhenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat.",
+      "text": "You adopt a particular style of fighting as your specialty. Choose one of the following options, such as [Defense](srd:feature/defense). You can’t take a Fighting Style option more than once, even if you later get to choose again.",
       "details": { "kind": "feature" },
       "grants": [
         {
@@ -51,7 +51,7 @@
           "id": "style",
           "name": "Fighting Style",
           "count": "1",
-          "from": { "type": "entries", "kind": "feat", "tags": ["fighting-style"] }
+          "from": { "type": "entries", "kind": "feature", "tags": ["fighting-style"] }
         }
       ],
       "isFullyAutomated": true
@@ -59,10 +59,10 @@
     {
       "id": "srd:feature/second-wind",
       "name": "Second Wind",
-      "text": "You have a limited well of physical and mental stamina that you can draw on. As a Bonus Action, you can use it to regain Hit Points equal to 1d10 plus your Fighter level.\n\nYou can use this feature twice. You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest.\n\nWhen you reach certain Fighter levels, you gain more uses of this feature, as shown in the Second Wind column of the Fighter Features table.",
+      "text": "You have a limited well of stamina that you can draw on to protect yourself from harm. On your turn, you can use a bonus action to regain hit points equal to 1d10 + your fighter level.\n\nOnce you use this feature, you must finish a short or long rest before you can use it again.",
       "details": { "kind": "feature" },
       "scaling": [
-        { "id": "uses", "name": "Second Wind", "values": { "1": "2", "4": "3", "10": "4" } }
+        { "id": "uses", "name": "Second Wind", "values": { "1": "1" } }
       ],
       "grants": [
         {
@@ -70,7 +70,7 @@
           "id": "second-wind",
           "name": "Second Wind",
           "maximum": "scale(uses)",
-          "recovery": [{ "on": "shortRest", "amount": "1" }, { "on": "longRest" }]
+          "recovery": [{ "on": "shortRest" }, { "on": "longRest" }]
         },
         {
           "type": "action",
@@ -107,10 +107,10 @@
       "isFullyAutomated": true
     },
     {
-      "id": "srd:feat/defense",
+      "id": "srd:feature/defense",
       "name": "Defense",
-      "text": "While you’re wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class.",
-      "details": { "kind": "feat" },
+      "text": "While you are wearing armor, you gain a +1 bonus to AC.",
+      "details": { "kind": "feature" },
       "tags": ["fighting-style"],
       "grants": [
         {
@@ -140,24 +140,24 @@
     {
       "id": "srd:rule/versatile",
       "name": "Versatile",
-      "text": "This weapon can be used with one or two hands.",
+      "text": "This weapon can be used with one or two hands. A damage value in parentheses appears with the property—the damage when the weapon is used with two hands to make a melee attack.",
       "details": { "kind": "rule" },
       "isFullyAutomated": false
     },
     {
       "id": "srd:spell/fireball",
       "name": "Fireball",
-      "text": "A bright streak flashes from you to a point you choose within range and then blossoms with a low roar into a fiery explosion. Each creature in a 20-foot-radius Sphere centered on that point makes a Dexterity saving throw, taking 8d6 Fire damage on a failed save or half as much damage on a successful one.\n\nFlammable objects in the area that aren’t being worn or carried start burning.\n\n**Using a Higher-Level Spell Slot.** The damage increases by 1d6 for each spell slot level above 3.",
+      "text": "A bright streak flashes from your pointing finger to a point you choose within range and then blossoms with a low roar into an explosion of flame. Each creature in a 20-foot-radius sphere centered on that point must make a Dexterity saving throw. A target takes 8d6 fire damage on a failed save, or half as much damage on a successful one.\n\nThe fire spreads around corners. It ignites flammable objects in the area that aren’t being worn or carried.\n\n***At Higher Levels.*** When you cast this spell using a spell slot of 4th level or higher, the damage increases by 1d6 for each slot level above 3rd.",
       "details": {
         "kind": "spell",
         "level": 3,
         "school": "evocation",
-        "castingTime": "Action",
+        "castingTime": "1 action",
         "range": "150 feet",
         "duration": "Instantaneous",
         "isVerbal": true,
         "isSomatic": true,
-        "material": "a ball of bat guano and sulfur"
+        "material": "a tiny ball of bat guano and sulfur"
       },
       "tags": ["sorcerer-spell", "wizard-spell"],
       "grants": [

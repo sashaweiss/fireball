@@ -81,7 +81,7 @@ const perExtra = optional("perExtra", "For each extra", formula, {
 const action = [
   id, name,
   field("activation", "Takes", select(named({
-    action: "An action", bonusAction: "A Bonus Action", reaction: "A Reaction", free: "No action", minutes: "Minutes or more",
+    action: "An action", bonusAction: "A bonus action", reaction: "A reaction", free: "No action", minutes: "Minutes or more",
   })), { initial: "action" }),
   field("costs", "Costs", costs),
   optional("attack", "Attack roll", object(
@@ -199,7 +199,7 @@ export const grant = union("type", {
   immunity: { label: "Immunity to damage", fields: [field("damageType", "To", select(damageTypes))] },
   conditionImmunity: { label: "Immunity to a condition", fields: [field("condition", "To", select(statusConditions))] },
   rollMode: {
-    label: "Advantage or Disadvantage",
+    label: "Advantage or disadvantage",
     fields: [
       field("mode", "Mode", select(options("advantage", "disadvantage")), { initial: "advantage" }),
       field("on", "On", roll),

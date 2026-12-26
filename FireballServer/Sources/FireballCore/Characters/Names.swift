@@ -93,7 +93,7 @@ extension Stat {
         case .spellSaveDC: "Spell save DC"
         case .untrainedChecks: "Ability checks without proficiency"
         case .attacksPerAction: "Attacks per Attack action"
-        case .criticalRange: "d20 results that are Critical Hits"
+        case .criticalRange: "d20 results that are critical hits"
         case .unarmedAttack: "Unarmed Strike attack rolls"
         case .unarmedDamage: "Unarmed Strike damage"
         case .attunements: "Items you can attune to"

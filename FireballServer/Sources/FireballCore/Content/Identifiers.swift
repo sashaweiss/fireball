@@ -44,7 +44,7 @@ struct PartID: StringCodable {
 }
 
 /// Refers to a part of the same entry (`second-wind`) or of another one
-/// (`srd:feature/monks-focus#focus`).
+/// (`srd:feature/ki#ki`).
 struct PartReference: StringCodable {
     /// Nil for the entry that contains the reference.
     let entry: EntryID?

@@ -8,7 +8,7 @@ import { Catalog, pick } from "./picker.js";
 import { rollAmount, rollTest } from "./tray.js";
 
 const activationNames = {
-  action: "Action", bonusAction: "Bonus Action", reaction: "Reaction", free: "No action", minutes: "Takes minutes",
+  action: "Action", bonusAction: "Bonus action", reaction: "Reaction", free: "No action", minutes: "Takes minutes",
 };
 const triggerNames = { shortRest: "short rest", longRest: "long rest", dawn: "dawn", initiative: "initiative roll" };
 
@@ -101,10 +101,10 @@ export async function sheetPage(id) {
       return change("hit-points", { kind, amount: Number(amount.value) });
     };
     return h("div", { class: "vitals" },
-      h("section", { class: "panel hit-points", "aria-label": "Hit Points" },
+      h("section", { class: "panel hit-points", "aria-label": "Hit points" },
         h("div", { class: "hp-numbers" },
           h("strong", { class: hitPoints.current === 0 ? "hp-current down" : "hp-current" }, String(hitPoints.current)),
-          h("span", { class: "muted" }, " / "), value(hitPoints.maximum, { label: "Maximum Hit Points" }),
+          h("span", { class: "muted" }, " / "), value(hitPoints.maximum, { label: "Maximum hit points" }),
           hitPoints.temporary > 0 && h("span", { class: "temporary" }, ` +${hitPoints.temporary} temporary`)),
         h("div", { class: "row" }, amount,
           h("button", { type: "button", "data-key": "hp-damage", onclick: () => apply("damage") }, "Damage"),
