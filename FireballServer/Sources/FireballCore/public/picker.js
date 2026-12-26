@@ -70,6 +70,7 @@ function custom(from, search) {
     case "tags": return [{ value: search.toLowerCase().replace(/\s+/g, "-"), name: search, note: "New tag" }];
     case "proficiencies":
       return ["tool", "language"].map((kind) => ({ value: `${kind}.${search}`, name: search, note: `New ${kind}` }));
+    case "pools": return [{ value: search.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name: search, note: "New shared uses" }];
     case "languages": return [{ value: `language.${search}`, name: search, note: "New language" }];
     default: return [];
   }

@@ -6371,7 +6371,11 @@
       {
        "on": "longRest"
       }
-     ]
+     ],
+     "pool": {
+      "key": "channel-divinity",
+      "combining": "highest"
+     }
     },
     {
      "type": "action",
@@ -9575,7 +9579,11 @@
       {
        "on": "longRest"
       }
-     ]
+     ],
+     "pool": {
+      "key": "sorcery-points",
+      "combining": "sum"
+     }
     }
    ],
    "isFullyAutomated": false
@@ -12337,7 +12345,11 @@
       {
        "on": "longRest"
       }
-     ]
+     ],
+     "pool": {
+      "key": "channel-divinity",
+      "combining": "highest"
+     }
     }
    ],
    "isFullyAutomated": true

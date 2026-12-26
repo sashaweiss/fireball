@@ -262,6 +262,12 @@ export const grant = union("type", {
         optional("amount", "Amount", formula, { hint: "Leave empty for all" }),
         optional("level", "From level", integer, { when: ({ kind }) => levelKinds.includes(kind) }),
       ), "way to regain them")),
+      optional("pool", "Shared with other features", object(
+        field("key", "Shared uses", { is: "pick", from: { source: "pools" } }, {
+          hint: "Such as Superiority Dice. Anything that spends them can spend these",
+        }),
+        field("combining", "With several sources", select(named({ sum: "Add them up", highest: "Only the most counts" })), { initial: "sum" }),
+      )),
     ],
   },
   action: { label: "Action", fields: action },

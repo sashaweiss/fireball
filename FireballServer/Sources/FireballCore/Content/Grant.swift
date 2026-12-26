@@ -424,10 +424,26 @@ struct Resource: Codable, Equatable, Sendable {
         var level: Int?
     }
 
+    /// Uses that several features share, such as Superiority Dice. Whatever
+    /// spends one of the resources in a pool can spend any of them.
+    struct Pool: Codable, Equatable, Sendable {
+        enum Combining: String, Codable, Sendable {
+            case sum
+            /// Only the largest maximum counts, as for Channel Divinity.
+            case highest
+        }
+
+        /// The same in every resource that shares it, such as
+        /// `superiority-dice`.
+        var key: PartID
+        var combining: Combining
+    }
+
     let id: PartID
     var name: String
     var maximum: Formula
     var recovery: [Recovery]
+    var pool: Pool?
 }
 
 // MARK: - Actions

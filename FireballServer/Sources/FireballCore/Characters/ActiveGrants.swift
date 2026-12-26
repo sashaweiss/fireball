@@ -534,12 +534,14 @@ func proficiencyBonus(level: Int) -> Int {
 }
 
 /// The value at the owner's level, or for a class's scaling, at the
-/// character's level in that class.
+/// character's level in that class. `isLowest` is for one from something the
+/// character doesn't have.
 func scalingValue(
     reference: PartReference,
     owner: ActiveEntry,
     character: PlayerCharacter,
     content: Content,
+    isLowest: Bool = false,
 ) -> Amount {
     var entry = owner.entry
     var level = owner.level
@@ -548,6 +550,7 @@ func scalingValue(
         entry = other
         level = character.classes.first { $0.id == id }?.level ?? owner.level
     }
+    if isLowest { level = 1 }
     let values = entry.scaling.first { $0.id == reference.part }?.values ?? [:]
     guard let start = values.keys.filter({ $0 <= level }).max(), let value = values[start] else {
         return Amount()

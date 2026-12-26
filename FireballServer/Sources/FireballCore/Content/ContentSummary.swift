@@ -92,10 +92,13 @@ struct VocabularySummary: Encodable {
     let stats = Stat.all.map { Option(value: $0.string, name: $0.name) }
     let rolls = D20Test.all.map { Option(value: $0.string, name: $0.name) }
     let proficiencies: [Option]
+    /// Uses that features share.
+    let pools: [Option]
 
     init(content: Content) {
         // Tools and languages are whatever the content mentions.
         var all = Set(Proficiency.standard + [.language("Common")])
+        var pools: [String: String] = [:]
         for grant in content.entries.values.flatMap({ $0.allGrants }) {
             switch grant {
             case .proficiency(let proficiency), .expertise(let proficiency):
@@ -105,9 +108,14 @@ struct VocabularySummary: Encodable {
                 case .proficiencies(let list), .expertise(let list): all.formUnion(list)
                 default: break
                 }
+            case .resource(let resource):
+                // The same one every time, if they're called different things.
+                guard let key = resource.pool?.key.string else { continue }
+                pools[key] = min(pools[key] ?? resource.name, resource.name)
             default: break
             }
         }
+        self.pools = pools.map { Option(value: $0.key, name: $0.value) }.sorted { $0.name < $1.name }
         for entry in content.entries.values where entry.tags.contains("tool") {
             all.insert(.tool(entry.name))
         }

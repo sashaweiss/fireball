@@ -341,4 +341,63 @@ struct MechanicsTests {
         #expect(sheet.immunities == [.fire] && sheet.conditionImmunities == ["Charmed"])
         #expect(sheet.otherSpeeds.map { $0.feet.total } == [25] && sheet.speed.total == 25)
     }
+
+    @Test
+    func sharedUsesArePooled() throws {
+        func feature(_ id: String, maximum: String, combining: String = "sum") -> String {
+            """
+            {"id": "\(id)", "name": "\(id)", "text": "", "details": {"kind": "feature"}, "grants": [
+              {"type": "resource", "id": "dice", "name": "Dice", "maximum": "\(maximum)",
+               "recovery": [{"on": "shortRest"}], "pool": {"key": "dice", "combining": "\(combining)"}}
+            ], "isFullyAutomated": true}
+            """
+        }
+        let json = """
+        {"schemaVersion": 1, "id": "test", "name": "Test", "entries": [
+          \(feature("first", maximum: "4")), \(feature("second", maximum: "1")),
+          \(feature("third", maximum: "3", combining: "highest")),
+          \(feature("fourth", maximum: "2", combining: "highest")),
+          {"id": "size", "name": "Size", "text": "", "details": {"kind": "feature"}, "grants": [],
+           "scaling": [{"id": "die", "name": "Die", "values": {"1": "1d6", "2": "1d8"}}],
+           "isFullyAutomated": true},
+          {"id": "trip", "name": "Trip", "text": "", "details": {"kind": "feature"}, "grants": [
+            {"type": "action", "id": "trip", "name": "Trip", "activation": "free",
+             "costs": [{"resource": "first#dice", "amount": "1"}], "roll": "scale(size#die)"}
+          ], "isFullyAutomated": true}
+        ]}
+        """
+        let content = Content(
+            srd: ContentStore.srd,
+            homebrew: [try StrictJSON.read(Pack.self, data: Data(json.utf8))],
+        )
+        try #require(content.problems.isEmpty, "\(content.problems)")
+        var fighter = try exampleFighter()
+        func dice(_ features: String...) throws -> Sheet.Resource? {
+            fighter.grants = try (features + ["trip"]).map {
+                try StrictJSON.decode(LeveledGrant.self, data: Data(#"{"type": "entry", "entry": "\#($0)"}"#.utf8))
+            }
+            return Sheet.derive(character: fighter, content: content).resources.first { $0.name == "Dice" }
+        }
+        let trip = CharacterChange.use(.init(action: try PartReference(string: "trip#trip"), healing: nil, amount: nil))
+        #expect(try dice()?.id == nil)
+        #expect(throws: CharacterChange.Rejection.self) { try trip.apply(to: &fighter, content: content) }
+        #expect(try dice("third", "fourth")?.maximum == 3)
+        #expect(try dice("first", "second")?.maximum == 5)
+        #expect(try dice("first", "second")?.sources.count == 2)
+        // It names one source, but any will do.
+        #expect(try dice("second")?.maximum == 1)
+        try trip.apply(to: &fighter, content: content)
+        #expect(try dice("second")?.used == 1)
+        #expect(throws: CharacterChange.Rejection.self) { try trip.apply(to: &fighter, content: content) }
+        try CharacterChange.rest(.init(kind: .short, hitDice: nil, healing: nil)).apply(to: &fighter, content: content)
+        #expect(try dice("second")?.used == 0)
+        // Without what has the scaling, it's the lowest value.
+        fighter.classes[0].level = 3
+        func roll() -> String? {
+            Sheet.derive(character: fighter, content: content).actions.first { $0.name == "Trip" }?.roll?.string
+        }
+        #expect(roll() == "1d6")
+        _ = try dice("size")
+        #expect(roll() == "1d8")
+    }
 }

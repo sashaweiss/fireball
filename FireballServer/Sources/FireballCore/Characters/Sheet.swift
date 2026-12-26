@@ -186,15 +186,17 @@ struct Sheet: Encodable, Sendable {
     }
 
     struct Resource: Encodable, Sendable {
-        struct Recovery: Encodable, Sendable {
+        struct Recovery: Encodable, Equatable, Sendable {
             let on: FireballCore.Resource.Recovery.Trigger
             /// Nil restores all uses.
             let amount: Amount?
         }
 
+        /// For a pool, only its key.
         let id: PartReference
         let name: String
-        let source: Reference
+        /// What gives it. Several can share a pool.
+        let sources: [Reference]
         let maximum: Int
         let used: Int
         let recovery: [Recovery]

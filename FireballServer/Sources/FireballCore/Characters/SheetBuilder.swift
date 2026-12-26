@@ -211,12 +211,15 @@ struct SheetBuilder {
             spellModifier: spellModifier,
             spellSaveDC: 0,
             speeds: speeds,
-            scaling: { [character, content] reference in
+            scaling: { [character, content, active] reference in
                 scalingValue(
                     reference: reference,
                     owner: owner,
                     character: character,
                     content: content,
+                    isLowest: reference.entry.map { id in
+                        id != owner.entry.id && !active.entries.contains { $0.entry.id == id }
+                    } ?? false,
                 )
             },
         )
@@ -856,26 +859,61 @@ struct SheetBuilder {
 
     private mutating func findResources() {
         var seen: Set<PartReference> = []
-        resources = active.grants.compactMap { grant, owner in
-            guard case .resource(let resource) = grant else { return nil }
+        var found: [(id: PartReference, resource: Resource, owner: ActiveEntry)] = []
+        for (grant, owner) in active.grants {
+            guard case .resource(let resource) = grant else { continue }
             let id = PartReference(entry: owner.entry.id, part: resource.id)
-            guard seen.insert(id).inserted else { return nil }
-            let context = fullContext(owner: owner)
-            let maximum = max(0, resource.maximum.evaluate(context: context).bonus)
+            guard seen.insert(id).inserted else { continue }
+            found.append((sharedID(id, resource: resource), resource, owner))
+        }
+        var ids: Set<PartReference> = []
+        resources = found.map { $0.id }.filter { ids.insert($0).inserted }.map { id in
+            let shared = found.filter { $0.id == id }
+            var sum = 0
+            var highest = 0
+            var recovery: [Sheet.Resource.Recovery] = []
+            for (_, resource, owner) in shared {
+                let context = fullContext(owner: owner)
+                let maximum = max(0, resource.maximum.evaluate(context: context).bonus)
+                switch resource.pool?.combining {
+                case .highest: highest = max(highest, maximum)
+                case .sum, nil: sum += maximum
+                }
+                for item in resource.recovery where item.level ?? 0 <= owner.level {
+                    let item = Sheet.Resource.Recovery(
+                        on: item.on,
+                        amount: item.amount?.evaluate(context: context),
+                    )
+                    if !recovery.contains(item) { recovery.append(item) }
+                }
+            }
             return Sheet.Resource(
                 id: id,
-                name: resource.name,
-                source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
-                maximum: maximum,
-                used: min(maximum, character.resourcesUsed[id] ?? 0),
-                recovery: resource.recovery.filter { $0.level ?? 0 <= owner.level }.map {
-                    Sheet.Resource.Recovery(
-                        on: $0.on,
-                        amount: $0.amount?.evaluate(context: context),
-                    )
+                name: shared[0].resource.name,
+                sources: shared.map {
+                    Sheet.Reference(id: $0.owner.entry.id, name: $0.owner.entry.name)
                 },
+                maximum: sum + highest,
+                used: min(sum + highest, character.resourcesUsed[id] ?? 0),
+                recovery: recovery,
             )
         }
+    }
+
+    private func sharedID(_ id: PartReference, resource: Resource?) -> PartReference {
+        resource?.pool.map { PartReference(entry: nil, part: $0.key) } ?? id
+    }
+
+    /// What a cost spends. Its pool counts even if the character has it from
+    /// something else.
+    private func resourceID(cost: Action.Cost, owner: ActiveEntry) -> PartReference {
+        let id = cost.resource.entry ?? owner.entry.id
+        let entry = id == owner.entry.id ? owner.entry : content.entries[id]
+        let resource = entry?.allGrants.lazy.compactMap { grant -> Resource? in
+            guard case .resource(let resource) = grant else { return nil }
+            return resource.id == cost.resource.part ? resource : nil
+        }.first
+        return sharedID(PartReference(entry: id, part: cost.resource.part), resource: resource)
     }
 
     private func costs(
@@ -884,10 +922,7 @@ struct SheetBuilder {
         context: FormulaContext,
     ) -> [Sheet.Action.Cost] {
         costs.map { cost in
-            let id = PartReference(
-                entry: cost.resource.entry ?? owner.entry.id,
-                part: cost.resource.part,
-            )
+            let id = resourceID(cost: cost, owner: owner)
             let resource = resources.first { $0.id == id }
             let maximum = cost.maximumAmount.map {
                 min($0.evaluate(context: context).bonus, resource.map { $0.maximum - $0.used } ?? 0)

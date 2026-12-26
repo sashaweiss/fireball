@@ -473,7 +473,10 @@ export async function sheetPage(id) {
           h("div", { class: "row" },
             h("span", { class: "grow" }, resource.name),
             counter(resource.name, resource.id, resource.used, resource.maximum, set)),
-          h("div", { class: "muted small" }, recovery(resource) && `Regain ${recovery(resource)}`));
+          h("div", { class: "muted small" }, [
+            recovery(resource) && `Regain ${recovery(resource)}`,
+            resource.sources.length > 1 && `From ${resource.sources.map((x) => x.name).join(", ")}`,
+          ].filter(Boolean).join(" · ")));
       }), dice));
   }
 
