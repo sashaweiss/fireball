@@ -59,10 +59,6 @@ struct IssuesResponse: Encodable {
 }
 
 public struct Router: Sendable {
-    private struct NewCharacter: Codable {
-        let name: String
-    }
-
     private let version: String
     private let characters: CharacterStore
     private let content: ContentStore
@@ -129,10 +125,16 @@ public struct Router: Sendable {
             let content = await content.content()
             return .json(await characters.all().map { summary(character: $0, content: content) })
         case ("POST", "characters", 1):
-            let name = try StrictJSON.decode(NewCharacter.self, data: request.body).name
+            let profile = try StrictJSON.decode(
+                CharacterChange.Profile.self,
+                data: request.body,
+            )
+            guard let name = profile.name else {
+                throw CharacterChange.Rejection("a character needs a name")
+            }
             var character = PlayerCharacter(name: name)
-            let profile = try CharacterChange(name: "profile", data: request.body)
-            try await profile?.apply(to: &character, content: content.content())
+            try await CharacterChange.profile(profile)
+                .apply(to: &character, content: content.content())
             try await characters.add(character)
             return .json(await sheet(character), status: 201)
         case ("GET", "characters", 2):

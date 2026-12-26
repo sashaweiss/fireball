@@ -65,6 +65,11 @@ struct CharacterAPITests {
         let list = String(decoding: await send("GET", "characters").body, as: UTF8.self)
         #expect(list.contains(#""description":"Dwarf Fighter 1""#) && list.contains("Ada"))
         #expect(await send("POST", "characters", #"{"name": " "}"#).status == 400)
+        #expect(await send("POST", "characters", "{}").status == 400)
+        let bard = #"{"name": "Bo", "classes": [{"id": "srd:class/bard", "level": 2}]}"#
+        let withClass = await send("POST", "characters", bard)
+        #expect(withClass.status == 201)
+        #expect(String(decoding: withClass.body, as: UTF8.self).contains(#""name":"Bard""#))
         #expect(await send("DELETE", "characters/\(fighter.id)").status == 200)
         #expect(await send("GET", "characters/\(fighter.id)").status == 404)
         #expect(await send("GET", "characters/nope").status == 404)
