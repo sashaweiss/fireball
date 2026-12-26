@@ -21,6 +21,6 @@ export async function charactersPage() {
         h("a", { href: `/characters/${character.id}` },
           h("strong", {}, character.name),
           h("span", { class: "muted" }, character.description)))))
-      : h("p", { class: "muted" }, "No characters yet."),
+      : h("p", { class: "muted empty" }, "No characters yet."),
     h("form", { class: "row", onsubmit: create }, input, h("button", { type: "submit", class: "primary" }, "New character")));
 }

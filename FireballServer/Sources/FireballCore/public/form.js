@@ -98,7 +98,7 @@ export class Form {
     const attributes = { id, "aria-describedby": hint && `${id}-hint` };
 
     if (type.is === "flag") {
-      return h("div", { class: "field wide", "data-path": path },
+      return h("div", { class: hint ? "field wide" : "field wide flag", "data-path": path },
         h("label", {}, h("input", {
           ...attributes, type: "checkbox", checked: parent[key], onchange: (event) => set(event.target.checked),
         }), label), hintElement);

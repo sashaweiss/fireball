@@ -21,6 +21,12 @@ async function page() {
   return charactersPage();
 }
 
+// Marks the part of the site this page is in.
+function markSection() {
+  const path = location.pathname.startsWith("/content") ? "/content" : "/";
+  document.querySelector(`.topbar a[href="${path}"]:not(.wordmark)`).setAttribute("aria-current", "true");
+}
+
 async function start() {
   const placeholder = document.querySelector("main");
   try {
@@ -36,4 +42,5 @@ window.addEventListener("pageshow", (event) => {
 });
 
 watchPresses();
+markSection();
 start();

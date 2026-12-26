@@ -63,7 +63,7 @@ export async function buildPage(id) {
         h("h1", { class: "grow" }, character.name), h("a", { class: "button primary", href: `/characters/${id}` }, "Open sheet")),
       sheet.warnings.length > 0 && h("ul", { class: "warnings", "aria-label": "Warnings" }, sheet.warnings.map((x) => h("li", {}, x))),
       basics(), abilityScores(), choices(), languages(), equipmentPanel(), adjustmentsPanel(),
-      h("p", {}, h("button", { type: "button", onclick: confirmDelete }, "Delete character")),
+      h("p", {}, h("button", { type: "button", class: "danger", onclick: confirmDelete }, "Delete character")),
     ]);
   }
 
@@ -402,7 +402,7 @@ export async function buildPage(id) {
   function confirmDelete() {
     showDialog(`Delete ${character.name}?`, () => [
       h("p", {}, "This can't be undone."),
-      h("button", { type: "button", class: "primary", onclick: async () => {
+      h("button", { type: "button", class: "primary danger", onclick: async () => {
         try {
           await remove(`characters/${id}`);
           hasUnsaved = false;

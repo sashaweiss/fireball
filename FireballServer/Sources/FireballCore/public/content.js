@@ -118,7 +118,7 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
       // Another tab might have changed it.
       const current = await get(`entries/${entry.id}`).catch(() => undefined);
       if (current && JSON.stringify(current.entry) !== loaded) {
-        confirm("Replace the other changes?", `${entry.name} changed after you opened it here. Saving replaces those changes.`, "Replace them", send);
+        confirm("Replace the other changes?", `${entry.name} changed after you opened it here. Saving replaces those changes.`, "Replace them", send, { isDanger: false });
         return;
       }
     }
@@ -143,9 +143,9 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
     }
   };
 
-  const confirm = (title, text, action, run) => showDialog(title, (close) => [
+  const confirm = (title, text, action, run, { isDanger = true } = {}) => showDialog(title, (close) => [
     h("p", {}, text),
-    h("button", { type: "button", class: "primary", onclick: async () => {
+    h("button", { type: "button", class: isDanger ? "primary danger" : "primary", onclick: async () => {
       try {
         await run();
       } catch (error) {
@@ -182,8 +182,8 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
       h("div", { class: "row save-bar" }, save,
         h("button", { type: "button", onclick: formulaHelp }, "Formula help"),
         h("span", { class: "grow" }),
-        !isNew && isHomebrew && h("button", { type: "button", onclick: deleteEntry }, "Delete"),
-        original && h("button", { type: "button", onclick: revert }, "Undo your edits"))));
+        !isNew && isHomebrew && h("button", { type: "button", class: "danger", onclick: deleteEntry }, "Delete"),
+        original && h("button", { type: "button", class: "danger", onclick: revert }, "Undo your edits"))));
 }
 
 function formulaHelp() {

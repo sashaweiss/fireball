@@ -62,8 +62,8 @@ export async function sheetPage(id) {
     header(), warnings(), vitals(),
     h("div", { class: "columns" },
       h("div", { class: "column" }, abilities(), skills(), proficiencies()),
-      h("div", { class: "column" }, effects(), attacks(), actions(), spells(), resources(), inventory()),
-      h("div", { class: "column" }, features(), notes())),
+      h("div", { class: "column" }, effects(), attacks(), actions(), resources(), spells()),
+      h("div", { class: "column" }, features(), inventory(), notes())),
   ];
 
   function header() {
@@ -102,30 +102,35 @@ export async function sheetPage(id) {
     };
     return h("div", { class: "vitals" },
       h("section", { class: "panel hit-points", "aria-label": "Hit points" },
-        h("div", { class: "hp-numbers" },
-          h("strong", { class: hitPoints.current === 0 ? "hp-current down" : "hp-current" }, String(hitPoints.current)),
-          h("span", { class: "muted" }, " / "), value(hitPoints.maximum, { label: "Maximum hit points" }),
-          hitPoints.temporary > 0 && h("span", { class: "temporary" }, ` +${hitPoints.temporary} temporary`)),
+        h("div", { class: "hp-top" },
+          h("div", { class: "hp-numbers" },
+            h("span", { class: "stat-label" }, "Hit points"),
+            h("strong", { class: hitPoints.current === 0 ? "hp-current down" : "hp-current" }, String(hitPoints.current)),
+            h("span", { class: "muted" }, " / "), value(hitPoints.maximum, { label: "Maximum hit points" }),
+            hitPoints.temporary > 0 && h("span", { class: "temporary" }, ` +${hitPoints.temporary} temporary`)),
+          h("div", { class: "row" },
+            h("button", { type: "button", onclick: shortRest }, "Short Rest"),
+            h("button", { type: "button", onclick: longRest }, "Long Rest"),
+            sheet.resources.some((r) => r.recovery.some((x) => x.on === "dawn"))
+              && h("button", { type: "button", onclick: () => change("rest", { kind: "dawn" }) }, "Dawn"))),
+        h("progress", { class: "hp-bar", max: hitPoints.maximum.total, value: hitPoints.current, "aria-hidden": "true" }),
         h("div", { class: "row" }, amount,
-          h("button", { type: "button", "data-key": "hp-damage", onclick: () => apply("damage") }, "Damage"),
-          h("button", { type: "button", "data-key": "hp-heal", onclick: () => apply("healing") }, "Heal"),
-          h("button", { type: "button", "data-key": "hp-temporary", onclick: () => apply("temporary") }, "Temporary")),
-        h("div", { class: "row" },
-          h("button", { type: "button", onclick: shortRest }, "Short Rest"),
-          h("button", { type: "button", onclick: longRest }, "Long Rest"),
-          sheet.resources.some((r) => r.recovery.some((x) => x.on === "dawn"))
-            && h("button", { type: "button", onclick: () => change("rest", { kind: "dawn" }) }, "Dawn"))),
-      h("div", { class: "stats" },
-        stat("Armor Class", value(sheet.armorClass, { label: "Armor Class" })),
-        stat("Initiative", value(sheet.initiative, {
-          label: "Initiative", text: signed(sheet.initiative.total),
-          rollMode: sheet.initiativeMode, onclick: rollInitiative,
-        })),
-        stat("Speed", value(sheet.speed, { label: "Speed", text: `${sheet.speed.total} ft.` })),
-        stat("Proficiency", h("span", { class: "value" }, signed(sheet.proficiencyBonus))),
-        stat("Passive Perception", value(sheet.passivePerception, { label: "Passive Perception" })),
-        [...sheet.otherSpeeds, ...sheet.senses].map(({ id, feet }) =>
-          stat(capitalize(id), value(feet, { label: capitalize(id), text: `${feet.total} ft.` })))));
+          h("button", { type: "button", class: "danger", "data-key": "hp-damage", onclick: () => apply("damage") }, "Damage"),
+          h("button", { type: "button", class: "healing", "data-key": "hp-heal", onclick: () => apply("healing") }, "Heal"),
+          h("button", { type: "button", "data-key": "hp-temporary", onclick: () => apply("temporary") }, "Temporary"))),
+      h("div", { class: "panel stats" },
+        h("div", { class: "stats-main" },
+          stat("Armor Class", value(sheet.armorClass, { label: "Armor Class" })),
+          stat("Initiative", value(sheet.initiative, {
+            label: "Initiative", text: signed(sheet.initiative.total),
+            rollMode: sheet.initiativeMode, onclick: rollInitiative,
+          })),
+          stat("Speed", value(sheet.speed, { label: "Speed", text: `${sheet.speed.total} ft.` }))),
+        h("div", { class: "stats-more" },
+          stat("Proficiency", h("span", { class: "value" }, signed(sheet.proficiencyBonus))),
+          stat("Passive Perception", value(sheet.passivePerception, { label: "Passive Perception" })),
+          [...sheet.otherSpeeds, ...sheet.senses].map(({ id, feet }) =>
+            stat(capitalize(id), value(feet, { label: capitalize(id), text: `${feet.total} ft.` }))))));
   }
 
   function rollInitiative() {
@@ -473,11 +478,11 @@ export async function sheetPage(id) {
             h("button", { type: "button", class: "link", onclick: () => openEntry(item.entry) }, item.name),
             item.quantity > 1 && ` × ${item.quantity}`),
           h("button", { type: "button", class: "plain", "aria-label": `Change quantity of ${item.name}`, onclick: () => changeQuantity(item) }, "⋯"),
-          item.requiresAttunement && h("label", {}, h("input", {
+          item.requiresAttunement && h("label", { class: "attuned" }, h("input", {
             type: "checkbox", checked: item.isAttuned, "data-key": `attune-${item.id}`, "aria-label": `Attune ${item.name}`,
             onchange: (event) => toggle(event, "attune", { item: item.id, isAttuned: event.target.checked }),
           }), "Attuned"),
-          item.canEquip && h("label", {}, h("input", {
+          item.canEquip && h("label", { class: "equipped" }, h("input", {
             type: "checkbox", checked: item.isEquipped, "data-key": `equip-${item.id}`, "aria-label": `Equip ${item.name}`,
             onchange: (event) => toggle(event, "equip", { item: item.id, isEquipped: event.target.checked }),
           }), "Equipped"))))
