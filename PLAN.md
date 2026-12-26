@@ -6,12 +6,20 @@ We're building a "DnD character sheet" tool.
 
 See: `gandalf`. Swift, HTML/CSS/JS. Localhost. Embedded pages, or dynamic rendering from templates at serve-time. No dependencies besides those shipped by Apple. Linux and Apple support. Notarization and release pipeline using `allez`.
 
+### Rules content
+
+Our own JSON format for all rules content: classes, items, spells, etc. SRD content is bundled, and homebrew made with our creators uses the same format.
+
+We'll hand-write the SRD content for a level 1 Fighter first. Then a one-time import fills in the rest: text from the official SRD PDF, mechanics from Foundry's `dnd5e` system.
+
+Existing entries, including the SRD's, can be edited. Edits to SRD content are stored separately, so they can be reverted.
+
 ### Database
 
 JSON-based database in `/database/` for character stats, inventory.
 - Reusable items, actions, etc. pointed to by IDs in other JSON records.
 - I.e., relational database, but JSON-based; not concerned with lookup or query performance.
-- UUIDs to identify items and characters durably.
+- Durable IDs: UUIDs for characters and homebrew, readable IDs for bundled SRD content (e.g. `srd:weapon/longsword`).
 - If relevant, in the future, we'll add a migration to SQLite.
 
 ## Prior art
@@ -26,12 +34,16 @@ PDF of the official "System Reference Document": https://media.dndbeyond.com/com
 
 JSON database of the 5e rules, actions, items, spells, and homebrew content. Accepted, widely-used, trusted, even enjoyed. Includes assorted utilities. Open-source, instructions for self-hosting.
 
-Does not include many of the features we're building, but provides a foundational "description of the system" that will back them.
+Does not include many of the features we're building. We use it as a cross-check on our SRD import, not as a data source.
 
 - https://github.com/5etools-mirror-3/5etools-src
 - https://github.com/TheGiddyLimit/homebrew
 
-**We should be compatible with this JSON format.**
+### Foundry
+
+Virtual tabletop. Its open-source D&D system has machine-readable mechanics for SRD content, which we import into our own format.
+
+- https://github.com/foundryvtt/dnd5e
 
 ## Features
 
@@ -59,9 +71,9 @@ Database of items, as well as inventory on a character, and what's equipped.
 
 See: Hooks
 
-### Item builder
+### Homebrew creators
 
-Interface for building new items.
+Interfaces for building new content, and editing existing content: items, features, classes, and more. Start with items.
 
 ### Spells
 
