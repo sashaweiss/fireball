@@ -58,12 +58,20 @@ export async function sheetPage(id) {
     redraw(page, content());
   }
 
+  // In a single column, what's used most comes first.
+  const singleColumn = matchMedia("(max-width: 760px)");
+  singleColumn.addEventListener("change", render);
+
   const content = () => [
     header(), warnings(), vitals(),
-    h("div", { class: "columns" },
-      h("div", { class: "column" }, abilities(), skills(), proficiencies()),
-      h("div", { class: "column" }, effects(), attacks(), actions(), resources(), spells()),
-      h("div", { class: "column" }, features(), inventory(), notes())),
+    h("div", { class: "columns" }, (singleColumn.matches ? [
+      [effects(), attacks(), actions(), abilities(), skills()],
+      [resources(), spells(), features(), inventory(), proficiencies(), notes()],
+    ] : [
+      [abilities(), skills(), proficiencies()],
+      [effects(), attacks(), actions(), resources(), spells()],
+      [features(), inventory(), notes()],
+    ]).map((sections) => h("div", { class: "column" }, sections))),
   ];
 
   function header() {
@@ -80,7 +88,8 @@ export async function sheetPage(id) {
         h("h1", { class: "grow" }, sheet.name),
         open > 0 && h("a", { href: `/characters/${id}/build#choices` }, `${open} ${open === 1 ? "choice" : "choices"} to make`),
         h("a", { href: `/characters/${id}/build` }, "Edit character")),
-      h("p", { class: "muted" }, parts.flatMap((part, index) => (index ? [" · ", part] : [part]))));
+      h("p", { class: "muted" }, parts.flatMap((part, index) => (index ? [" · ", part] : [part]))),
+      sheet.notices.map((x) => h("p", { class: "muted small" }, x)));
   }
 
   function warnings() {

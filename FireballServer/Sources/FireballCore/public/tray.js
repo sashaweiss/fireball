@@ -3,20 +3,39 @@ import { h, signed, toast } from "./dom.js";
 import { combineModes, rollD20, rollDice } from "./dice.js";
 
 const historyLimit = 50;
+const popupDuration = 6000;
 let mode = "normal";
 let log;
+let tray;
+let popup;
+let popupTimer;
 
 function show(label, detail, total, note) {
-  const entry = h("li", { class: note ? `roll ${note.kind}` : "roll" },
+  const className = note ? `roll ${note.kind}` : "roll";
+  const parts = () => [
     h("span", { class: "roll-label" }, label),
     h("strong", { class: "roll-total" }, String(total)),
     h("span", { class: "roll-detail" }, detail),
-    note && h("span", { class: "roll-note" }, note.text));
-  log.prepend(entry);
+    note && h("span", { class: "roll-note" }, note.text),
+  ];
+  log.prepend(h("li", { class: className }, parts()));
   while (log.children.length > historyLimit) log.lastChild.remove();
   document.querySelector(".tray-latest").textContent = ` · ${label}: ${total}`;
-  // On a small screen it would cover the sheet.
-  if (matchMedia("(min-width: 900px)").matches) document.querySelector(".tray").classList.add("open");
+  if (tray.classList.contains("open")) return;
+  popup.replaceChildren(h("button", {
+    type: "button", class: className, title: "Show recent rolls", onclick: () => setOpen(true),
+  }, parts()));
+  clearTimeout(popupTimer);
+  popupTimer = setTimeout(() => popup.replaceChildren(), popupDuration);
+}
+
+function setOpen(isOpen) {
+  tray.classList.toggle("open", isOpen);
+  const toggle = tray.querySelector(".tray-toggle");
+  toggle.setAttribute("aria-expanded", String(isOpen));
+  if (!isOpen) return;
+  if (popup.contains(document.activeElement)) toggle.focus();
+  popup.replaceChildren();
 }
 
 // Rolls a d20 test with the tray's advantage setting, then resets it. `rollMode`
@@ -68,9 +87,12 @@ export function createTray() {
     h("input", {
       type: "radio", name: "mode", value, checked: value === "normal", onchange: () => setMode(value),
     }), value[0].toUpperCase() + value.slice(1)));
-  const tray = h("aside", { class: "tray", "aria-label": "Dice" },
+  popup = h("div", { class: "roll-popup", role: "status" });
+  tray = h("aside", { class: "tray", "aria-label": "Dice" },
+    popup,
     h("button", {
-      type: "button", class: "tray-toggle", onclick: () => tray.classList.toggle("open"),
+      type: "button", class: "tray-toggle", "aria-expanded": "false",
+      onclick: () => setOpen(!tray.classList.contains("open")),
     }, "Dice", h("span", { class: "tray-latest" })),
     h("div", { class: "tray-body" },
       h("fieldset", { class: "modes" }, h("legend", {}, "Next d20"), modes),

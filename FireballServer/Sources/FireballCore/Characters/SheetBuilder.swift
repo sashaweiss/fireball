@@ -25,6 +25,7 @@ struct SheetBuilder {
     /// Zero until it's known.
     private var walkingSpeed = 0
     private var warnings: [String]
+    private var notices: [String] = []
 
     init(character: PlayerCharacter, content: Content, preliminaries: Preliminaries) {
         self.character = character
@@ -73,7 +74,7 @@ struct SheetBuilder {
                 }
             }
             if count > 1 {
-                warnings.append("\(source): you already have proficiency in \(proficiency.name)")
+                notices.append("\(source): you already have proficiency in \(proficiency.name)")
             }
         }
 
@@ -193,6 +194,7 @@ struct SheetBuilder {
             choices: active.choices,
             notes: character.notes,
             warnings: warnings,
+            notices: notices,
         )
     }
 

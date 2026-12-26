@@ -86,8 +86,7 @@ struct SRDTests {
             let sheet = sheet(fill(empty, seed: level))
             // Filling choices blindly wastes some picks.
             let warnings = sheet.warnings.filter {
-                !$0.contains("already have proficiency") && !$0.contains("needs proficiency")
-                    && !$0.contains("can't go above") && !$0.contains("already have Grappler")
+                !$0.contains("needs proficiency") && !$0.contains("can't go above") && !$0.contains("already have Grappler")
             }
             #expect(warnings == [], "level \(level)")
             for choice in sheet.choices where !choice.isOptional {

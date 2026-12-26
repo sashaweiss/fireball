@@ -300,6 +300,8 @@ struct Sheet: Encodable, Sendable {
     let notes: String
     /// Things that need the player's attention.
     let warnings: [String]
+    /// Less pressing than warnings, such as a proficiency from two sources.
+    let notices: [String]
 
     static func derive(character: PlayerCharacter, content: Content) -> Sheet {
         let first = Preliminaries(

@@ -716,6 +716,24 @@ dialog > header button.plain:hover { background: var(--soft); }
 .tray-body { display: none; padding: 10px var(--space-3) var(--space-3); }
 .tray.open .tray-body { display: block; }
 
+.roll-popup {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  left: 0;
+}
+
+.roll-popup .roll {
+  width: 100%;
+  padding: 10px var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+  color: var(--text);
+  text-align: left;
+}
+
 .modes {
   display: flex;
   margin: 0;

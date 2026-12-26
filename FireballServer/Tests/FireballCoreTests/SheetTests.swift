@@ -175,6 +175,19 @@ struct SheetTests {
     }
 
     @Test
+    func noticesRepeatedProficiencies() throws {
+        let sheet = try sheet {
+            // Acolytes have Insight already.
+            $0.answers[try! ChoiceKey(string: "srd:class/fighter#skills")] = [
+                "skill.insight",
+                "skill.survival",
+            ]
+        }
+        #expect(sheet.notices == ["Fighter: you already have proficiency in Insight"])
+        #expect(sheet.warnings.isEmpty)
+    }
+
+    @Test
     func reportsMissingContent() throws {
         let sheet = try sheet {
             $0.race = id("gone")
