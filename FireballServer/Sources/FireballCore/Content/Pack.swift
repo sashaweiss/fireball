@@ -14,6 +14,13 @@ struct Pack: VersionedFile, Equatable, Sendable {
     var attribution: String?
     var entries: [Entry]
 
+    init(id: String, name: String, entries: [Entry] = []) {
+        schemaVersion = Self.currentSchemaVersion
+        self.id = id
+        self.name = name
+        self.entries = entries
+    }
+
     /// Reads and validates a pack, which may refer to `otherEntries` from
     /// other packs. Throws a `ContentError` if anything is wrong.
     static func read(data: Data, otherEntries: [EntryID: Entry] = [:]) throws -> Pack {
@@ -60,6 +67,28 @@ struct Entry: Codable, Equatable, Sendable {
         scaling = try container.decodeList(.scaling)
         grants = try container.decodeList(.grants)
         isFullyAutomated = try container.decode(Bool.self, forKey: .isFullyAutomated)
+    }
+
+    /// Includes grants inside effects and choices' options.
+    var allGrants: [Grant] { Self.allGrants(grants) }
+
+    private static func allGrants(_ grants: [LeveledGrant]) -> [Grant] {
+        grants.flatMap { leveled -> [Grant] in
+            switch leveled.grant {
+            case .effect(let effect):
+                [leveled.grant] + allGrants(effect.grants)
+            case .choice(let choice):
+                switch choice.from {
+                case .options(let options):
+                    [leveled.grant] + options.flatMap { allGrants($0.grants) }
+                case .entries, .proficiencies, .expertise, .spellcastingAbility, .abilityScores,
+                     .weaponMasteries:
+                    [leveled.grant]
+                }
+            default:
+                [leveled.grant]
+            }
+        }
     }
 }
 

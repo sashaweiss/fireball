@@ -1,0 +1,92 @@
+import Foundation
+
+/// An entry in the content list, without its text and grants.
+struct EntrySummary: Encodable {
+    struct Part: Encodable {
+        let id: PartID
+        let name: String
+    }
+
+    let id: EntryID
+    let name: String
+    let kind: Details.Kind
+    let tags: [String]
+    let pack: String
+    let isHomebrew: Bool
+    let isEdited: Bool
+    /// What other entries can refer to.
+    let resources: [Part]
+    let effects: [Part]
+    let scaling: [Part]
+}
+
+struct ContentSummary: Encodable {
+    let entries: [EntrySummary]
+    let problems: [ContentProblem]
+
+    init(content: Content) {
+        entries = content.packs.flatMap { pack in
+            pack.entries.map { original in
+                let entry = content.entries[original.id] ?? original
+                let grants = entry.allGrants
+                return EntrySummary(
+                    id: entry.id,
+                    name: entry.name,
+                    kind: entry.details.kind,
+                    tags: entry.tags,
+                    pack: pack.name,
+                    isHomebrew: pack.id != "srd",
+                    isEdited: content.edits[entry.id] != nil,
+                    resources: grants.compactMap {
+                        switch $0 {
+                        case .resource(let part): EntrySummary.Part(id: part.id, name: part.name)
+                        default: nil
+                        }
+                    },
+                    effects: grants.compactMap {
+                        switch $0 {
+                        case .effect(let part): EntrySummary.Part(id: part.id, name: part.name)
+                        default: nil
+                        }
+                    },
+                    scaling: entry.scaling.map { EntrySummary.Part(id: $0.id, name: $0.name) },
+                )
+            }
+        }
+        problems = content.problems
+    }
+}
+
+/// The names that forms offer.
+struct VocabularySummary: Encodable {
+    struct Option: Encodable {
+        let value: String
+        let name: String
+    }
+
+    let stats = Stat.all.map { Option(value: $0.string, name: $0.name) }
+    let rolls = D20Test.all.map { Option(value: $0.string, name: $0.name) }
+    let proficiencies: [Option]
+
+    init(content: Content) {
+        // Tools and languages are whatever the content mentions.
+        var all = Set(Proficiency.standard + [.language("Common")])
+        for grant in content.entries.values.flatMap({ $0.allGrants }) {
+            switch grant {
+            case .proficiency(let proficiency), .expertise(let proficiency):
+                all.insert(proficiency)
+            case .choice(let choice):
+                switch choice.from {
+                case .proficiencies(let list), .expertise(let list): all.formUnion(list)
+                default: break
+                }
+            default: break
+            }
+        }
+        for entry in content.entries.values where entry.tags.contains("tool") {
+            all.insert(.tool(entry.name))
+        }
+        proficiencies = all.map { Option(value: $0.string, name: $0.name) }
+            .sorted { ($0.name, $0.value) < ($1.name, $1.value) }
+    }
+}

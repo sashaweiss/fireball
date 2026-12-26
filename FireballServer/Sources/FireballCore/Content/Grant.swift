@@ -506,7 +506,8 @@ enum ChoiceSource: Codable, Equatable, Sendable {
             castingCosts = try container.decodeIfPresent([Action.Cost].self, forKey: .castingCosts)
         }
 
-        /// Doesn't check spell levels, which depend on the character.
+        /// Doesn't check what depends on the character: spell levels, and a
+        /// subclass's class.
         func matches(_ entry: Entry) -> Bool {
             entry.details.kind == kind && (tags.isEmpty || entry.tags.contains { tags.contains($0) })
         }

@@ -36,7 +36,18 @@ struct CharacterSummary: Encodable {
 
 struct EntryResponse: Encodable {
     let entry: Entry
-    let pack: String?
+    let pack: String
+    let isHomebrew: Bool
+    /// The entry before the player's edit, if there's one.
+    let original: Entry?
+    /// Whether an update changed the original after the edit.
+    let isEditOutdated: Bool
+}
+
+/// What a form needs to show next to the fields that are wrong.
+struct IssuesResponse: Encodable {
+    let error: String
+    let issues: [ContentIssue]
 }
 
 public struct Router: Sendable {
@@ -74,7 +85,10 @@ public struct Router: Sendable {
         } catch let error as CharacterChange.Rejection {
             return .error(error.description, status: 400)
         } catch let error as ContentError {
-            return .error(error.description, status: 400)
+            return .json(
+                IssuesResponse(error: error.description, issues: error.issues),
+                status: 400,
+            )
         } catch {
             return .error("\(error)", status: 500)
         }
@@ -83,7 +97,7 @@ public struct Router: Sendable {
     /// Pages are drawn by the browser, so they all get the same file.
     private func file(path: [String]) -> Response {
         let name = switch path.first {
-        case nil, "characters": "index.html"
+        case nil, "characters", "content": "index.html"
         default: path.joined(separator: "/")
         }
         guard let body = uiFiles[name] else {
@@ -133,9 +147,24 @@ public struct Router: Sendable {
                 try change.apply(to: &$0, content: content)
             }
             return .json(Sheet.derive(character: character, content: content))
-        case ("GET", "entries", 2...):
+        case ("GET", "content", 1):
+            return .json(ContentSummary(content: await content.content()))
+        case ("GET", "vocabulary", 1):
+            return .json(VocabularySummary(content: await content.content()))
+        case ("POST", "entries", 1):
+            let entry = try StrictJSON.decode(Entry.self, data: request.body)
+            guard UUID(uuidString: entry.id.string) != nil else {
+                throw ContentError("a new entry's ID must be a UUID")
+            }
+            try await content.add(entry)
+            return await self.entry(id: entry.id.string, status: 201)
+        case (_, "entries", 2...):
             // IDs can contain slashes.
-            return await entry(id: path.dropFirst().joined(separator: "/"))
+            return try await entry(request, id: path.dropFirst().joined(separator: "/"))
+        case ("DELETE", "edits", 2...):
+            let id = path.dropFirst().joined(separator: "/")
+            try await content.revert(id: EntryID(string: id))
+            return await entry(id: id)
         default:
             return .error("not found", status: 404)
         }
@@ -158,12 +187,41 @@ public struct Router: Sendable {
         )
     }
 
-    private func entry(id: String) async -> Response {
+    private func entry(_ request: Request, id: String) async throws -> Response {
+        switch request.method {
+        case "GET":
+            return await entry(id: id)
+        case "PUT":
+            let entry = try StrictJSON.decode(Entry.self, data: request.body)
+            guard entry.id.string == id else { throw ContentError("the ID can't change") }
+            try await content.update(entry)
+            return await self.entry(id: id)
+        case "DELETE":
+            try await content.delete(id: EntryID(string: id))
+            return .json(["ok": true])
+        default:
+            return .error("unsupported method", status: 405)
+        }
+    }
+
+    private func entry(id: String, status: Int = 200) async -> Response {
         let content = await content.content()
-        guard let id = try? EntryID(string: id), let entry = content.entries[id] else {
+        guard
+            let id = try? EntryID(string: id),
+            let entry = content.entries[id],
+            let pack = content.packs.first(where: { $0.entries.contains { $0.id == id } })
+        else {
             return .error("not found", status: 404)
         }
-        let pack = content.packs.first { $0.entries.contains { $0.id == id } }
-        return .json(EntryResponse(entry: entry, pack: pack?.name))
+        return .json(
+            EntryResponse(
+                entry: entry,
+                pack: pack.name,
+                isHomebrew: pack.id != "srd",
+                original: content.edits[id] == nil ? nil : content.original(id: id),
+                isEditOutdated: content.isEditOutdated(id: id),
+            ),
+            status: status,
+        )
     }
 }

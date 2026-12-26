@@ -223,7 +223,7 @@ struct Item: Codable, Equatable, Sendable {
 }
 
 struct Weapon: Codable, Equatable, Sendable {
-    enum Property: String, Codable, Sendable {
+    enum Property: String, Codable, CaseIterable, Sendable {
         case ammunition
         case finesse
         case heavy

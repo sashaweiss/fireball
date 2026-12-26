@@ -1,0 +1,175 @@
+import Foundation
+import Testing
+@testable import FireballCore
+
+/// Creating and editing content, through the router.
+struct ContentAPITests {
+    private let directory: TemporaryDirectory
+    private let router: Router
+
+    init() throws {
+        directory = try TemporaryDirectory()
+        router = Router(version: "9.9.9", directory: directory.url)
+    }
+
+    private func send(
+        _ method: String,
+        _ uri: String,
+        _ body: [String: Any] = [:],
+    ) async throws -> (status: Int, body: [String: Any]) {
+        let response = await router.handle(Request(
+            method: method,
+            uri: "/api/\(uri)",
+            headers: ["host": "localhost"],
+            body: try JSONSerialization.data(withJSONObject: body),
+        ))
+        let json = try JSONSerialization.jsonObject(with: response.body)
+        return (response.status, try #require(json as? [String: Any]))
+    }
+
+    private func feature(id: String = UUID().uuidString, grants: [[String: Any]]) -> [String: Any] {
+        [
+            "id": id,
+            "name": "Test",
+            "text": "",
+            "isFullyAutomated": true,
+            "details": ["kind": "feature"],
+            "grants": grants,
+        ]
+    }
+
+    private func entry(_ id: String) async throws -> [String: Any] {
+        try #require(try await send("GET", "entries/\(id)").body["entry"] as? [String: Any])
+    }
+
+    private func names(_ directory: String) -> [String] {
+        let url = self.directory.url.appendingPathComponent(directory)
+        return (try? FileManager.default.contentsOfDirectory(atPath: url.path))?.sorted() ?? []
+    }
+
+    @Test
+    func createsChangesAndDeletesHomebrew() async throws {
+        let id = UUID().uuidString
+        var new = feature(id: id, grants: [["type": "resistance", "damageType": "fire"]])
+        #expect(try await send("POST", "entries", new).status == 201)
+        #expect(try await send("POST", "entries", new).status == 400)
+        new["name"] = "Renamed"
+        let changed = try await send("PUT", "entries/\(id)", new)
+        #expect(changed.status == 200 && changed.body["isHomebrew"] as? Bool == true)
+        #expect(try await entry(id)["name"] as? String == "Renamed")
+        // A second one goes in the same pack.
+        let user = feature(grants: [["type": "entry", "entry": id]])
+        #expect(try await send("POST", "entries", user).status == 201)
+        #expect(names("packs") == ["homebrew.json"])
+
+        let refused = try await send("DELETE", "entries/\(id)")
+        #expect(refused.status == 400 && refused.body["error"] as? String == "Test still uses this")
+        #expect(try await send("DELETE", "entries/\(user["id"]!)").status == 200)
+        #expect(try await send("DELETE", "entries/\(id)").status == 200)
+        #expect(try await send("GET", "entries/\(id)").status == 404)
+    }
+
+    @Test
+    func reportsIssuesByField() async throws {
+        let new = feature(grants: [
+            ["type": "modifier", "stat": "armorClass", "operation": "add", "amount": "1d4"],
+        ])
+        let result = try await send("POST", "entries", new)
+        let issues = try #require(result.body["issues"] as? [[String: String]])
+        #expect(result.status == 400)
+        #expect(issues == [["path": "grants[0].amount", "message": "can't contain dice"]])
+        #expect(names("packs").isEmpty)
+        #expect(try await send("POST", "entries", feature(id: "srd:x", grants: [])).status == 400)
+    }
+
+    @Test
+    func editsAndRevertsTheSRD() async throws {
+        let id = "srd:weapon/longsword"
+        let original = try await entry(id)
+        var edited = original
+        edited["name"] = "Long Sword"
+        let result = try await send("PUT", "entries/\(id)", edited)
+        #expect(result.status == 200 && names("edits").count == 1)
+        #expect((result.body["original"] as? [String: Any])?["name"] as? String == "Longsword")
+        #expect(try await entry(id)["name"] as? String == "Long Sword")
+        #expect(try await send("DELETE", "entries/\(id)").status == 400)
+
+        #expect(try await send("DELETE", "edits/\(id)").status == 200)
+        #expect(try await entry(id)["name"] as? String == "Longsword" && names("edits").isEmpty)
+
+        // Saving the original again is the same as reverting.
+        _ = try await send("PUT", "entries/\(id)", edited)
+        #expect(try await send("PUT", "entries/\(id)", original).body["original"] == nil)
+        #expect(names("edits").isEmpty)
+    }
+
+    @Test
+    func refusesToBreakOtherContent() async throws {
+        let id = UUID().uuidString
+        let pool: [String: Any] = [
+            "type": "resource",
+            "id": "pool",
+            "name": "Pool",
+            "maximum": "1",
+            "recovery": [Any](),
+        ]
+        #expect(try await send("POST", "entries", feature(id: id, grants: [pool])).status == 201)
+        let user = feature(grants: [[
+            "type": "action",
+            "id": "use",
+            "name": "Use",
+            "activation": "action",
+            "costs": [["resource": "\(id)#pool", "amount": "1"]],
+        ]])
+        #expect(try await send("POST", "entries", user).status == 201)
+        #expect(try await send("PUT", "entries/\(id)", feature(id: id, grants: [])).status == 400)
+        #expect(try await send("GET", "entries/\(user["id"]!)").status == 200)
+
+        // The same goes for editing the SRD.
+        var wind = try await entry("srd:feature/second-wind")
+        wind["grants"] = [Any]()
+        #expect(try await send("PUT", "entries/srd:feature/second-wind", wind).status == 400)
+        #expect(names("edits").isEmpty)
+    }
+
+    @Test
+    func neverReplacesUnreadableFiles() async throws {
+        try directory.write(Data("{".utf8), path: "packs/homebrew.json")
+        #expect(try await send("POST", "entries", feature(grants: [])).status == 400)
+        let file = directory.url.appendingPathComponent("packs/homebrew.json")
+        #expect(try Data(contentsOf: file) == Data("{".utf8))
+        let problems = try await send("GET", "content").body["problems"] as? [Any]
+        #expect(problems?.count == 1)
+    }
+
+    @Test
+    func refusesToAddToAPackThatIsNotUsed() async throws {
+        let bad = feature(grants: [["type": "entry", "entry": "missing"]])
+        let pack: [String: Any] = [
+            "schemaVersion": 1,
+            "id": "mine",
+            "name": "Mine",
+            "entries": [bad],
+        ]
+        try directory.write(
+            JSONSerialization.data(withJSONObject: pack),
+            path: "packs/homebrew.json",
+        )
+        let file = directory.url.appendingPathComponent("packs/homebrew.json")
+        let before = try Data(contentsOf: file)
+        #expect(try await send("POST", "entries", feature(grants: [])).status == 400)
+        #expect(try Data(contentsOf: file) == before)
+    }
+
+    @Test
+    func listsContent() async throws {
+        let entries = try #require(try await send("GET", "content").body["entries"] as? [[String: Any]])
+        #expect(entries.count == ContentStore.srd.entries.count)
+        let wind = entries.first { $0["id"] as? String == "srd:feature/second-wind" }
+        #expect((wind?["resources"] as? [[String: String]])?.first?["id"] == "second-wind")
+        let vocabulary = try await send("GET", "vocabulary").body
+        let proficiencies = try #require(vocabulary["proficiencies"] as? [[String: String]])
+        #expect(proficiencies.contains { $0["value"] == "tool.Dice" })
+        #expect(proficiencies.contains { $0["value"] == "language.Dwarvish" })
+    }
+}

@@ -24,7 +24,7 @@ struct RobustnessTests {
     }
 
     private func pack(_ name: String, id: String? = nil, _ entries: [Entry]) -> Pack {
-        Pack(schemaVersion: 1, id: id ?? name, name: name, entries: entries)
+        Pack(id: id ?? name, name: name, entries: entries)
     }
 
     private func issues(_ entry: Entry) -> [String] {

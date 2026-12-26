@@ -336,6 +336,7 @@ struct ActiveGrants {
                 guard filter.matches(entry) else { return false }
                 return switch entry.details {
                 case .spell(let spell): spell.level >= minimum && spell.level <= maximum
+                case .subclass(let subclass): subclass.characterClass == owner.characterClass
                 default: true
                 }
             })

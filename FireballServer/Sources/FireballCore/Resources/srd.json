@@ -29033,10 +29033,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "barbarian-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -29450,9 +29447,6 @@
     "kind": "subclass",
     "class": "srd:class/barbarian"
    },
-   "tags": [
-    "barbarian-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -29892,10 +29886,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "bard-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -30218,9 +30209,6 @@
     "kind": "subclass",
     "class": "srd:class/bard"
    },
-   "tags": [
-    "bard-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -30749,10 +30737,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "cleric-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -31089,9 +31074,6 @@
     "kind": "subclass",
     "class": "srd:class/cleric"
    },
-   "tags": [
-    "cleric-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -31554,10 +31536,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "druid-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -32086,9 +32065,6 @@
     "kind": "subclass",
     "class": "srd:class/druid"
    },
-   "tags": [
-    "druid-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -32495,10 +32471,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "fighter-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -32873,9 +32846,6 @@
     "kind": "subclass",
     "class": "srd:class/fighter"
    },
-   "tags": [
-    "fighter-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -33408,10 +33378,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "monk-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -33932,9 +33899,6 @@
     "kind": "subclass",
     "class": "srd:class/monk"
    },
-   "tags": [
-    "monk-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -34432,10 +34396,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "paladin-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -34889,9 +34850,6 @@
     "kind": "subclass",
     "class": "srd:class/paladin"
    },
-   "tags": [
-    "paladin-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -35378,10 +35336,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "ranger-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -35815,9 +35770,6 @@
     "kind": "subclass",
     "class": "srd:class/ranger"
    },
-   "tags": [
-    "ranger-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -36265,10 +36217,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "rogue-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -36672,9 +36621,6 @@
     "kind": "subclass",
     "class": "srd:class/rogue"
    },
-   "tags": [
-    "rogue-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -37156,10 +37102,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "sorcerer-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -37587,9 +37530,6 @@
     "kind": "subclass",
     "class": "srd:class/sorcerer"
    },
-   "tags": [
-    "sorcerer-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -37919,10 +37859,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "warlock-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -38534,9 +38471,6 @@
     "kind": "subclass",
     "class": "srd:class/warlock"
    },
-   "tags": [
-    "warlock-subclass"
-   ],
    "grants": [
     {
      "type": "entry",
@@ -38874,10 +38808,7 @@
      "count": "1",
      "from": {
       "type": "entries",
-      "kind": "subclass",
-      "tags": [
-       "wizard-subclass"
-      ]
+      "kind": "subclass"
      }
     }
    ],
@@ -39171,9 +39102,6 @@
     "kind": "subclass",
     "class": "srd:class/wizard"
    },
-   "tags": [
-    "wizard-subclass"
-   ],
    "grants": [
     {
      "type": "entry",

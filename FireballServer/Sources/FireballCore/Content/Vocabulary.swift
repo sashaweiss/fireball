@@ -281,6 +281,14 @@ enum Proficiency: StringCodable {
     case tool(String)
     case language(String)
 
+    /// Every one that isn't up to the content.
+    static var standard: [Proficiency] {
+        Ability.allCases.map { .savingThrow($0) } + Skill.allCases.map { .skill($0) }
+            + WeaponCategory.allCases.map { .weapon($0) }
+            + Weapon.Property.allCases.map { .martialWeapons($0) }
+            + ArmorCategory.allCases.map { .armor($0) }
+    }
+
     init(string: String) throws {
         let (name, argument) = parseArgument(string)
         let proficiency: Proficiency? = switch name {

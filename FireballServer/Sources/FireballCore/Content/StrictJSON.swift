@@ -11,6 +11,14 @@ struct ContentIssue: Codable, Equatable, Sendable, CustomStringConvertible {
 struct ContentError: Error, CustomStringConvertible {
     let issues: [ContentIssue]
 
+    init(issues: [ContentIssue]) {
+        self.issues = issues
+    }
+
+    init(_ message: String) {
+        issues = [ContentIssue(path: "", message: message)]
+    }
+
     var description: String { issues.map { $0.description }.joined(separator: "\n") }
 }
 

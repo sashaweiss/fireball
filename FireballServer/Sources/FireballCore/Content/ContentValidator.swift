@@ -471,7 +471,7 @@ struct ContentValidator {
 
     private func hasResource(_ reference: PartReference, from entry: Entry) -> Bool {
         let target = reference.entry.map { entries[$0] } ?? entry
-        return target.map { allGrants($0.grants) }?.contains {
+        return target?.allGrants.contains {
             switch $0 {
             case .resource(let resource): resource.id == reference.part
             default: false
@@ -481,7 +481,7 @@ struct ContentValidator {
 
     private func hasEffect(_ reference: PartReference, from entry: Entry) -> Bool {
         let target = reference.entry.map { entries[$0] } ?? entry
-        return target.map { allGrants($0.grants) }?.contains {
+        return target?.allGrants.contains {
             switch $0 {
             case .effect(let effect): effect.id == reference.part
             default: false
@@ -489,32 +489,12 @@ struct ContentValidator {
         } ?? false
     }
 
-    /// Includes grants inside effects and a choice's options.
-    private func allGrants(_ grants: [LeveledGrant]) -> [Grant] {
-        grants.flatMap { leveled -> [Grant] in
-            switch leveled.grant {
-            case .effect(let effect):
-                [leveled.grant] + allGrants(effect.grants)
-            case .choice(let choice):
-                switch choice.from {
-                case .options(let options):
-                    [leveled.grant] + options.flatMap { allGrants($0.grants) }
-                case .entries, .proficiencies, .expertise, .spellcastingAbility, .abilityScores,
-                     .weaponMasteries:
-                    [leveled.grant]
-                }
-            default:
-                [leveled.grant]
-            }
-        }
-    }
-
     /// Looks as far as `ActiveGrants` follows.
     private func grantsItself(_ id: EntryID) -> Bool {
         var visited: Set<EntryID> = []
         var current: Set<EntryID> = [id]
         for _ in 0..<ActiveGrants.maximumDepth where !current.isEmpty {
-            let next = Set(current.flatMap { allGrants(entries[$0]?.grants ?? []) }.compactMap {
+            let next = Set(current.flatMap { entries[$0]?.allGrants ?? [] }.compactMap {
                 switch $0 {
                 case .entry(let granted): granted
                 default: nil
