@@ -1,0 +1,158 @@
+import Foundation
+
+/// An amount that can depend on the character and dice, such as
+/// `1d10 + classLevel` or `max(1, mod(cha))`.
+struct Formula: StringCodable {
+    indirect enum Expression: Hashable, Sendable {
+        case constant(Int)
+        case dice(count: Int, sides: Int)
+        case variable(Variable)
+        case abilityModifier(Ability)
+        case scaling(PartReference)
+        case sum([Expression])
+        case negative(Expression)
+        case product(Int, Expression)
+        case maximum([Expression])
+    }
+
+    enum Variable: String, CaseIterable, Sendable {
+        /// The character's proficiency bonus.
+        case prof
+        /// The character's level.
+        case level
+        /// The level in the class this entry came from, or the character's
+        /// level if it didn't come from one.
+        case classLevel
+        /// The modifier of the ability this entry's spells are cast with.
+        case spellMod
+        case spellDC
+    }
+
+    /// As written, so that saving an entry doesn't reformat it.
+    let string: String
+    let expression: Expression
+
+    init(string: String) throws {
+        self.string = string
+        var parser = FormulaParser(string)
+        expression = try parser.parse()
+    }
+
+    /// The scaling values this refers to.
+    var scalings: [PartReference] {
+        func collect(_ expression: Expression) -> [PartReference] {
+            switch expression {
+            case .constant, .dice, .variable, .abilityModifier: []
+            case .scaling(let reference): [reference]
+            case .sum(let parts), .maximum(let parts): parts.flatMap { collect($0) }
+            case .negative(let part), .product(_, let part): collect(part)
+            }
+        }
+        return collect(expression)
+    }
+}
+
+/// sum = term (("+" | "-") term)*, term = [integer "*"] value
+private struct FormulaParser {
+    private let source: String
+    private var rest: Substring
+
+    init(_ source: String) {
+        self.source = source
+        rest = source[...]
+    }
+
+    mutating func parse() throws -> Formula.Expression {
+        let expression = try sum()
+        guard rest.isEmpty else { throw error("unexpected '\(rest)'") }
+        return expression
+    }
+
+    private mutating func sum() throws -> Formula.Expression {
+        var terms = [skip("-") ? .negative(try term()) : try term()]
+        while true {
+            if skip("+") {
+                terms.append(try term())
+            } else if skip("-") {
+                terms.append(.negative(try term()))
+            } else {
+                return terms.count == 1 ? terms[0] : .sum(terms)
+            }
+        }
+    }
+
+    private mutating func term() throws -> Formula.Expression {
+        let value = try value()
+        guard skip("*") else { return value }
+        guard case .constant(let factor) = value else {
+            throw error("only a whole number can come before '*'")
+        }
+        return .product(factor, try self.value())
+    }
+
+    private mutating func value() throws -> Formula.Expression {
+        let word = take { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        if let constant = Int(word) { return .constant(constant) }
+        if let variable = Formula.Variable(rawValue: word) { return .variable(variable) }
+        if let dice = dice(word) { return dice }
+        switch word {
+        case "mod":
+            let name = try argument()
+            guard let ability = Ability(rawValue: name) else {
+                throw error("unknown ability '\(name)'")
+            }
+            return .abilityModifier(ability)
+        case "scale":
+            return .scaling(try PartReference(string: argument()))
+        case "max":
+            guard skip("(") else { throw error("expected '(' after 'max'") }
+            var parts = [try sum()]
+            while skip(",") { parts.append(try sum()) }
+            guard skip(")") else { throw error("missing ')'") }
+            return .maximum(parts)
+        case "":
+            throw error(rest.isEmpty ? "unexpected end" : "unexpected '\(rest)'")
+        default:
+            throw error("unknown name '\(word)'")
+        }
+    }
+
+    private func dice(_ word: String) -> Formula.Expression? {
+        let parts = word.split(separator: "d", omittingEmptySubsequences: false)
+        guard
+            parts.count == 2,
+            let count = Int(parts[0]),
+            count > 0,
+            let sides = Int(parts[1]),
+            sides > 0
+        else {
+            return nil
+        }
+        return .dice(count: count, sides: sides)
+    }
+
+    private mutating func argument() throws -> String {
+        guard skip("(") else { throw error("expected '('") }
+        let argument = take { $0 != ")" }
+        guard skip(")") else { throw error("missing ')'") }
+        return argument.trimmingCharacters(in: .whitespaces)
+    }
+
+    private mutating func take(while matches: (Character) -> Bool) -> String {
+        rest = rest.drop { $0 == " " }
+        let taken = rest.prefix(while: matches)
+        rest = rest.dropFirst(taken.count).drop { $0 == " " }
+        return String(taken)
+    }
+
+    private mutating func skip(_ character: Character) -> Bool {
+        rest = rest.drop { $0 == " " }
+        guard rest.first == character else { return false }
+        rest = rest.dropFirst().drop { $0 == " " }
+        return true
+    }
+
+    private func error(_ message: String) -> ParseError {
+        ParseError("invalid formula '\(source)': \(message)")
+    }
+}

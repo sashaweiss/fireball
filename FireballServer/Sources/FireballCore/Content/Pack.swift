@@ -1,0 +1,53 @@
+import Foundation
+
+/// A set of rules content: the SRD, or someone's homebrew.
+struct Pack: Codable, Sendable {
+    static let currentSchemaVersion = 1
+
+    let schemaVersion: Int
+    /// `srd`, or a UUID.
+    let id: String
+    var name: String
+    var author: String?
+    var license: String?
+    /// Credit the license requires, shown as written.
+    var attribution: String?
+    var entries: [Entry]
+}
+
+/// One piece of rules content, such as an item, a class, or a feature.
+struct Entry: Codable, Sendable {
+    let id: EntryID
+    var name: String
+    /// Markdown. Links to other entries use their IDs as the target.
+    var text: String
+    var details: Details
+    /// For choices to filter by, such as `fighting-style` or `wizard-spell`.
+    var tags: [String]
+    var scaling: [Scaling]
+    var grants: [LeveledGrant]
+    /// False if the text has rules that the grants don't cover.
+    var isFullyAutomated: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(EntryID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        text = try container.decode(String.self, forKey: .text)
+        details = try container.decode(Details.self, forKey: .details)
+        tags = try container.decodeList(.tags)
+        scaling = try container.decodeList(.scaling)
+        grants = try container.decodeList(.grants)
+        isFullyAutomated = try container.decode(Bool.self, forKey: .isFullyAutomated)
+    }
+}
+
+/// A value that changes with level, like a column in a class table. Formulas
+/// read it with `scale(id)`.
+struct Scaling: Codable, Sendable {
+    let id: PartID
+    var name: String
+    /// Keyed by the level each value starts at. Levels count as they do for
+    /// `LeveledGrant`.
+    var values: [Int: Formula]
+}

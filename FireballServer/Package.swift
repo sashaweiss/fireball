@@ -30,6 +30,10 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
         ),
-        .testTarget(name: "FireballCoreTests", dependencies: ["FireballCore"]),
+        .testTarget(
+            name: "FireballCoreTests",
+            dependencies: ["FireballCore"],
+            resources: [.copy("Fixtures")],
+        ),
     ],
 )

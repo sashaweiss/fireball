@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "id": "5d0c8f0e-6b1f-4c39-9a53-0d2f3e0a7c11",
+  "name": "Tides and Coral",
+  "author": "Test",
+  "entries": [
+    {
+      "id": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a01",
+      "name": "Tidecaller",
+      "text": "Warriors who carry the sea with them.",
+      "details": {
+        "kind": "class",
+        "hitDie": 8,
+        "primaryAbilities": ["wis"],
+        "spellcastingAbility": "wis"
+      },
+      "scaling": [
+        { "id": "surge", "name": "Surge Die", "values": { "1": "1d6", "5": "1d8", "11": "2d6" } }
+      ],
+      "grants": [
+        { "type": "proficiency", "proficiency": "savingThrow.wis" },
+        { "type": "proficiency", "proficiency": "weapon.martial" },
+        { "type": "entry", "level": 1, "entry": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a02" },
+        { "type": "entry", "level": 2, "entry": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a03" }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a02",
+      "name": "Tidal Reserve",
+      "text": "You draw on a reserve of the tide, and your skin hardens like shell.",
+      "details": { "kind": "feature" },
+      "grants": [
+        {
+          "type": "resource",
+          "id": "tide",
+          "name": "Tide",
+          "maximum": "2 * classLevel + max(1, mod(wis))",
+          "recovery": [{ "on": "longRest" }]
+        },
+        {
+          "type": "modifier",
+          "stat": "armorClassBase",
+          "operation": "atLeast",
+          "amount": "10 + mod(dex) + mod(wis)",
+          "condition": "notWearingArmor"
+        },
+        {
+          "type": "choice",
+          "id": "blessing",
+          "name": "Blessing",
+          "count": "1",
+          "from": {
+            "type": "options",
+            "options": [
+              {
+                "id": "depths",
+                "name": "Blessing of the Depths",
+                "grants": [{ "type": "resistance", "damageType": "cold" }]
+              },
+              {
+                "id": "currents",
+                "name": "Blessing of the Currents",
+                "grants": [
+                  { "type": "modifier", "stat": "speed", "operation": "add", "amount": "5" },
+                  { "type": "expertise", "level": 3, "proficiency": "skill.athletics" }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a03",
+      "name": "Riptide",
+      "text": "Spend 2 Tide from your [reserve](0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a02) to drag a creature under.",
+      "details": { "kind": "feature" },
+      "grants": [
+        {
+          "type": "action",
+          "id": "riptide",
+          "name": "Riptide",
+          "activation": "bonusAction",
+          "costs": [{ "resource": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a02#tide", "amount": "2" }],
+          "save": { "ability": "str", "dc": "8 + prof + mod(wis)", "damageOnSuccess": "none" },
+          "damage": [
+            { "amount": "scale(0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a01#surge)", "type": "cold" }
+          ]
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a04",
+      "name": "Coral Glaive",
+      "text": "Once per day, the blade mends its wielder.",
+      "details": {
+        "kind": "weapon",
+        "item": { "weight": 6, "rarity": "rare", "requiresAttunement": true },
+        "category": "martial",
+        "range": "melee",
+        "damage": { "amount": "1d10", "type": "slashing" },
+        "properties": ["heavy", "reach", "twoHanded"],
+        "mastery": "srd:rule/sap",
+        "magicBonus": 1
+      },
+      "grants": [
+        {
+          "type": "resource",
+          "id": "mend",
+          "name": "Mend",
+          "maximum": "1",
+          "recovery": [{ "on": "dawn" }]
+        },
+        {
+          "type": "action",
+          "id": "mend-action",
+          "name": "Mend",
+          "activation": "action",
+          "costs": [{ "resource": "mend", "amount": "1" }],
+          "healing": { "amount": "2d4 + 2" }
+        }
+      ],
+      "isFullyAutomated": true
+    }
+  ]
+}
