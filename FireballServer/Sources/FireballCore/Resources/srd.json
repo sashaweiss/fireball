@@ -1,0 +1,600 @@
+{
+  "schemaVersion": 1,
+  "id": "srd",
+  "name": "System Reference Document 5.2.1",
+  "author": "Wizards of the Coast LLC",
+  "license": "CC-BY-4.0",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+  "entries": [
+    {
+      "id": "srd:class/fighter",
+      "name": "Fighter",
+      "text": "",
+      "details": {
+        "kind": "class",
+        "hitDie": 10,
+        "primaryAbilities": [
+          "str",
+          "dex"
+        ]
+      },
+      "grants": [
+        {
+          "type": "proficiency",
+          "proficiency": "savingThrow.str"
+        },
+        {
+          "type": "proficiency",
+          "proficiency": "savingThrow.con"
+        },
+        {
+          "type": "proficiency",
+          "proficiency": "weapon.simple"
+        },
+        {
+          "type": "proficiency",
+          "proficiency": "weapon.martial"
+        },
+        {
+          "type": "proficiency",
+          "proficiency": "armor.light"
+        },
+        {
+          "type": "proficiency",
+          "proficiency": "armor.medium"
+        },
+        {
+          "type": "proficiency",
+          "proficiency": "armor.heavy"
+        },
+        {
+          "type": "proficiency",
+          "proficiency": "armor.shield"
+        },
+        {
+          "type": "choice",
+          "id": "skills",
+          "name": "Skill Proficiencies",
+          "count": "2",
+          "from": {
+            "type": "proficiencies",
+            "proficiencies": [
+              "skill.acrobatics",
+              "skill.animalHandling",
+              "skill.athletics",
+              "skill.history",
+              "skill.insight",
+              "skill.intimidation",
+              "skill.persuasion",
+              "skill.perception",
+              "skill.survival"
+            ]
+          }
+        },
+        {
+          "type": "entry",
+          "level": 1,
+          "entry": "srd:feature/fighting-style"
+        },
+        {
+          "type": "entry",
+          "level": 1,
+          "entry": "srd:feature/second-wind"
+        },
+        {
+          "type": "entry",
+          "level": 1,
+          "entry": "srd:feature/fighter-weapon-mastery"
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:feature/fighting-style",
+      "name": "Fighting Style",
+      "text": "You have honed your martial prowess and gain a Fighting Style feat of your choice (see “Feats”). [Defense](srd:feat/defense) is recommended.\n\nWhenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat.",
+      "details": {
+        "kind": "feature"
+      },
+      "grants": [
+        {
+          "type": "choice",
+          "id": "style",
+          "name": "Fighting Style",
+          "count": "1",
+          "from": {
+            "type": "entries",
+            "kind": "feat",
+            "tag": "fighting-style"
+          }
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:feature/second-wind",
+      "name": "Second Wind",
+      "text": "You have a limited well of physical and mental stamina that you can draw on. As a [Bonus Action](srd:rule/bonus-action), you can use it to regain [Hit Points](srd:rule/hit-points) equal to 1d10 plus your Fighter level.\n\nYou can use this feature twice. You regain one expended use when you finish a [Short Rest](srd:rule/short-rest), and you regain all expended uses when you finish a [Long Rest](srd:rule/long-rest).\n\nWhen you reach certain Fighter levels, you gain more uses of this feature, as shown in the Second Wind column of the Fighter Features table.",
+      "details": {
+        "kind": "feature"
+      },
+      "scaling": [
+        {
+          "id": "uses",
+          "name": "Second Wind",
+          "values": {
+            "1": "2",
+            "4": "3",
+            "10": "4"
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "resource",
+          "id": "second-wind",
+          "name": "Second Wind",
+          "maximum": "scale(uses)",
+          "recovery": [
+            {
+              "on": "shortRest",
+              "amount": "1"
+            },
+            {
+              "on": "longRest"
+            }
+          ]
+        },
+        {
+          "type": "action",
+          "id": "heal",
+          "name": "Second Wind",
+          "activation": "bonusAction",
+          "costs": [
+            {
+              "resource": "second-wind",
+              "amount": "1"
+            }
+          ],
+          "healing": {
+            "amount": "1d10 + classLevel"
+          }
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:feature/fighter-weapon-mastery",
+      "name": "Weapon Mastery",
+      "text": "Your training with weapons allows you to use the mastery properties of three kinds of Simple or Martial weapons of your choice. Whenever you finish a [Long Rest](srd:rule/long-rest), you can practice weapon drills and change one of those weapon choices.\n\nWhen you reach certain Fighter levels, you gain the ability to use the mastery properties of more kinds of weapons, as shown in the Weapon Mastery column of the Fighter Features table.",
+      "details": {
+        "kind": "feature"
+      },
+      "scaling": [
+        {
+          "id": "count",
+          "name": "Weapon Mastery",
+          "values": {
+            "1": "3",
+            "4": "4",
+            "10": "5",
+            "16": "6"
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "choice",
+          "id": "weapons",
+          "name": "Weapon Mastery",
+          "count": "scale(count)",
+          "from": {
+            "type": "weaponMasteries",
+            "categories": [
+              "simple",
+              "martial"
+            ]
+          }
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:feat/defense",
+      "name": "Defense",
+      "text": "While you’re wearing Light, Medium, or Heavy armor, you gain a +1 bonus to [Armor Class](srd:rule/armor-class).",
+      "details": {
+        "kind": "feat"
+      },
+      "tags": [
+        "fighting-style"
+      ],
+      "grants": [
+        {
+          "type": "modifier",
+          "stat": "armorClass",
+          "operation": "add",
+          "amount": "1",
+          "condition": "wearingArmor"
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:feat/savage-attacker",
+      "name": "Savage Attacker",
+      "text": "You’ve trained to deal particularly damaging strikes. Once per turn when you hit a target with a weapon, you can roll the weapon’s damage dice twice and use either roll against the target.",
+      "details": {
+        "kind": "feat"
+      },
+      "tags": [
+        "origin-feat"
+      ],
+      "isFullyAutomated": false
+    },
+    {
+      "id": "srd:species/dwarf",
+      "name": "Dwarf",
+      "text": "**Creature Type:** Humanoid\n\n**Size:** Medium (about 4–5 feet tall)\n\n**Speed:** 30 feet",
+      "details": {
+        "kind": "species",
+        "sizes": [
+          "medium"
+        ],
+        "speed": 30
+      },
+      "grants": [
+        {
+          "type": "entry",
+          "entry": "srd:feature/dwarf-darkvision"
+        },
+        {
+          "type": "entry",
+          "entry": "srd:feature/dwarven-resilience"
+        },
+        {
+          "type": "entry",
+          "entry": "srd:feature/dwarven-toughness"
+        },
+        {
+          "type": "entry",
+          "entry": "srd:feature/stonecunning"
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:feature/dwarf-darkvision",
+      "name": "Darkvision",
+      "text": "You have [Darkvision](srd:rule/darkvision) with a range of 120 feet.",
+      "details": {
+        "kind": "feature"
+      },
+      "grants": [
+        {
+          "type": "modifier",
+          "stat": "darkvision",
+          "operation": "atLeast",
+          "amount": "120"
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:feature/dwarven-resilience",
+      "name": "Dwarven Resilience",
+      "text": "You have [Resistance](srd:rule/resistance) to Poison damage. You also have [Advantage](srd:rule/advantage) on saving throws you make to avoid or end the [Poisoned](srd:rule/poisoned) condition.",
+      "details": {
+        "kind": "feature"
+      },
+      "grants": [
+        {
+          "type": "resistance",
+          "damageType": "poison"
+        }
+      ],
+      "isFullyAutomated": false
+    },
+    {
+      "id": "srd:feature/dwarven-toughness",
+      "name": "Dwarven Toughness",
+      "text": "Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level.",
+      "details": {
+        "kind": "feature"
+      },
+      "grants": [
+        {
+          "type": "modifier",
+          "stat": "hitPointMaximum",
+          "operation": "add",
+          "amount": "level"
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:feature/stonecunning",
+      "name": "Stonecunning",
+      "text": "As a [Bonus Action](srd:rule/bonus-action), you gain [Tremorsense](srd:rule/tremorsense) with a range of 60 feet for 10 minutes. You must be on a stone surface or touching a stone surface to use this Tremorsense. The stone can be natural or worked.\n\nYou can use this Bonus Action a number of times equal to your [Proficiency Bonus](srd:rule/proficiency), and you regain all expended uses when you finish a [Long Rest](srd:rule/long-rest).",
+      "details": {
+        "kind": "feature"
+      },
+      "grants": [
+        {
+          "type": "resource",
+          "id": "uses",
+          "name": "Stonecunning",
+          "maximum": "prof",
+          "recovery": [
+            {
+              "on": "longRest"
+            }
+          ]
+        },
+        {
+          "type": "action",
+          "id": "sense",
+          "name": "Stonecunning",
+          "activation": "bonusAction",
+          "costs": [
+            {
+              "resource": "uses",
+              "amount": "1"
+            }
+          ]
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:background/soldier",
+      "name": "Soldier",
+      "text": "**Ability Scores:** Strength, Dexterity, Constitution\n\n**Feat:** [Savage Attacker](srd:feat/savage-attacker)\n\n**Skill Proficiencies:** Athletics and Intimidation\n\n**Tool Proficiency:** Choose one kind of Gaming Set\n\n**Equipment:** Choose A or B: (A) Spear, Shortbow, 20 Arrows, Gaming Set (same as above), Healer’s Kit, Quiver, Traveler’s Clothes, 14 GP; or (B) 50 GP",
+      "details": {
+        "kind": "background"
+      },
+      "grants": [
+        {
+          "type": "choice",
+          "id": "abilities",
+          "name": "Ability Scores",
+          "count": "3",
+          "from": {
+            "type": "abilityScores",
+            "abilities": [
+              "str",
+              "dex",
+              "con"
+            ],
+            "maximumEach": 2
+          }
+        },
+        {
+          "type": "entry",
+          "entry": "srd:feat/savage-attacker"
+        },
+        {
+          "type": "proficiency",
+          "proficiency": "skill.athletics"
+        },
+        {
+          "type": "proficiency",
+          "proficiency": "skill.intimidation"
+        },
+        {
+          "type": "choice",
+          "id": "gaming-set",
+          "name": "Gaming Set",
+          "count": "1",
+          "from": {
+            "type": "proficiencies",
+            "proficiencies": [
+              "tool.Dice",
+              "tool.Dragonchess",
+              "tool.Playing Cards",
+              "tool.Three-Dragon Ante"
+            ]
+          }
+        }
+      ],
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:armor/chain-mail",
+      "name": "Chain Mail",
+      "text": "",
+      "details": {
+        "kind": "armor",
+        "item": {
+          "weight": 55,
+          "costInCopper": 7500
+        },
+        "category": "heavy",
+        "armorClass": 16,
+        "strengthRequirement": 13,
+        "hasStealthDisadvantage": true
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:armor/shield",
+      "name": "Shield",
+      "text": "",
+      "details": {
+        "kind": "armor",
+        "item": {
+          "weight": 6,
+          "costInCopper": 1000
+        },
+        "category": "shield",
+        "armorClass": 2
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:weapon/longsword",
+      "name": "Longsword",
+      "text": "",
+      "details": {
+        "kind": "weapon",
+        "item": {
+          "weight": 3,
+          "costInCopper": 1500
+        },
+        "category": "martial",
+        "range": "melee",
+        "damage": {
+          "amount": "1d8",
+          "type": "slashing"
+        },
+        "versatileDamage": "1d10",
+        "mastery": "srd:rule/sap"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/sap",
+      "name": "Sap",
+      "text": "If you hit a creature with this weapon, that creature has [Disadvantage](srd:rule/disadvantage) on its next attack roll before the start of your next turn.",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": false
+    },
+    {
+      "id": "srd:rule/advantage",
+      "name": "Advantage",
+      "text": "If you have Advantage on a D20 Test, roll two d20s, and use the higher roll. A roll can’t be affected by more than one Advantage, and Advantage and [Disadvantage](srd:rule/disadvantage) on the same roll cancel each other. See also “Playing the Game” (“D20 Tests”).",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/armor-class",
+      "name": "Armor Class",
+      "text": "An Armor Class (AC) is the target number for an attack roll. AC represents how difficult it is to hit a target.\n\nYour base AC calculation is 10 plus your Dexterity modifier. If a rule gives you another base AC calculation, you choose which calculation to use; you can’t use more than one. See also “Attack Roll.”",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/bonus-action",
+      "name": "Bonus Action",
+      "text": "A Bonus Action is a special action that you can take on the same turn that you take an action. You can’t take more than one Bonus Action on a turn, and you have a Bonus Action to take only if a rule explicitly says so. See also “Playing the Game” (“Actions”).",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/darkvision",
+      "name": "Darkvision",
+      "text": "If you have Darkvision, you can see in Dim Light within a specified range as if it were Bright Light and in Darkness within that range as if it were Dim Light. You discern colors in that Darkness only as shades of gray. See also “Playing the Game” (“Exploration”).",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/disadvantage",
+      "name": "Disadvantage",
+      "text": "If you have Disadvantage on a D20 Test, roll two d20s and use the lower roll. A roll can’t be affected by more than one Disadvantage, and [Advantage](srd:rule/advantage) and Disadvantage on the same roll cancel each other. See also “Playing the Game” (“D20 Tests”).",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/hit-point-dice",
+      "name": "Hit Point Dice",
+      "text": "Hit Point Dice, or Hit Dice for short, help determine a player character’s Hit Point maximum, as explained in “Character Creation.” Most monsters also have Hit Dice. A creature can spend Hit Dice during a [Short Rest](srd:rule/short-rest) to regain [Hit Points](srd:rule/hit-points). See also “Short Rest.”",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/hit-points",
+      "name": "Hit Points",
+      "text": "Hit Points (HP) are a measure of how difficult it is to kill or destroy a creature or an object. Damage reduces Hit Points, and healing restores them.\n\nYou can’t have more Hit Points than your Hit Point maximum, and you can’t have less than 0. See also “Breaking Objects” and “Playing the Game” (“Damage and Healing”).",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/initiative",
+      "name": "Initiative",
+      "text": "Initiative determines the order of turns during combat. The combat rules in “Playing the Game” explain how to roll Initiative.\n\nSometimes a GM might have combatants use their Initiative scores instead of rolling Initiative. Your Initiative score equals 10 plus your Dexterity modifier. If you have [Advantage](srd:rule/advantage) on Initiative rolls, increase your Initiative score by 5. If you have [Disadvantage](srd:rule/disadvantage) on those rolls, decrease that score by 5. See also “Playing the Game” (“Combat”).",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/long-rest",
+      "name": "Long Rest",
+      "text": "A Long Rest is a period of extended downtime—at least 8 hours—available to any creature. During a Long Rest, you sleep for at least 6 hours and perform no more than 2 hours of light activity, such as reading, talking, eating, or standing watch.\n\nDuring sleep, you have the Unconscious condition. After you finish a Long Rest, you must wait at least 16 hours before starting another one.\n\n**Benefits of the Rest.** To start a Long Rest, you must have at least 1 Hit Point. When you finish the rest, you gain the following benefits:\n\n**Regain All HP.** You regain all lost [Hit Points](srd:rule/hit-points) and all spent [Hit Point Dice](srd:rule/hit-point-dice). If your Hit Point maximum was reduced, it returns to normal.\n\n**Ability Scores Restored.** If any of your ability scores were reduced, they return to normal.\n\n**Exhaustion Reduced.** If you have the Exhaustion condition, its level decreases by 1.\n\n**Special Feature.** Some features are recharged by a Long Rest. If you have such a feature, it recharges in the way specified in its description.\n\n**Interrupting the Rest.** A Long Rest is stopped by the following interruptions:\n\n- Rolling [Initiative](srd:rule/initiative)\n- Casting a spell other than a cantrip\n- Taking any damage\n- 1 hour of walking or other physical exertion\n\nIf you rested at least 1 hour before the interruption, you gain the benefits of a [Short Rest](srd:rule/short-rest). See also “Short Rest.”\n\nYou can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish.",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/poisoned",
+      "name": "Poisoned",
+      "text": "While you have the Poisoned condition, you experience the following effect.\n\n**Ability Checks and Attacks Affected.** You have [Disadvantage](srd:rule/disadvantage) on attack rolls and ability checks.",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/proficiency",
+      "name": "Proficiency",
+      "text": "If you have proficiency with something, you can add your Proficiency Bonus to any D20 Test you make using that thing. A creature might have proficiency in a skill or saving throw or with a weapon or tool. See also “Playing the Game” (“Proficiency”).",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/resistance",
+      "name": "Resistance",
+      "text": "If you have Resistance to a damage type, damage of that type is halved against you (round down). Resistance is applied only once to an instance of damage. See also “Playing the Game” (“Damage and Healing”).",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/short-rest",
+      "name": "Short Rest",
+      "text": "A Short Rest is a 1-hour period of downtime, during which a creature does nothing more strenuous than reading, talking, eating, or standing watch. To start a Short Rest, you must have at least 1 Hit Point.\n\n**Benefits of the Rest.** When you finish the rest, you gain the following benefits:\n\n**Spend [Hit Point Dice](srd:rule/hit-point-dice).** You can spend one or more of your Hit Point Dice to regain [Hit Points](srd:rule/hit-points). For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You can decide to spend an additional Hit Point Die after each roll.\n\n**Special Feature.** Some features are recharged by a Short Rest. If you have such a feature, it recharges in the way specified in its description.\n\n**Interrupting the Rest.** A Short Rest is stopped by the following interruptions:\n\n- Rolling [Initiative](srd:rule/initiative)\n- Casting a spell other than a cantrip\n- Taking any damage\n\nAn interrupted Short Rest confers no benefits.",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/tremorsense",
+      "name": "Tremorsense",
+      "text": "A creature with Tremorsense can pinpoint the location of creatures and moving objects within a specific range, provided that the creature with Tremorsense and anything it is detecting are both in contact with the same surface (such as the ground, a wall, or a ceiling) or the same liquid. Tremorsense can’t detect creatures or objects in the air, and it doesn’t count as a form of sight.",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    },
+    {
+      "id": "srd:rule/versatile",
+      "name": "Versatile",
+      "text": "A Versatile weapon can be used with one or two hands. A damage value in parentheses appears with the property. The weapon deals that damage when used with two hands to make a melee attack.",
+      "details": {
+        "kind": "rule"
+      },
+      "isFullyAutomated": true
+    }
+  ]
+}

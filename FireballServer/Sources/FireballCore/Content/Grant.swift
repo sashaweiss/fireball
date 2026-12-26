@@ -2,7 +2,7 @@ import Foundation
 
 /// Something an entry gives a character. An item's grants apply while it's
 /// equipped, and attuned if it needs that.
-struct LeveledGrant: Codable, Sendable {
+struct LeveledGrant: Codable, Equatable, Sendable {
     /// The level this starts at: in the class the entry came from, or the
     /// character's level if it didn't come from one. Nil means always.
     var level: Int?
@@ -26,7 +26,7 @@ struct LeveledGrant: Codable, Sendable {
 }
 
 /// Written as an object with a `type`, alongside the value's own fields.
-enum Grant: Codable, Sendable {
+enum Grant: Codable, Equatable, Sendable {
     case modifier(Modifier)
     case proficiency(Proficiency)
     case expertise(Proficiency)
@@ -109,7 +109,7 @@ enum Grant: Codable, Sendable {
 
 // MARK: - Modifiers and resources
 
-struct Modifier: Codable, Sendable {
+struct Modifier: Codable, Equatable, Sendable {
     enum Operation: String, Codable, Sendable {
         case add
         /// Raises the stat to the amount, if it's lower.
@@ -123,8 +123,8 @@ struct Modifier: Codable, Sendable {
 }
 
 /// A pool of uses that actions spend and rests restore.
-struct Resource: Codable, Sendable {
-    struct Recovery: Codable, Sendable {
+struct Resource: Codable, Equatable, Sendable {
+    struct Recovery: Codable, Equatable, Sendable {
         enum Trigger: String, Codable, Sendable {
             case shortRest
             case longRest
@@ -146,7 +146,7 @@ struct Resource: Codable, Sendable {
 
 /// Something to do from the sheet. Attacks with weapons don't need one; they
 /// come from the weapon's own fields.
-struct Action: Codable, Sendable {
+struct Action: Codable, Equatable, Sendable {
     enum Activation: String, Codable, Sendable {
         case action
         case bonusAction
@@ -155,12 +155,12 @@ struct Action: Codable, Sendable {
         case minutes
     }
 
-    struct Cost: Codable, Sendable {
+    struct Cost: Codable, Equatable, Sendable {
         var resource: PartReference
         var amount: Formula
     }
 
-    struct Attack: Codable, Sendable {
+    struct Attack: Codable, Equatable, Sendable {
         enum Kind: String, Codable, Sendable {
             case weapon
             case spell
@@ -170,7 +170,7 @@ struct Action: Codable, Sendable {
         var range: AttackRange
     }
 
-    struct Save: Codable, Sendable {
+    struct Save: Codable, Equatable, Sendable {
         enum SuccessEffect: String, Codable, Sendable {
             case none
             case half
@@ -181,14 +181,14 @@ struct Action: Codable, Sendable {
         var damageOnSuccess: SuccessEffect
     }
 
-    struct Damage: Codable, Sendable {
+    struct Damage: Codable, Equatable, Sendable {
         var amount: Formula
         var type: DamageType
         /// Added for each spell slot level above the spell's own.
         var perSlotLevel: Formula?
     }
 
-    struct Healing: Codable, Sendable {
+    struct Healing: Codable, Equatable, Sendable {
         var amount: Formula
         var perSlotLevel: Formula?
     }
@@ -219,14 +219,14 @@ struct Action: Codable, Sendable {
 
 /// A decision the player makes. The answer is `count` strings, whatever the
 /// choice is from.
-struct Choice: Codable, Sendable {
+struct Choice: Codable, Equatable, Sendable {
     let id: PartID
     var name: String
     var count: Formula
     var from: ChoiceSource
 }
 
-enum ChoiceSource: Codable, Sendable {
+enum ChoiceSource: Codable, Equatable, Sendable {
     /// Grants the chosen entries. Answered with entry IDs.
     case entries(EntryFilter)
     /// Answered with proficiencies.
@@ -239,23 +239,23 @@ enum ChoiceSource: Codable, Sendable {
     case options([Option])
 
     /// Entries from any pack that match, so homebrew can join existing lists.
-    struct EntryFilter: Codable, Sendable {
+    struct EntryFilter: Codable, Equatable, Sendable {
         var kind: Details.Kind
         var tag: String?
     }
 
-    struct AbilityScores: Codable, Sendable {
+    struct AbilityScores: Codable, Equatable, Sendable {
         var abilities: [Ability]
         var maximumEach: Int
     }
 
-    struct WeaponFilter: Codable, Sendable {
+    struct WeaponFilter: Codable, Equatable, Sendable {
         var categories: [WeaponCategory]
         /// Nil allows both.
         var range: AttackRange?
     }
 
-    struct Option: Codable, Sendable {
+    struct Option: Codable, Equatable, Sendable {
         let id: PartID
         var name: String
         var grants: [LeveledGrant]

@@ -2,7 +2,7 @@ import Foundation
 
 /// What an entry is, with the fields specific to that kind. Written as an
 /// object with a `kind`, alongside the value's own fields.
-enum Details: Codable, Sendable {
+enum Details: Codable, Equatable, Sendable {
     case characterClass(CharacterClass)
     case subclass(Subclass)
     case species(Species)
@@ -85,14 +85,14 @@ enum Details: Codable, Sendable {
 // MARK: - Character options
 
 /// Features and proficiencies are grants, not fields.
-struct CharacterClass: Codable, Sendable {
+struct CharacterClass: Codable, Equatable, Sendable {
     /// Sides of the Hit Point Die.
     var hitDie: Int
     var primaryAbilities: [Ability]
     var spellcastingAbility: Ability?
 }
 
-struct Subclass: Codable, Sendable {
+struct Subclass: Codable, Equatable, Sendable {
     let characterClass: EntryID
 
     private enum CodingKeys: String, CodingKey {
@@ -100,7 +100,7 @@ struct Subclass: Codable, Sendable {
     }
 }
 
-struct Species: Codable, Sendable {
+struct Species: Codable, Equatable, Sendable {
     enum Size: String, Codable, Sendable {
         case small
         case medium
@@ -115,7 +115,7 @@ struct Species: Codable, Sendable {
 // MARK: - Items
 
 /// The fields every item has.
-struct Item: Codable, Sendable {
+struct Item: Codable, Equatable, Sendable {
     enum Rarity: String, Codable, Sendable {
         case common
         case uncommon
@@ -141,7 +141,7 @@ struct Item: Codable, Sendable {
     }
 }
 
-struct Weapon: Codable, Sendable {
+struct Weapon: Codable, Equatable, Sendable {
     enum Property: String, Codable, Sendable {
         case ammunition
         case finesse
@@ -153,13 +153,13 @@ struct Weapon: Codable, Sendable {
         case twoHanded
     }
 
-    struct Damage: Codable, Sendable {
+    struct Damage: Codable, Equatable, Sendable {
         var amount: Formula
         var type: DamageType
     }
 
     /// In feet.
-    struct Distance: Codable, Sendable {
+    struct Distance: Codable, Equatable, Sendable {
         var normal: Int
         var long: Int
     }
@@ -192,7 +192,7 @@ struct Weapon: Codable, Sendable {
     }
 }
 
-struct Armor: Codable, Sendable {
+struct Armor: Codable, Equatable, Sendable {
     var item: Item
     /// Also decides how much Dexterity adds.
     var category: ArmorCategory
@@ -217,7 +217,7 @@ struct Armor: Codable, Sendable {
 
 /// What casting does is an action in the entry's grants. Class spell lists are
 /// tags, such as `wizard-spell`.
-struct Spell: Codable, Sendable {
+struct Spell: Codable, Equatable, Sendable {
     enum School: String, Codable, Sendable {
         case abjuration
         case conjuration

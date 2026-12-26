@@ -1,7 +1,7 @@
 import Foundation
 
 /// A set of rules content: the SRD, or someone's homebrew.
-struct Pack: Codable, Sendable {
+struct Pack: Codable, Equatable, Sendable {
     static let currentSchemaVersion = 1
 
     let schemaVersion: Int
@@ -16,7 +16,7 @@ struct Pack: Codable, Sendable {
 }
 
 /// One piece of rules content, such as an item, a class, or a feature.
-struct Entry: Codable, Sendable {
+struct Entry: Codable, Equatable, Sendable {
     let id: EntryID
     var name: String
     /// Markdown. Links to other entries use their IDs as the target.
@@ -44,7 +44,7 @@ struct Entry: Codable, Sendable {
 
 /// A value that changes with level, like a column in a class table. Formulas
 /// read it with `scale(id)`.
-struct Scaling: Codable, Sendable {
+struct Scaling: Codable, Equatable, Sendable {
     let id: PartID
     var name: String
     /// Keyed by the level each value starts at. Levels count as they do for

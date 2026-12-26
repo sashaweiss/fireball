@@ -1,6 +1,6 @@
 import Foundation
 
-struct ContentIssue: Equatable, Sendable, CustomStringConvertible {
+struct ContentIssue: Codable, Equatable, Sendable, CustomStringConvertible {
     /// The field, such as `entries[3].grants[0].amount`.
     let path: String
     let message: String
@@ -19,20 +19,32 @@ enum PackReader {
         let schemaVersion: Int
     }
 
-    /// Reads and validates a pack, which may refer to `otherEntries` from packs
-    /// already loaded. Throws a `ContentError` if anything is wrong.
+    /// Reads and validates a pack, which may refer to `otherEntries` from
+    /// other packs. Throws a `ContentError` if anything is wrong.
     static func read(data: Data, otherEntries: [EntryID: Entry] = [:]) throws -> Pack {
+        let pack = try parse(Pack.self, data: data)
+        let issues = ContentValidator.issues(pack: pack, otherEntries: otherEntries)
+        guard issues.isEmpty else { throw ContentError(issues: issues) }
+        return pack
+    }
+
+    /// Reads a file with a `schemaVersion`, without checking references.
+    static func parse<T: Codable>(_ type: T.Type, data: Data) throws -> T {
         let version = try decode(Version.self, data: data).schemaVersion
         guard version == Pack.currentSchemaVersion else {
             throw ContentError(issues: [
                 ContentIssue(path: "schemaVersion", message: "unsupported version \(version)"),
             ])
         }
-        let pack = try decode(Pack.self, data: data)
-        let issues = try unknownFields(data: data, pack: pack)
-            + ContentValidator.issues(pack: pack, otherEntries: otherEntries)
+        return try decodeStrictly(type, data: data)
+    }
+
+    /// Decodes a value, and rejects fields it doesn't have.
+    static func decodeStrictly<T: Codable>(_ type: T.Type, data: Data) throws -> T {
+        let value = try decode(type, data: data)
+        let issues = try unknownFields(data: data, value: value)
         guard issues.isEmpty else { throw ContentError(issues: issues) }
-        return pack
+        return value
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
@@ -68,11 +80,11 @@ enum PackReader {
     // MARK: - Unknown fields
 
     /// Fields that decoding ignored, such as a misspelled optional one: those
-    /// that don't survive encoding the pack again. Also catches any value that
+    /// that don't survive encoding the value again. Also catches any value that
     /// would be saved differently.
-    private static func unknownFields(data: Data, pack: Pack) throws -> [ContentIssue] {
+    private static func unknownFields(data: Data, value: some Encodable) throws -> [ContentIssue] {
         let written = try JSONSerialization.jsonObject(with: data)
-        let kept = try JSONSerialization.jsonObject(with: JSONEncoder().encode(pack))
+        let kept = try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
         return unknownFields(written: written, kept: kept, path: "")
     }
 

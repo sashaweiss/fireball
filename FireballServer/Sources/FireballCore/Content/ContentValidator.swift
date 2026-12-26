@@ -24,6 +24,17 @@ struct ContentValidator {
         return duplicates + validator.issues
     }
 
+    /// Issues with one entry, with paths relative to it.
+    static func issues(entry: Entry, otherEntries: [EntryID: Entry]) -> [ContentIssue] {
+        var entries = otherEntries
+        entries[entry.id] = entry
+        var validator = ContentValidator(entries: entries)
+        validator.check(entry: entry, path: "")
+        return validator.issues.map {
+            ContentIssue(path: String($0.path.drop { $0 == "." }), message: $0.message)
+        }
+    }
+
     private mutating func report(_ path: String, _ message: String) {
         issues.append(ContentIssue(path: path, message: message))
     }
@@ -33,7 +44,7 @@ struct ContentValidator {
     private mutating func check(entry: Entry, path: String) {
         check(name: entry.name, path: path)
         check(links: entry.text, path: "\(path).text")
-        check(details: entry.details, path: "\(path).details")
+        check(details: entry.details, entry: entry, path: "\(path).details")
 
         var partIDs: Set<PartID> = []
         for (index, scaling) in entry.scaling.enumerated() {
@@ -52,7 +63,7 @@ struct ContentValidator {
         if grantsItself(entry.id) { report("\(path).grants", "grants itself") }
     }
 
-    private mutating func check(details: Details, path: String) {
+    private mutating func check(details: Details, entry: Entry, path: String) {
         switch details {
         case .characterClass(let characterClass):
             if characterClass.hitDie < 1 { report("\(path).hitDie", "must be positive") }
@@ -68,6 +79,8 @@ struct ContentValidator {
             if let mastery = weapon.mastery {
                 check(reference: mastery, kind: .rule, path: "\(path).mastery")
             }
+            check(formula: weapon.damage.amount, entry: entry, path: "\(path).damage.amount")
+            check(formula: weapon.versatileDamage, entry: entry, path: "\(path).versatileDamage")
         case .spell(let spell):
             if !(0...9).contains(spell.level) { report("\(path).level", "must be 0 to 9") }
         case .background, .feat, .feature, .armor, .gear, .rule:

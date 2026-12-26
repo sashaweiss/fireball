@@ -3,13 +3,6 @@ import Testing
 @testable import FireballCore
 
 struct ContentTests {
-    private func fixture(_ name: String) throws -> Data {
-        let url = try #require(
-            Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"),
-        )
-        return try Data(contentsOf: url)
-    }
-
     private func entries(_ pack: Pack) -> [EntryID: Entry] {
         Dictionary(uniqueKeysWithValues: pack.entries.map { ($0.id, $0) })
     }
