@@ -9,7 +9,7 @@ SCRATCH :=
 test:
 	swift test --package-path FireballServer \
 		$(if $(SCRATCH),--scratch-path "$(SCRATCH)")
-	node --check FireballServer/Sources/FireballCore/public/app.js
+	node --test tests/*.test.mjs
 
 format:
 	swiftformat .

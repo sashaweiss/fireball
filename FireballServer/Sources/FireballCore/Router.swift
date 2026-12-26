@@ -6,6 +6,13 @@ let uiFiles: [String: Data] = [
     "index.html": Data(PackageResources.index_html),
     "style.css": Data(PackageResources.style_css),
     "app.js": Data(PackageResources.app_js),
+    "api.js": Data(PackageResources.api_js),
+    "characters.js": Data(PackageResources.characters_js),
+    "dice.js": Data(PackageResources.dice_js),
+    "dom.js": Data(PackageResources.dom_js),
+    "markdown.js": Data(PackageResources.markdown_js),
+    "sheet.js": Data(PackageResources.sheet_js),
+    "tray.js": Data(PackageResources.tray_js),
     "favicon.svg": Data(PackageResources.favicon_svg),
 ]
 
@@ -21,28 +28,64 @@ struct Hello: Codable {
     let fireball: String
 }
 
-public struct Router: Sendable {
-    private let version: String
+struct CharacterSummary: Encodable {
+    let id: UUID
+    let name: String
+    let description: String
+}
 
-    public init(version: String) {
+struct EntryResponse: Encodable {
+    let entry: Entry
+    let pack: String?
+}
+
+public struct Router: Sendable {
+    private struct NewCharacter: Codable {
+        let name: String
+    }
+
+    private let version: String
+    private let characters: CharacterStore
+    private let content: ContentStore
+
+    /// Keeps characters and homebrew in `directory`.
+    public init(version: String, directory: URL) {
         self.version = version
+        characters = CharacterStore(directory: directory)
+        content = ContentStore(directory: directory)
     }
 
     func handle(_ request: Request) async -> Response {
         if let denial = LocalGuard.denial(request: request) { return denial }
-        switch (request.method, request.path) {
-        case ("GET", "/api/hello"):
-            return .json(Hello(fireball: version))
-        case ("GET", "/"):
-            return file(name: "index.html")
-        case ("GET", let path):
-            return file(name: String(path.dropFirst()))
-        default:
-            return .error("unsupported method", status: 405)
+        let path = request.path.split(separator: "/").map { String($0) }
+        do {
+            if path.first == "api" {
+                return try await api(request, path: Array(path.dropFirst()))
+            }
+            guard request.method == "GET" else {
+                return .error("unsupported method", status: 405)
+            }
+            return file(path: path)
+        } catch let error as CharacterError {
+            switch error {
+            case .notFound: return .error(error.description, status: 404)
+            case .alreadyExists: return .error(error.description, status: 409)
+            }
+        } catch let error as CharacterChange.Rejection {
+            return .error(error.description, status: 400)
+        } catch let error as ContentError {
+            return .error(error.description, status: 400)
+        } catch {
+            return .error("\(error)", status: 500)
         }
     }
 
-    private func file(name: String) -> Response {
+    /// Pages are drawn by the browser, so they all get the same file.
+    private func file(path: [String]) -> Response {
+        let name = switch path.first {
+        case nil, "characters": "index.html"
+        default: path.joined(separator: "/")
+        }
         guard let body = uiFiles[name] else {
             return .error("not found", status: 404)
         }
@@ -51,5 +94,76 @@ public struct Router: Sendable {
             contentType: contentTypes[fileExtension] ?? "application/octet-stream",
             body: body,
         )
+    }
+
+    // MARK: - API
+
+    private func api(_ request: Request, path: [String]) async throws -> Response {
+        let id = path.count > 1 ? UUID(uuidString: path[1]) : nil
+        switch (request.method, path.first, path.count) {
+        case ("GET", "hello", 1):
+            return .json(Hello(fireball: version))
+        case ("GET", "characters", 1):
+            let content = await content.content()
+            return .json(await characters.all().map { summary(character: $0, content: content) })
+        case ("POST", "characters", 1):
+            let name = try StrictJSON.decode(NewCharacter.self, data: request.body).name
+            var character = PlayerCharacter(name: name)
+            let profile = try CharacterChange(name: "profile", data: request.body)
+            try await profile?.apply(to: &character, content: content.content())
+            try await characters.add(character)
+            return .json(await sheet(character), status: 201)
+        case ("GET", "characters", 2):
+            guard let id else { throw CharacterError.notFound }
+            return .json(await sheet(try await characters.character(id: id)))
+        case ("DELETE", "characters", 2):
+            guard let id else { throw CharacterError.notFound }
+            try await characters.delete(id: id)
+            return .json(["ok": true])
+        case ("GET", "characters", 3) where path[2] == "file":
+            guard let id else { throw CharacterError.notFound }
+            return .json(try await characters.character(id: id))
+        case ("POST", "characters", 3):
+            guard let id else { throw CharacterError.notFound }
+            guard let change = try CharacterChange(name: path[2], data: request.body) else {
+                return .error("not found", status: 404)
+            }
+            let content = await content.content()
+            let character = try await characters.update(id: id) {
+                try change.apply(to: &$0, content: content)
+            }
+            return .json(Sheet.derive(character: character, content: content))
+        case ("GET", "entries", 2...):
+            // IDs can contain slashes.
+            return await entry(id: path.dropFirst().joined(separator: "/"))
+        default:
+            return .error("not found", status: 404)
+        }
+    }
+
+    private func sheet(_ character: PlayerCharacter) async -> Sheet {
+        await Sheet.derive(character: character, content: content.content())
+    }
+
+    private func summary(character: PlayerCharacter, content: Content) -> CharacterSummary {
+        let species = character.species.flatMap { content.entries[$0]?.name }
+        let classes = character.classes.map {
+            "\(content.entries[$0.id]?.name ?? $0.id.string) \($0.level)"
+        }
+        return CharacterSummary(
+            id: character.id,
+            name: character.name,
+            description: ([species].compactMap { $0 } + [classes.joined(separator: " / ")])
+                .joined(separator: " "),
+        )
+    }
+
+    private func entry(id: String) async -> Response {
+        let content = await content.content()
+        guard let id = try? EntryID(string: id), let entry = content.entries[id] else {
+            return .error("not found", status: 404)
+        }
+        let pack = content.packs.first { $0.entries.contains { $0.id == id } }
+        return .json(EntryResponse(entry: entry, pack: pack?.name))
     }
 }

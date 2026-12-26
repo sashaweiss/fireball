@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Only same-origin (the local server) is allowed. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Fireball</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<main>
-  <h1>Fireball</h1>
-  <p>Character sheets go here.</p>
-  <p id="version" class="muted"></p>
-</main>
-<script src="/app.js"></script>
+<nav class="topbar">
+  <a class="wordmark" href="/">Fireball</a>
+</nav>
+<main></main>
+<script type="module" src="/app.js"></script>
 </body>
 </html>

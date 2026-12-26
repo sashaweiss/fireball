@@ -1,0 +1,218 @@
+import Foundation
+import Testing
+@testable import FireballCore
+
+/// Goes through the router, as the browser does.
+struct CharacterAPITests {
+    private let directory: TemporaryDirectory
+    private let router: Router
+    private let fighter: PlayerCharacter
+
+    init() async throws {
+        directory = try TemporaryDirectory()
+        router = Router(version: "9.9.9", directory: directory.url)
+        fighter = try exampleFighter()
+        try await CharacterStore(directory: directory.url).add(fighter)
+        try directory.write(fixture("homebrew"), path: "packs/tides.json")
+    }
+
+    private func send(_ method: String, _ uri: String, _ body: String = "") async -> Response {
+        await router.handle(Request(
+            method: method,
+            uri: "/api/\(uri)",
+            headers: ["host": "localhost"],
+            body: Data(body.utf8),
+        ))
+    }
+
+    /// Makes a change that should work, and returns the new sheet.
+    private func change(_ name: String, _ body: String) async throws -> [String: Any] {
+        let response = await send("POST", "characters/\(fighter.id)/\(name)", body)
+        let text = String(decoding: response.body, as: UTF8.self)
+        try #require(response.status == 200, "\(name) \(body): \(text)")
+        return try #require(JSONSerialization.jsonObject(with: response.body) as? [String: Any])
+    }
+
+    private func rejects(_ name: String, _ body: String) async -> Bool {
+        let before = try? await CharacterStore(directory: directory.url).character(id: fighter.id)
+        let response = await send("POST", "characters/\(fighter.id)/\(name)", body)
+        let after = try? await CharacterStore(directory: directory.url).character(id: fighter.id)
+        return response.status == 400 && before == after
+    }
+
+    private func hitPoints(_ sheet: [String: Any]) -> [Int] {
+        let values = sheet["hitPoints"] as? [String: Any]
+        return [values?["current"] as? Int ?? -1, values?["temporary"] as? Int ?? -1]
+    }
+
+    private func used(_ sheet: [String: Any], _ name: String) -> Int? {
+        let resources = sheet["resources"] as? [[String: Any]]
+        return resources?.first { $0["name"] as? String == name }?["used"] as? Int
+    }
+
+    private func total(_ sheet: [String: Any], _ key: String) -> Int? {
+        (sheet[key] as? [String: Any])?["total"] as? Int
+    }
+
+    private func item(_ index: Int) -> String { fighter.inventory[index].id.uuidString }
+
+    // MARK: - Characters
+
+    @Test
+    func createsListsAndDeletes() async throws {
+        let created = await send("POST", "characters", #"{"name": "Ada"}"#)
+        #expect(created.status == 201)
+        let list = String(decoding: await send("GET", "characters").body, as: UTF8.self)
+        #expect(list.contains(#""description":"Dwarf Fighter 1""#) && list.contains("Ada"))
+        #expect(await send("POST", "characters", #"{"name": " "}"#).status == 400)
+        #expect(await send("DELETE", "characters/\(fighter.id)").status == 200)
+        #expect(await send("GET", "characters/\(fighter.id)").status == 404)
+        #expect(await send("GET", "characters/nope").status == 404)
+        #expect(await send("POST", "characters/\(UUID())/equip", "{}").status == 400)
+    }
+
+    @Test
+    func servesEntries() async {
+        #expect(await send("GET", "entries/srd:rule/short-rest").status == 200)
+        #expect(await send("GET", "entries/srd:nope").status == 404)
+    }
+
+    // MARK: - Equipment
+
+    @Test
+    func equips() async throws {
+        let bare = try await change("equip", #"{"item": "\#(item(1))", "isEquipped": false}"#)
+        #expect(total(bare, "armorClass") == 17)
+        let shielded = try await change("equip", #"{"item": "\#(item(1))", "isEquipped": true}"#)
+        #expect(total(shielded, "armorClass") == 19)
+
+        // A second shield or suit of armor has to wait.
+        for entry in ["srd:armor/shield", "srd:armor/chain-mail"] {
+            let sheet = try await change("add-item", #"{"item": "\#(entry)", "quantity": 1}"#)
+            let added = (sheet["inventory"] as? [[String: Any]])?.last?["id"] as? String ?? ""
+            #expect(await rejects("equip", #"{"item": "\#(added)", "isEquipped": true}"#))
+        }
+        #expect(await rejects("equip", #"{"item": "\#(UUID())", "isEquipped": true}"#))
+    }
+
+    @Test
+    func attunesToThreeItemsAtMost() async throws {
+        let glaive = "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a04"
+        for index in 0..<4 {
+            let sheet = try await change("add-item", #"{"item": "\#(glaive)", "quantity": 1}"#)
+            let added = (sheet["inventory"] as? [[String: Any]])?.last?["id"] as? String ?? ""
+            let body = #"{"item": "\#(added)", "isAttuned": true}"#
+            if index < 3 {
+                _ = try await change("attune", body)
+            } else {
+                #expect(await rejects("attune", body))
+            }
+        }
+        #expect(await rejects("attune", #"{"item": "\#(item(0))", "isAttuned": true}"#))
+    }
+
+    @Test
+    func changesQuantities() async throws {
+        let more = try await change("quantity", #"{"item": "\#(item(2))", "quantity": 3}"#)
+        #expect((more["inventory"] as? [[String: Any]])?[2]["quantity"] as? Int == 3)
+        let gone = try await change("quantity", #"{"item": "\#(item(2))", "quantity": 0}"#)
+        #expect((gone["inventory"] as? [Any])?.count == 2)
+        #expect(await rejects("quantity", #"{"item": "\#(item(0))", "quantity": -1}"#))
+        #expect(await rejects("add-item", #"{"item": "srd:feat/defense", "quantity": 1}"#))
+        #expect(await rejects("add-item", #"{"item": "srd:armor/shield", "quantity": 0}"#))
+    }
+
+    // MARK: - Hit points, resources, and rests
+
+    @Test
+    func damageUsesTemporaryHitPointsFirst() async throws {
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "temporary", "amount": 5}"#)) == [13, 5])
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "damage", "amount": 8}"#)) == [10, 0])
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "healing", "amount": 99}"#)) == [13, 0])
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "damage", "amount": 99}"#)) == [0, 0])
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "healing", "amount": 1}"#)) == [1, 0])
+        #expect(await rejects("hit-points", #"{"kind": "damage", "amount": -1}"#))
+        #expect(await rejects("hit-points", #"{"kind": "damage"}"#))
+    }
+
+    @Test
+    func secondWindAndRests() async throws {
+        let use = #"{"action": "srd:feature/second-wind#heal", "healing": 4}"#
+        _ = try await change("hit-points", #"{"kind": "damage", "amount": 10}"#)
+        #expect(hitPoints(try await change("use", use)) == [7, 0])
+        #expect(used(try await change("use", use), "Second Wind") == 2)
+        #expect(await rejects("use", use))
+
+        // A Short Rest restores one, and spends Hit Point Dice.
+        let rest = #"{"kind": "short", "hitDice": {"srd:class/fighter": 1}, "healing": 1}"#
+        let rested = try await change("rest", rest)
+        #expect(used(rested, "Second Wind") == 1)
+        #expect(hitPoints(rested) == [12, 0])
+        #expect(await rejects("rest", rest))
+
+        // A Long Rest restores everything.
+        let slept = try await change("rest", #"{"kind": "long"}"#)
+        #expect(used(slept, "Second Wind") == 0)
+        #expect(hitPoints(slept) == [13, 0])
+        let classes = slept["classes"] as? [[String: Any]]
+        #expect(classes?.first?["hitDiceUsed"] as? Int == 0)
+
+        _ = try await change("hit-points", #"{"kind": "damage", "amount": 99}"#)
+        #expect(await rejects("rest", #"{"kind": "long"}"#))
+    }
+
+    @Test
+    func setsResources() async throws {
+        let id = "srd:feature/stonecunning#uses"
+        let sheet = try await change("resource", #"{"resource": "\#(id)", "used": 2}"#)
+        #expect(used(sheet, "Stonecunning") == 2)
+        #expect(await rejects("resource", #"{"resource": "\#(id)", "used": 3}"#))
+        #expect(await rejects("resource", #"{"resource": "srd:x#y", "used": 1}"#))
+        #expect(await rejects("use", #"{"action": "srd:feature/stonecunning#sense"}"#))
+    }
+
+    // MARK: - Choices and profile
+
+    @Test
+    func changesProfileAndAnswers() async throws {
+        let profile = #"{"name": "Bo", "classes": [{"id": "srd:class/fighter", "level": 4}]}"#
+        let sheet = try await change("profile", profile)
+        #expect(sheet["name"] as? String == "Bo" && sheet["level"] as? Int == 4)
+        for body in [
+            #"{"name": ""}"#,
+            #"{"species": "srd:class/fighter"}"#,
+            #"{"copper": -1}"#,
+            #"{"classes": [{"id": "srd:class/fighter", "level": 21}]}"#,
+            #"{"nmae": "x"}"#,
+            #"{"baseAbilities": {"str": 10}}"#,
+        ] {
+            #expect(await rejects("profile", body), "\(body)")
+        }
+
+        let cleared = try await change(
+            "answer",
+            #"{"choice": "srd:feature/fighting-style#style", "answer": []}"#,
+        )
+        #expect(total(cleared, "armorClass") == 18)
+    }
+
+    @Test
+    func setsOwnGrants() async throws {
+        let grant = #"{"type": "modifier", "stat": "speed", "operation": "add", "amount": "10"}"#
+        #expect(total(try await change("grants", #"{"grants": [\#(grant)]}"#), "speed") == 40)
+        let broken = grant.replacingOccurrences(of: "10", with: "scale(x)")
+        #expect(await rejects("grants", #"{"grants": [\#(broken)]}"#))
+    }
+
+    @Test
+    func survivesRestart() async throws {
+        _ = try await change("hit-points", #"{"kind": "damage", "amount": 3}"#)
+        let restarted = Router(version: "9.9.9", directory: directory.url)
+        let response = await restarted.handle(Request(
+            method: "GET",
+            uri: "/api/characters/\(fighter.id)",
+            headers: ["host": "localhost"],
+        ))
+        #expect(String(decoding: response.body, as: UTF8.self).contains(#""current":10"#))
+    }
+}

@@ -66,7 +66,10 @@ public enum App {
     private static func bind(port: Int, version: String, verbose: Bool) async throws -> Server {
         Logger.verbose = verbose
         do {
-            return try await Server(handler: Router(version: version), port: port)
+            return try await Server(
+                handler: Router(version: version, directory: directory),
+                port: port,
+            )
         } catch {
             if let running = await probe(port: port) {
                 throw ExitError("error: fireball \(running) is already running on port \(port)")

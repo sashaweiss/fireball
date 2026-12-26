@@ -8,7 +8,7 @@ import FoundationNetworking
 struct ServerTests {
     @Test
     func servesOverLoopback() async throws {
-        let router = Router(version: "9.9.9")
+        let router = Router(version: "9.9.9", directory: try TemporaryDirectory().url)
         let server = try await Server(handler: router, port: 0)
         await #expect(throws: Server.BindError.self) {
             try await Server(handler: router, port: server.port)

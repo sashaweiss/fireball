@@ -3,7 +3,13 @@ import Testing
 @testable import FireballCore
 
 struct RouterTests {
-    private let router = Router(version: "9.9.9")
+    private let directory: TemporaryDirectory
+    private let router: Router
+
+    init() throws {
+        directory = try TemporaryDirectory()
+        router = Router(version: "9.9.9", directory: directory.url)
+    }
 
     private func handle(
         method: String = "GET",

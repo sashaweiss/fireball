@@ -9,6 +9,8 @@ final class Server: Sendable {
     typealias Connection =
         NIOAsyncChannel<HTTPServerRequestPart, HTTPServerResponsePart>
 
+    private static let maximumBodySize = 20 * 1024 * 1024
+
     let handler: Router
     let port: Int
     private let channel: any Channel
@@ -89,6 +91,10 @@ final class Server: Sendable {
                             )
                         {
                             body.append(contentsOf: bytes)
+                            guard body.count <= maximumBodySize else {
+                                Logger.warn("closed connection: request too large")
+                                return
+                            }
                         }
                     case .end:
                         guard let request = head else { continue }
