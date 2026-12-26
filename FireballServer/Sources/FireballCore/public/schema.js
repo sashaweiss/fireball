@@ -170,7 +170,7 @@ const conditions = field("conditions", "Only while", checks(
 
 export const grant = union("type", {
   modifier: {
-    label: "Change a number",
+    label: "Change a number, such as Armor Class or an ability score",
     fields: [
       field("stat", "Number", stat),
       field("operation", "Change", select(named({ add: "Add or subtract", atLeast: "Raise to at least", set: "Set to" })), {
@@ -182,7 +182,7 @@ export const grant = union("type", {
     ],
   },
   abilityIncrease: {
-    label: "Race's ability score increase",
+    label: "Ability score increase",
     fields: [
       id, field("amount", "Amount", integer, { initial: 1 }),
       optional("ability", "Usually goes to", select(abilities), { hint: "The player can move it. Leave empty if they always pick" }),
@@ -251,7 +251,7 @@ export const grant = union("type", {
     ],
   },
   resource: {
-    label: "Limited uses",
+    label: "Limited uses, such as charges or points",
     fields: [
       id, name,
       field("maximum", "Maximum", formula, { hint: formulaHint, initial: "1" }),
@@ -270,9 +270,9 @@ export const grant = union("type", {
       )),
     ],
   },
-  action: { label: "Action", fields: action },
+  action: { label: "Action, such as an attack or healing", fields: action },
   effect: {
-    label: "Effect that can be on or off",
+    label: "Effect that can be on or off, such as Rage",
     fields: [id, name, field("grants", "While it's on", list(() => grant, "benefit")),
       field("isForOthers", "Only for other creatures", flag, {
         hint: "Such as Bane. Using it doesn't affect the character, but they can add it if someone else uses it on them",
@@ -293,7 +293,7 @@ export const grant = union("type", {
     ],
   },
   entry: {
-    label: "A feature, feat, or prepared spell",
+    label: "Something that already exists: a feature, feat, or prepared spell",
     fields: [field("entry", "Entry", entry("feature", "feat", "spell"))],
   },
   choice: {
@@ -306,6 +306,36 @@ export const grant = union("type", {
     ],
   },
 }, common);
+
+// The grants to pick from, sorted by what they're for. `group` is one kind of
+// proficiency.
+const menu = [
+  ["Numbers and rolls", "modifier", "rollMode", "rollBonus"],
+  ["Proficiencies and languages",
+    { type: "proficiency", group: "skill", label: "Skill proficiency" }, { type: "proficiency", group: "tool", label: "Tool proficiency" },
+    { type: "proficiency", group: "language", label: "Language" },
+    { type: "proficiency", group: "weapon", label: "Weapon proficiency" }, { type: "proficiency", group: "armor", label: "Armor proficiency" },
+    { type: "proficiency", group: "savingThrow", label: "Saving throw proficiency" },
+    { type: "choice", from: "proficiencies", label: "Player's choice of skills, tools, or languages" }, "expertise"],
+  ["Things to do", "action", "resource", "effect"],
+  ["Spells", "spell", { type: "choice", from: "entries", kind: "spell", label: "Player's choice of spells" }, "spellList"],
+  ["Attacks", "hitDamage", "unarmedStrike", "weaponAbility"],
+  ["Defenses", "resistance", "immunity", "conditionImmunity"],
+  ["Features and choices", "choice", "entry", "abilityIncrease"],
+];
+const raceKinds = ["race", "subrace"];
+grant.menu = ({ kind }) => menu.map(([label, ...items]) => ({
+  label, items: items.map((x) => (typeof x === "string" ? { type: x, label: grant.cases[x].label } : x))
+    .filter((x) => x.type !== "abilityIncrease" || raceKinds.includes(kind)),
+}));
+
+// What an item from the menu starts as.
+export function blankGrant({ type, from, kind }) {
+  const value = blankCase(grant, type);
+  if (from) value.from = blankCase(choiceSource, from);
+  if (kind) value.from.kind = kind;
+  return value;
+}
 
 const option = object(id, name, field("grants", "What it gives", list(() => grant, "benefit")));
 

@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { openEntry } from "./entry.js";
 import { renderMarkdown } from "./markdown.js";
 import { pick } from "./picker.js";
-import { blank, blankCase, title } from "./schema.js";
+import { blank, blankCase, blankGrant, title } from "./schema.js";
 
 let lastID = 0;
 
@@ -229,10 +229,10 @@ export class Form {
     return own ? own.name : this.catalog.name(value);
   }
 
-  async search(title, from, onPick) {
+  async search(title, from, onPick, rest = {}) {
     // There might be new entries, but the old ones will do.
     await this.catalog.refresh().catch(() => {});
-    pick(title, { from, choices: this.catalog.choices(from, this.parts()), onPick });
+    pick(title, { from, choices: this.catalog.choices(from, this.parts()), onPick, ...rest });
   }
 
   pick(type, value, set, attributes, label, optional) {
@@ -259,12 +259,15 @@ export class Form {
 
   picks(type, values, label) {
     const element = h("div", { class: "row" });
-    const add = h("button", { type: "button", "aria-label": `Add to ${label}`, onclick: () => this.search(label, type.from, (choice) => {
-      if (!values.includes(choice.value)) values.push(choice.value);
+    const append = (choices) => {
+      values.push(...choices.map((x) => x.value).filter((x) => !values.includes(x)));
       render();
       this.changed();
       add.focus();
-    }) }, "Add…");
+    };
+    const add = h("button", {
+      type: "button", "aria-label": `Add to ${label}`, onclick: () => this.search(label, type.from, (x) => append([x]), { onPickAll: append }),
+    }, "Add…");
     const render = () => element.replaceChildren(...values.map((value) => h("span", { class: "chip" }, this.name(type.from, value),
       h("button", { type: "button", class: "plain", "aria-label": `Remove ${this.name(type.from, value)}`, onclick: () => {
         values.splice(values.indexOf(value), 1);
@@ -321,13 +324,18 @@ export class Form {
       this.changed();
       items.lastElementChild.querySelector(".fields input, .fields select, .fields button, .fields textarea")?.focus();
     };
+    const menu = item.is === "union" ? item.menu(this.context) : [];
     const add = item.is === "union"
       ? h("select", { "aria-label": `Add a ${type.noun}`, onchange: () => {
-        const name = add.value;
+        const choice = menu.flatMap((x) => x.items)[Number(add.value)];
         add.value = "";
-        if (name) append(blankCase(item, name));
+        if (!choice) return;
+        const value = blankGrant(choice);
+        if (!choice.group) return append(value);
+        // Goes straight to picking which one.
+        this.search(choice.label, { source: "proficiencies" }, (x) => append(Object.assign(value, { proficiency: x.value })), { group: choice.group });
       } }, h("option", { value: "" }, `Add a ${type.noun}…`),
-      Object.entries(item.cases).map(([name, x]) => h("option", { value: name }, x.label)))
+      menu.map((x) => h("optgroup", { label: x.label }, x.items.map((y) => h("option", { value: menu.flatMap((z) => z.items).indexOf(y) }, y.label)))))
       : h("button", { type: "button", onclick: () => append(blank(item)) }, `Add ${/^[aeiou]/.test(type.noun) ? "an" : "a"} ${type.noun}`);
     render();
     return h("div", { class: "list" }, items, add);

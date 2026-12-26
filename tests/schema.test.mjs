@@ -50,6 +50,11 @@ test("every kind and grant can start blank", () => {
   }
 });
 
+test("the menu has every grant", () => {
+  const types = grant.menu({ kind: "race" }).flatMap((x) => x.items).map((x) => x.type);
+  assert.deepEqual([...new Set(types)].sort(), Object.keys(grant.cases).sort());
+});
+
 test("parts get unique IDs from their names, once", () => {
   const entry = { id: "", name: "Entry", grants: [
     { type: "resource", id: "", name: "Fire Pool" }, { type: "resource", id: "", name: "Fire pool!" },

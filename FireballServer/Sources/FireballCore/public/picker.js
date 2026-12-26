@@ -71,44 +71,82 @@ export class Catalog {
   }
 }
 
-// Things that aren't listed but can be picked anyway, by typing them.
-function custom(from, search) {
-  if (!search || !from) return [];
-  switch (from.source) {
-    case "tags": return [{ value: search.toLowerCase().replace(/\s+/g, "-"), name: search, note: "New tag" }];
-    case "proficiencies":
-      return ["tool", "language"].map((kind) => ({ value: `${kind}.${search}`, name: search, note: `New ${kind}` }));
-    case "pools": return [{ value: search.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name: search, note: "New shared uses" }];
-    case "languages": return [{ value: `language.${search}`, name: search, note: "New language" }];
+const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const newLanguage = { noun: "language", make: (name) => `language.${name}` };
+const newTool = { noun: "tool", make: (name) => `tool.${name}` };
+
+// What can be made up on the spot, by where the choices are from.
+function creatable(from, group) {
+  switch (from?.source) {
+    case "tags": return [{ noun: "tag", make: (name) => slug(name) }];
+    case "pools": return [{ noun: "shared uses", make: (name) => slug(name) }];
+    case "languages": return [newLanguage];
+    case "proficiencies": return { language: [newLanguage], tool: [newTool] }[group] ?? (group ? [] : [newTool, newLanguage]);
     default: return [];
   }
 }
 
-// Asks for one of `choices()`, and calls `onPick` with it.
-export function pick(title, { from, choices, onPick }) {
+const proficiencyGroups = [
+  ["", "All"], ["skill", "Skills"], ["tool", "Tools"], ["language", "Languages"], ["weapon", "Weapons"], ["armor", "Armor"], ["savingThrow", "Saving throws"],
+];
+
+// Asks for one of `choices()`, and calls `onPick` with it. With `onPickAll`, the
+// player can also take everything that's shown. `group` only shows one kind of
+// proficiency.
+export function pick(title, { from, choices, group: only, onPick, onPickAll }) {
+  let group = only ?? "";
   showDialog(title, (close) => {
     const search = h("input", { type: "search", "aria-label": "Search", placeholder: "Search", autocomplete: "off" });
     const results = h("ul", { class: "results" });
-    const count = h("p", { class: "muted small", role: "status" });
+    const count = h("p", { class: "muted small grow", role: "status" });
+    const all = h("button", { type: "button", onclick: () => { close(); onPickAll(matches); } });
+    const adding = h("div", { class: "row new-choices" });
     let shown = [];
+    let matches = [];
     const choose = (choice) => { close(); onPick(choice); };
     const render = () => {
       const text = search.value.trim();
-      const matches = find(choices, text);
+      matches = find(choices.filter((x) => !group || x.value.startsWith(`${group}.`)), text);
       const isListed = matches.some((x) => x.name.toLowerCase() === text.toLowerCase());
-      shown = [...matches.slice(0, limit), ...(isListed ? [] : custom(from, text))];
+      const created = text && !isListed ? creatable(from, group) : [];
+      shown = [...matches.slice(0, limit), ...created.map(({ noun, make }) => ({ value: make(text), name: text, note: `New ${noun}` })).filter((x) => x.value)];
       results.replaceChildren(...shown.map((choice) => h("li", {},
         h("button", { type: "button", onclick: () => choose(choice) },
           h("span", { class: "grow" }, choice.name), choice.note && h("span", { class: "muted small" }, choice.note)))));
       count.textContent = matches.length > limit ? `${matches.length - limit} more. Search to narrow them down.`
         : shown.length ? "" : "Nothing found.";
+      all.hidden = !onPickAll || !(group || text) || matches.length < 2;
+      all.textContent = `Add all ${matches.length}`;
     };
+    const renderAdding = () => adding.replaceChildren(...creatable(from, group).map(({ noun, make }) => h("button", {
+      type: "button", onclick: () => {
+        const input = h("input", { type: "text", "aria-label": `Name of the new ${noun}`, placeholder: `Name of the new ${noun}`, autocomplete: "off" });
+        const add = () => {
+          const name = input.value.trim();
+          if (name && make(name)) choose({ value: make(name), name });
+          else input.focus();
+        };
+        input.addEventListener("keydown", (event) => { if (event.key === "Enter") add(); });
+        adding.replaceChildren(input, h("button", { type: "button", class: "primary", onclick: add }, "Add"));
+        input.focus();
+      },
+    }, `New ${noun}…`)));
+    const groups = from?.source === "proficiencies" && only === undefined && h("div", { class: "row groups", role: "group", "aria-label": "Kind" },
+      proficiencyGroups.map(([value, name]) => h("button", {
+        type: "button", value, "aria-pressed": String(value === group), onclick: () => {
+          group = value;
+          for (const button of groups.children) button.setAttribute("aria-pressed", String(button.value === group));
+          render();
+          renderAdding();
+        },
+      }, name)));
     search.addEventListener("input", render);
     search.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && search.value.trim() && shown.length) choose(shown[0]);
     });
     render();
-    return [search, results, count];
+    renderAdding();
+    return [search, groups, results, h("div", { class: "row" }, count, all), adding];
   });
 }
 

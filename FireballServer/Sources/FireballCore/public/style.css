@@ -700,6 +700,12 @@ dialog > header button.plain:hover { background: var(--soft); }
 
 .over { color: var(--bad); font-weight: 600; }
 
+.groups { gap: var(--space-1); margin-top: var(--space-2); }
+.groups button { min-height: 28px; padding: 0 10px; font-size: var(--size-small); }
+.groups button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); }
+.new-choices:not(:empty) { margin-top: var(--space-2); }
+.new-choices input { flex: 1; }
+
 /* Dice */
 
 .tray {
