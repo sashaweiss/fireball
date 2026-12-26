@@ -326,11 +326,26 @@ struct WeaponAbility: Codable, Equatable, Sendable {
         var category: WeaponCategory?
         var range: AttackRange?
         var property: Weapon.Property?
+        /// None of these.
+        var excludedProperties: [Weapon.Property]
+        /// Such as `Shortsword`, which magic versions of it match too.
+        var name: String?
 
-        func matches(_ weapon: Weapon) -> Bool {
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            category = try container.decodeIfPresent(WeaponCategory.self, forKey: .category)
+            range = try container.decodeIfPresent(AttackRange.self, forKey: .range)
+            property = try container.decodeIfPresent(Weapon.Property.self, forKey: .property)
+            excludedProperties = try container.decodeList(.excludedProperties)
+            name = try container.decodeIfPresent(String.self, forKey: .name)
+        }
+
+        func matches(_ weapon: Weapon, name weaponName: String) -> Bool {
             (category == nil || weapon.category == category)
                 && (range == nil || weapon.range == range)
                 && property.map { weapon.properties.contains($0) } != false
+                && !excludedProperties.contains { weapon.properties.contains($0) }
+                && (name == nil || name == weaponName)
         }
     }
 

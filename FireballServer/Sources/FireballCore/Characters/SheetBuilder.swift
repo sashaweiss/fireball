@@ -666,8 +666,13 @@ struct SheetBuilder {
         return (active.size ?? race.sizes.first) == .small
     }
 
+    /// Such as `Longsword`, even for a magic one.
+    private func baseName(item: CarriedItem, weapon: Weapon) -> String {
+        weapon.baseWeapon ?? content.entries[item.baseID]?.name ?? item.name
+    }
+
     private func isProficient(item: CarriedItem, weapon: Weapon) -> Bool {
-        let name = weapon.baseWeapon ?? content.entries[item.baseID]?.name ?? item.name
+        let name = baseName(item: item, weapon: weapon)
         if
             proficiencies.contains(.weapon(weapon.category))
             || proficiencies.contains(.namedWeapon(name)) { return true }
@@ -695,10 +700,11 @@ struct SheetBuilder {
             }
         }
         var damage = damage.evaluate(context: context(owner: owner))
+        let name = baseName(item: item, weapon: weapon)
         for (grant, owner) in active.grants {
             guard
                 case .weaponAbility(let grant) = grant,
-                grant.weapons.isEmpty || grant.weapons.contains(where: { $0.matches(weapon) }),
+                grant.weapons.isEmpty || grant.weapons.contains(where: { $0.matches(weapon, name: name) }),
                 grant.conditions.allSatisfy({ applies($0) })
             else { continue }
             for option in grant.abilities where modifiers[option] ?? 0 > modifiers[ability] ?? 0 {

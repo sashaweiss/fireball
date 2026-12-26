@@ -1449,51 +1449,73 @@
     },
     {
      "type": "choice",
-     "id": "artisans-tools",
-     "name": "Artisan’s Tools",
+     "id": "tool",
+     "name": "Artisan’s Tools or Musical Instrument",
      "count": "1",
      "from": {
-      "type": "proficiencies",
-      "proficiencies": [
-       "tool.Alchemist’s Supplies",
-       "tool.Brewer’s Supplies",
-       "tool.Calligrapher’s Supplies",
-       "tool.Carpenter’s Tools",
-       "tool.Cartographer’s Tools",
-       "tool.Cobbler’s Tools",
-       "tool.Cook’s Utensils",
-       "tool.Glassblower’s Tools",
-       "tool.Jeweler’s Tools",
-       "tool.Leatherworker’s Tools",
-       "tool.Mason’s Tools",
-       "tool.Painter’s Supplies",
-       "tool.Potter’s Tools",
-       "tool.Smith’s Tools",
-       "tool.Tinker’s Tools",
-       "tool.Weaver’s Tools",
-       "tool.Woodcarver’s Tools"
-      ]
-     },
-     "classUse": "first"
-    },
-    {
-     "type": "choice",
-     "id": "instruments",
-     "name": "Musical Instruments",
-     "count": "1",
-     "from": {
-      "type": "proficiencies",
-      "proficiencies": [
-       "tool.Bagpipes",
-       "tool.Drum",
-       "tool.Dulcimer",
-       "tool.Flute",
-       "tool.Horn",
-       "tool.Lute",
-       "tool.Lyre",
-       "tool.Pan Flute",
-       "tool.Shawm",
-       "tool.Viol"
+      "type": "options",
+      "options": [
+       {
+        "id": "artisans-tools",
+        "name": "Artisan’s Tools",
+        "grants": [
+         {
+          "type": "choice",
+          "id": "artisans-tools-pick",
+          "name": "Artisan’s Tools",
+          "count": "1",
+          "from": {
+           "type": "proficiencies",
+           "proficiencies": [
+            "tool.Alchemist’s Supplies",
+            "tool.Brewer’s Supplies",
+            "tool.Calligrapher’s Supplies",
+            "tool.Carpenter’s Tools",
+            "tool.Cartographer’s Tools",
+            "tool.Cobbler’s Tools",
+            "tool.Cook’s Utensils",
+            "tool.Glassblower’s Tools",
+            "tool.Jeweler’s Tools",
+            "tool.Leatherworker’s Tools",
+            "tool.Mason’s Tools",
+            "tool.Painter’s Supplies",
+            "tool.Potter’s Tools",
+            "tool.Smith’s Tools",
+            "tool.Tinker’s Tools",
+            "tool.Weaver’s Tools",
+            "tool.Woodcarver’s Tools"
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "id": "musical-instruments",
+        "name": "Musical Instruments",
+        "grants": [
+         {
+          "type": "choice",
+          "id": "instruments-pick",
+          "name": "Musical Instruments",
+          "count": "1",
+          "from": {
+           "type": "proficiencies",
+           "proficiencies": [
+            "tool.Bagpipes",
+            "tool.Drum",
+            "tool.Dulcimer",
+            "tool.Flute",
+            "tool.Horn",
+            "tool.Lute",
+            "tool.Lyre",
+            "tool.Pan Flute",
+            "tool.Shawm",
+            "tool.Viol"
+           ]
+          }
+         }
+        ]
+       }
       ]
      },
      "classUse": "first"
@@ -4798,7 +4820,7 @@
   {
    "id": "srd:feature/ascendant-step",
    "name": "Ascendant Step",
-   "text": "*Prerequisite:\n\nYou can cast [levitate](srd:spell/levitate) on yourself at will, without expending a spell slot or material components.",
+   "text": "*Prerequisite: 9th level Warlock*\n\nYou can cast [levitate](srd:spell/levitate) on yourself at will, without expending a spell slot or material components.",
    "details": {
     "kind": "feature"
    },
@@ -5764,7 +5786,7 @@
   {
    "id": "srd:feature/bewitching-whispers",
    "name": "Bewitching Whispers",
-   "text": "*Prerequisite:\n\nYou can cast [compulsion](srd:spell/compulsion) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
+   "text": "*Prerequisite: 7th level Warlock*\n\nYou can cast [compulsion](srd:spell/compulsion) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
    "details": {
     "kind": "feature"
    },
@@ -5796,7 +5818,7 @@
     }
    ],
    "minimumLevel": 7,
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/blessed-healer",
@@ -5963,7 +5985,7 @@
   {
    "id": "srd:feature/chains-of-carceri",
    "name": "Chains of Carceri",
-   "text": "*Prerequisite:\n\nYou can cast [hold monster](srd:spell/hold-monster) at will—targeting a celestial, fiend, or elemental—without expending a spell slot or material components. You must finish a long rest before you can use this invocation on the same creature again.",
+   "text": "*Prerequisite: Pact of the Chain, 15th level Warlock*\n\nYou can cast [hold monster](srd:spell/hold-monster) at will—targeting a celestial, fiend, or elemental—without expending a spell slot or material components. You must finish a long rest before you can use this invocation on the same creature again.",
    "details": {
     "kind": "feature"
    },
@@ -5972,26 +5994,9 @@
    ],
    "grants": [
     {
-     "type": "resource",
-     "id": "use-hold-monster",
-     "name": "Chains of Carceri (Hold Monster)",
-     "maximum": "1",
-     "recovery": [
-      {
-       "on": "longRest"
-      }
-     ]
-    },
-    {
      "type": "spell",
      "id": "cast-hold-monster",
-     "spell": "srd:spell/hold-monster",
-     "costs": [
-      {
-       "resource": "use-hold-monster",
-       "amount": "1"
-      }
-     ]
+     "spell": "srd:spell/hold-monster"
     }
    ],
    "minimumLevel": 15,
@@ -6401,7 +6406,7 @@
   {
    "id": "srd:feature/cleric-spellcasting",
    "name": "Spellcasting",
-   "text": "As a conduit for divine power, you can cast cleric spells.\n\n***Cantrips.*** At 1st level, you know three cantrips of your choice from the cleric spell list. You learn additional cleric cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Cleric table.\n\n***Preparing and Casting Spells.*** The Sorcerer table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these spells, you must expend a slot of the spell’s level or higher. You regain all expended spell slots when you finish a long rest.\n\nYou prepare the list of cleric spells that are available for you to cast, choosing from the cleric spell list. When you do so, choose a number of cleric spells equal to your Wisdom modifier + your cleric level (minimum of one spell). The spells must be of a level for which you have spell slots.\n\nFor example, if you are a 3rd-level cleric, you have four 1st-level and two 2nd-level spell slots. With a Wisdom of 16, your list of prepared spells can include six spells of 1st or 2nd level, in any combination. If you prepare the 1st-level spell [cure wounds](srd:spell/cure-wounds), you can cast it using a 1st-level or 2nd-level slot. Casting the spell doesn’t remove it from your list of prepared spells.\n\nYou can change your list of prepared spells when you finish a long rest. Preparing a new list of cleric spells requires time spent in prayer and meditation: at least 1 minute per spell level for each spell on your list.\n\n***Spellcasting Ability.*** Wisdom is your spellcasting ability for your cleric spells. The power of your spells comes from your devotion to your deity. You use your Wisdom whenever a cleric spell refers to your spellcasting ability. In addition, you use your Wisdom modifier when setting the saving throw DC for a cleric spell you cast and when making an attack roll with one.\n\n**Spell save DC** = 8 + your Wisdom modifier + your Proficiency Bonus\n\n**Spell attack modifier** = your Wisdom modifier + your Proficiency Bonus\n\n***Ritual Casting.*** You can cast a cleric spell as a ritual if that spell has the ritual tag and you have the spell prepared.\n\n***Spellcasting Focus.*** You can use a holy symbol (see “Equipment”) as a spellcasting focus for your cleric spells.",
+   "text": "As a conduit for divine power, you can cast cleric spells.\n\n***Cantrips.*** At 1st level, you know three cantrips of your choice from the cleric spell list. You learn additional cleric cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Cleric table.\n\n***Preparing and Casting Spells.*** The Cleric table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these spells, you must expend a slot of the spell’s level or higher. You regain all expended spell slots when you finish a long rest.\n\nYou prepare the list of cleric spells that are available for you to cast, choosing from the cleric spell list. When you do so, choose a number of cleric spells equal to your Wisdom modifier + your cleric level (minimum of one spell). The spells must be of a level for which you have spell slots.\n\nFor example, if you are a 3rd-level cleric, you have four 1st-level and two 2nd-level spell slots. With a Wisdom of 16, your list of prepared spells can include six spells of 1st or 2nd level, in any combination. If you prepare the 1st-level spell [cure wounds](srd:spell/cure-wounds), you can cast it using a 1st-level or 2nd-level slot. Casting the spell doesn’t remove it from your list of prepared spells.\n\nYou can change your list of prepared spells when you finish a long rest. Preparing a new list of cleric spells requires time spent in prayer and meditation: at least 1 minute per spell level for each spell on your list.\n\n***Spellcasting Ability.*** Wisdom is your spellcasting ability for your cleric spells. The power of your spells comes from your devotion to your deity. You use your Wisdom whenever a cleric spell refers to your spellcasting ability. In addition, you use your Wisdom modifier when setting the saving throw DC for a cleric spell you cast and when making an attack roll with one.\n\n**Spell save DC** = 8 + your Wisdom modifier + your Proficiency Bonus\n\n**Spell attack modifier** = your Wisdom modifier + your Proficiency Bonus\n\n***Ritual Casting.*** You can cast a cleric spell as a ritual if that spell has the ritual tag and you have the spell prepared.\n\n***Spellcasting Focus.*** You can use a holy symbol (see “Equipment”) as a spellcasting focus for your cleric spells.",
    "details": {
     "kind": "feature"
    },
@@ -7835,7 +7840,7 @@
   {
    "id": "srd:feature/dreadful-word",
    "name": "Dreadful Word",
-   "text": "*Prerequisite:\n\nYou can cast [confusion](srd:spell/confusion) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
+   "text": "*Prerequisite: 7th level Warlock*\n\nYou can cast [confusion](srd:spell/confusion) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
    "details": {
     "kind": "feature"
    },
@@ -7867,7 +7872,7 @@
     }
    ],
    "minimumLevel": 7,
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/druid-ability-score-improvement",
@@ -8163,7 +8168,7 @@
   {
    "id": "srd:feature/druid-spellcasting",
    "name": "Spellcasting",
-   "text": "Drawing on the divine essence of nature itself, you can cast spells to shape that essence to your will.\n\n***Cantrips.*** At 1st level, you know two cantrips of your choice from the druid spell list. You learn additional druid cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Druid table.\n\n***Preparing and Casting Spells.*** The Bard table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these druid spells, you must expend a slot of the spell’s level or higher. You regain all expended spell slots when you finish a long rest.\n\nYou prepare the list of druid spells that are available for you to cast, choosing from the druid spell list. When you do so, choose a number of druid spells equal to your Wisdom modifier + your druid level (minimum of one spell). The spells must be of a level for which you have spell slots.\n\nFor example, if you are a 3rd-level druid, you have four 1st-level and two 2nd-level spell slots. With a Wisdom of 16, your list of prepared spells can include six spells of 1st or 2nd level, in any combination. If you prepare the 1st-level spell [cure wounds](srd:spell/cure-wounds), you can cast it using a 1st-level or 2nd-level slot. Casting the spell doesn’t remove it from your list of prepared spells.\n\nYou can also change your list of prepared spells when you finish a long rest. Preparing a new list of druid spells requires time spent in prayer and meditation: at least 1 minute per spell level for each spell on your list.\n\n***Spellcasting Ability.*** Wisdom is your spellcasting ability for your druid spells, since your magic draws upon your devotion and attunement to nature. You use your Wisdom whenever a spell refers to your spellcasting ability. In addition, you use your Wisdom modifier when setting the saving throw DC for a druid spell you cast and when making an attack roll with one.\n\n**Spell save DC** = 8 + your Wisdom modifier + your Proficiency Bonus\n\n**Spell attack modifier** = your Wisdom modifier + your Proficiency Bonus\n\n***Ritual Casting.*** You can cast a druid spell as a ritual if that spell has the ritual tag and you have the spell prepared.\n\n***Spellcasting Focus.*** You can use a druidic focus (see “Equipment”) as a spellcasting focus for your druid spells.",
+   "text": "Drawing on the divine essence of nature itself, you can cast spells to shape that essence to your will.\n\n***Cantrips.*** At 1st level, you know two cantrips of your choice from the druid spell list. You learn additional druid cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Druid table.\n\n***Preparing and Casting Spells.*** The Druid table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these druid spells, you must expend a slot of the spell’s level or higher. You regain all expended spell slots when you finish a long rest.\n\nYou prepare the list of druid spells that are available for you to cast, choosing from the druid spell list. When you do so, choose a number of druid spells equal to your Wisdom modifier + your druid level (minimum of one spell). The spells must be of a level for which you have spell slots.\n\nFor example, if you are a 3rd-level druid, you have four 1st-level and two 2nd-level spell slots. With a Wisdom of 16, your list of prepared spells can include six spells of 1st or 2nd level, in any combination. If you prepare the 1st-level spell [cure wounds](srd:spell/cure-wounds), you can cast it using a 1st-level or 2nd-level slot. Casting the spell doesn’t remove it from your list of prepared spells.\n\nYou can also change your list of prepared spells when you finish a long rest. Preparing a new list of druid spells requires time spent in prayer and meditation: at least 1 minute per spell level for each spell on your list.\n\n***Spellcasting Ability.*** Wisdom is your spellcasting ability for your druid spells, since your magic draws upon your devotion and attunement to nature. You use your Wisdom whenever a spell refers to your spellcasting ability. In addition, you use your Wisdom modifier when setting the saving throw DC for a druid spell you cast and when making an attack roll with one.\n\n**Spell save DC** = 8 + your Wisdom modifier + your Proficiency Bonus\n\n**Spell attack modifier** = your Wisdom modifier + your Proficiency Bonus\n\n***Ritual Casting.*** You can cast a druid spell as a ritual if that spell has the ritual tag and you have the spell prepared.\n\n***Spellcasting Focus.*** You can use a druidic focus (see “Equipment”) as a spellcasting focus for your druid spells.",
    "details": {
     "kind": "feature"
    },
@@ -8260,7 +8265,7 @@
   {
    "id": "srd:feature/druidic",
    "name": "Druidic",
-   "text": "You know Druidic, the secret language of druids. You can speak the language and use it to leave hidden messages. You and others who know this language automatically spot such a message. Others spot the message’s presence with a successful DC 15 Wisdom Weapons: check but can’t decipher it without magic.",
+   "text": "You know Druidic, the secret language of druids. You can speak the language and use it to leave hidden messages. You and others who know this language automatically spot such a message. Others spot the message’s presence with a successful DC 15 Wisdom (Perception) check but can’t decipher it without magic.",
    "details": {
     "kind": "feature"
    },
@@ -9043,7 +9048,7 @@
   {
    "id": "srd:feature/fighter-ability-score-improvement",
    "name": "Ability Score Improvement",
-   "text": "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can’t increase an ability score above 20 using this feature.",
+   "text": "When you reach 4th level, and again at 6th, 8th, 12th, 14th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can’t increase an ability score above 20 using this feature.",
    "details": {
     "kind": "feature"
    },
@@ -9539,7 +9544,7 @@
      "id": "use",
      "name": "Foe Slayer",
      "activation": "free",
-     "roll": "max(1, mod(wis))"
+     "roll": "mod(wis)"
     }
    ],
    "isFullyAutomated": true
@@ -10215,20 +10220,6 @@
           "type": "entry",
           "entry": "srd:spell/cone-of-cold",
           "level": 9
-         },
-         {
-          "type": "choice",
-          "id": "arctic-cantrip-1",
-          "name": "Druid Cantrip",
-          "count": "1",
-          "from": {
-           "type": "entries",
-           "kind": "spell",
-           "tags": [
-            "druid-spell"
-           ],
-           "maximumSpellLevel": "0"
-          }
          }
         ]
        },
@@ -10275,20 +10266,6 @@
           "type": "entry",
           "entry": "srd:spell/scrying",
           "level": 9
-         },
-         {
-          "type": "choice",
-          "id": "coast-cantrip-1",
-          "name": "Druid Cantrip",
-          "count": "1",
-          "from": {
-           "type": "entries",
-           "kind": "spell",
-           "tags": [
-            "druid-spell"
-           ],
-           "maximumSpellLevel": "0"
-          }
          }
         ]
        },
@@ -10335,20 +10312,6 @@
           "type": "entry",
           "entry": "srd:spell/wall-of-stone",
           "level": 9
-         },
-         {
-          "type": "choice",
-          "id": "desert-cantrip-1",
-          "name": "Druid Cantrip",
-          "count": "1",
-          "from": {
-           "type": "entries",
-           "kind": "spell",
-           "tags": [
-            "druid-spell"
-           ],
-           "maximumSpellLevel": "0"
-          }
          }
         ]
        },
@@ -10395,20 +10358,6 @@
           "type": "entry",
           "entry": "srd:spell/tree-stride",
           "level": 9
-         },
-         {
-          "type": "choice",
-          "id": "forest-cantrip-1",
-          "name": "Druid Cantrip",
-          "count": "1",
-          "from": {
-           "type": "entries",
-           "kind": "spell",
-           "tags": [
-            "druid-spell"
-           ],
-           "maximumSpellLevel": "0"
-          }
          }
         ]
        },
@@ -10455,20 +10404,6 @@
           "type": "entry",
           "entry": "srd:spell/insect-plague",
           "level": 9
-         },
-         {
-          "type": "choice",
-          "id": "grassland-cantrip-1",
-          "name": "Druid Cantrip",
-          "count": "1",
-          "from": {
-           "type": "entries",
-           "kind": "spell",
-           "tags": [
-            "druid-spell"
-           ],
-           "maximumSpellLevel": "0"
-          }
          }
         ]
        },
@@ -10515,20 +10450,6 @@
           "type": "entry",
           "entry": "srd:spell/wall-of-stone",
           "level": 9
-         },
-         {
-          "type": "choice",
-          "id": "mountain-cantrip-1",
-          "name": "Druid Cantrip",
-          "count": "1",
-          "from": {
-           "type": "entries",
-           "kind": "spell",
-           "tags": [
-            "druid-spell"
-           ],
-           "maximumSpellLevel": "0"
-          }
          }
         ]
        },
@@ -10575,20 +10496,6 @@
           "type": "entry",
           "entry": "srd:spell/scrying",
           "level": 9
-         },
-         {
-          "type": "choice",
-          "id": "swamp-cantrip-1",
-          "name": "Druid Cantrip",
-          "count": "1",
-          "from": {
-           "type": "entries",
-           "kind": "spell",
-           "tags": [
-            "druid-spell"
-           ],
-           "maximumSpellLevel": "0"
-          }
          }
         ]
        },
@@ -10635,20 +10542,6 @@
           "type": "entry",
           "entry": "srd:spell/insect-plague",
           "level": 9
-         },
-         {
-          "type": "choice",
-          "id": "underdark-cantrip-1",
-          "name": "Druid Cantrip",
-          "count": "1",
-          "from": {
-           "type": "entries",
-           "kind": "spell",
-           "tags": [
-            "druid-spell"
-           ],
-           "maximumSpellLevel": "0"
-          }
          }
         ]
        }
@@ -10762,7 +10655,7 @@
   {
    "id": "srd:feature/lifedrinker",
    "name": "Lifedrinker",
-   "text": "*Prerequisite:\n\nWhen you hit a creature with your pact weapon, the creature takes extra necrotic damage equal to your Charisma modifier (minimum 1).",
+   "text": "*Prerequisite: 12th level Warlock, Pact of the Blade*\n\nWhen you hit a creature with your pact weapon, the creature takes extra necrotic damage equal to your Charisma modifier (minimum 1).",
    "details": {
     "kind": "feature"
    },
@@ -10888,12 +10781,14 @@
      "weapons": [
       {
        "category": "simple",
-       "range": "melee"
+       "range": "melee",
+       "excludedProperties": [
+        "heavy",
+        "twoHanded"
+       ]
       },
       {
-       "category": "martial",
-       "range": "melee",
-       "property": "light"
+       "name": "Shortsword"
       }
      ],
      "abilities": [
@@ -10948,7 +10843,7 @@
   {
    "id": "srd:feature/master-of-myriad-forms",
    "name": "Master of Myriad Forms",
-   "text": "*Prerequisite:\n\nYou can cast [alter self](srd:spell/alter-self) at will, without expending a spell slot.",
+   "text": "*Prerequisite: 15th level Warlock*\n\nYou can cast [alter self](srd:spell/alter-self) at will, without expending a spell slot.",
    "details": {
     "kind": "feature"
    },
@@ -11038,7 +10933,7 @@
   {
    "id": "srd:feature/minions-of-chaos",
    "name": "Minions of Chaos",
-   "text": "*Prerequisite:\n\nYou can cast [conjure elemental](srd:spell/conjure-elemental) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
+   "text": "*Prerequisite: 9th level Warlock*\n\nYou can cast [conjure elemental](srd:spell/conjure-elemental) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
    "details": {
     "kind": "feature"
    },
@@ -11070,12 +10965,12 @@
     }
    ],
    "minimumLevel": 9,
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/mire-the-mind",
    "name": "Mire the Mind",
-   "text": "*Prerequisite:\n\nYou can cast [slow](srd:spell/slow) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
+   "text": "*Prerequisite: 5th level Warlock*\n\nYou can cast [slow](srd:spell/slow) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
    "details": {
     "kind": "feature"
    },
@@ -11107,7 +11002,7 @@
     }
    ],
    "minimumLevel": 5,
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/misty-visions",
@@ -11849,7 +11744,7 @@
   {
    "id": "srd:feature/one-with-shadows",
    "name": "One with Shadows",
-   "text": "*Prerequisite:\n\nWhen you are in an area of dim light or darkness, you can use your action to become [invisible](srd:rule/invisible) until you move or take an action or a reaction.",
+   "text": "*Prerequisite: 5th level Warlock*\n\nWhen you are in an area of dim light or darkness, you can use your action to become [invisible](srd:rule/invisible) until you move or take an action or a reaction.",
    "details": {
     "kind": "feature"
    },
@@ -11901,7 +11796,7 @@
   {
    "id": "srd:feature/otherworldly-leap",
    "name": "Otherworldly Leap",
-   "text": "*Prerequisite:\n\nYou can cast [jump](srd:spell/jump) on yourself at will, without expending a spell slot or material components.",
+   "text": "*Prerequisite: 9th level Warlock*\n\nYou can cast [jump](srd:spell/jump) on yourself at will, without expending a spell slot or material components.",
    "details": {
     "kind": "feature"
    },
@@ -13413,7 +13308,7 @@
   {
    "id": "srd:feature/rogue-ability-score-improvement",
    "name": "Ability Score Improvement",
-   "text": "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can’t increase an ability score above 20 using this feature.",
+   "text": "When you reach 4th level, and again at 8th, 10th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can’t increase an ability score above 20 using this feature.",
    "details": {
     "kind": "feature"
    },
@@ -13860,7 +13755,7 @@
   {
    "id": "srd:feature/sculptor-of-flesh",
    "name": "Sculptor of Flesh",
-   "text": "*Prerequisite:\n\nYou can cast [polymorph](srd:spell/polymorph) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
+   "text": "*Prerequisite: 7th level Warlock*\n\nYou can cast [polymorph](srd:spell/polymorph) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
    "details": {
     "kind": "feature"
    },
@@ -13892,7 +13787,7 @@
     }
    ],
    "minimumLevel": 7,
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/second-story-work",
@@ -13958,7 +13853,7 @@
   {
    "id": "srd:feature/sign-of-ill-omen",
    "name": "Sign of Ill Omen",
-   "text": "*Prerequisite:\n\nYou can cast [bestow curse](srd:spell/bestow-curse) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
+   "text": "*Prerequisite: 5th level Warlock*\n\nYou can cast [bestow curse](srd:spell/bestow-curse) once using a warlock spell slot. You can’t do so again until you finish a long rest.",
    "details": {
     "kind": "feature"
    },
@@ -13990,7 +13885,7 @@
     }
    ],
    "minimumLevel": 5,
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/signature-spells",
@@ -14903,7 +14798,7 @@
      ]
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": false
   },
   {
    "id": "srd:feature/thiefs-reflexes",
@@ -14932,7 +14827,7 @@
   {
    "id": "srd:feature/thirsting-blade",
    "name": "Thirsting Blade",
-   "text": "*Prerequisite:\n\nYou can attack with your pact weapon twice, instead of once, whenever you take the [Attack](srd:rule/attack) action on your turn.",
+   "text": "*Prerequisite: Pact of the Blade, 5th level Warlock*\n\nYou can attack with your pact weapon twice, instead of once, whenever you take the [Attack](srd:rule/attack) action on your turn.",
    "details": {
     "kind": "feature"
    },
@@ -15115,7 +15010,7 @@
   {
    "id": "srd:feature/visions-of-distant-realms",
    "name": "Visions of Distant Realms",
-   "text": "*Prerequisite:\n\nYou can cast [arcane eye](srd:spell/arcane-eye) at will, without expending a spell slot.",
+   "text": "*Prerequisite: 15th level Warlock*\n\nYou can cast [arcane eye](srd:spell/arcane-eye) at will, without expending a spell slot.",
    "details": {
     "kind": "feature"
    },
@@ -15460,7 +15355,7 @@
   {
    "id": "srd:feature/whispers-of-the-grave",
    "name": "Whispers of the Grave",
-   "text": "*Prerequisite:\n\nYou can cast [speak with dead](srd:spell/speak-with-dead) at will, without expending a spell slot.",
+   "text": "*Prerequisite: 9th level Warlock*\n\nYou can cast [speak with dead](srd:spell/speak-with-dead) at will, without expending a spell slot.",
    "details": {
     "kind": "feature"
    },
@@ -15564,7 +15459,7 @@
   {
    "id": "srd:feature/witch-sight",
    "name": "Witch Sight",
-   "text": "*Prerequisite:\n\nYou can see the true form of any shapechanger or creature concealed by illusion or transmutation magic while the creature is within 30 feet of you and within line of sight.",
+   "text": "*Prerequisite: 15th level Warlock*\n\nYou can see the true form of any shapechanger or creature concealed by illusion or transmutation magic while the creature is within 30 feet of you and within line of sight.",
    "details": {
     "kind": "feature"
    },
@@ -16932,8 +16827,7 @@
      "activation": "free",
      "save": {
       "ability": "dex",
-      "dc": "spellDC",
-      "isHalfOnSuccess": true
+      "dc": "spellDC"
      },
      "damage": [
       {
@@ -17527,7 +17421,7 @@
   {
    "id": "srd:spell/cloudkill",
    "name": "Cloudkill",
-   "text": "You create a 20-foot-radius sphere of poisonous, yellow-green fog centered on a point you choose within range. The fog spreads around corners. It lasts for the duration or until strong wind disperses the fog, ending the spell. Its area is heavily obscured.\n\nWhen a creature enters the spell’s area for the first time on a turn or starts its turn there, that creature must make a Constitution saving throw. The creature takes 5d8 poison damage on a failed save, or half as much damage on a successful one. Creatures are affected even if they hold their breath or don’t need to breathe.\n\nThe fog moves 10 feet away from you at the start of each of your turns, rolling along the surface of the ground. The vapors, being heavier than air, sink to the lowest level of the land, even pouring down openings.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 6th level or higher, the damage increases by 1d8 for each slot level above 5th.",
+   "text": "You create a 20-foot-radius sphere of poisonous, yellow-green fog centered on a point you choose within range. The fog spreads around corners. It lasts for the duration or until strong wind disperses the fog, ending the spell. Its area is heavily obscured.\n\nWhen a creature enters the spell’s area for the first time on a turn or starts its turn there, that creature must make a Constitution saving throw. The creature takes 5d8 poison damage on a failed save, or half as much damage on a successful one. Creatures are affected even if they hold their breath or don’t need to breathe.\n\nThe fog moves 10 feet away from you at the start of each of your turns, rolling along the surface of the ground. The vapors, being heavier than air, sink to the lowest level of the land, even pouring down openings.\n\n***At Higher Levels.*** When you cast this spell using a spell slot of 6th level or higher, the damage increases by 1d8 for each slot level above 5th.",
    "details": {
     "kind": "spell",
     "level": 5,
@@ -18784,8 +18678,7 @@
      "activation": "action",
      "save": {
       "ability": "dex",
-      "dc": "spellDC",
-      "isHalfOnSuccess": true
+      "dc": "spellDC"
      },
      "damage": [
       {
@@ -19098,8 +18991,7 @@
      "activation": "free",
      "save": {
       "ability": "wis",
-      "dc": "spellDC",
-      "isHalfOnSuccess": true
+      "dc": "spellDC"
      },
      "damage": [
       {
@@ -20224,7 +20116,8 @@
       },
       {
        "amount": "4d6",
-       "type": "fire"
+       "type": "fire",
+       "perExtra": "1d6"
       }
      ]
     }
@@ -20751,9 +20644,14 @@
      "activation": "minutes",
      "save": {
       "ability": "wis",
-      "dc": "spellDC",
-      "isHalfOnSuccess": true
-     },
+      "dc": "spellDC"
+     }
+    },
+    {
+     "type": "action",
+     "id": "disobey",
+     "name": "Geas: Acting Against It",
+     "activation": "free",
      "damage": [
       {
        "amount": "5d10",
@@ -21910,7 +21808,7 @@
   {
    "id": "srd:spell/incendiary-cloud",
    "name": "Incendiary Cloud",
-   "text": "A swirling cloud of smoke shot through with whitehot embers appears in a 20-foot-radius sphere centered on a point within range. The cloud spreads around corners and is heavily obscured. It lasts for the duration or until a wind of moderate or greater speed (at least 10 miles per hour) disperses it.\n\nWhen the cloud appears, each creature in it must make a Dexterity saving throw. A creature takes 10d8 fire damage on a failed save, or half as much damage on a successful one. A creature must also make this saving throw when it enters the spell’s area for the first time on a turn or ends its turn there.\n\nThe cloud moves 10 feet directly away from you in a direction that you choose at the start of each of your turns.",
+   "text": "A swirling cloud of smoke shot through with white-hot embers appears in a 20-foot-radius sphere centered on a point within range. The cloud spreads around corners and is heavily obscured. It lasts for the duration or until a wind of moderate or greater speed (at least 10 miles per hour) disperses it.\n\nWhen the cloud appears, each creature in it must make a Dexterity saving throw. A creature takes 10d8 fire damage on a failed save, or half as much damage on a successful one. A creature must also make this saving throw when it enters the spell’s area for the first time on a turn or ends its turn there.\n\nThe cloud moves 10 feet directly away from you in a direction that you choose at the start of each of your turns.",
    "details": {
     "kind": "spell",
     "level": 8,
@@ -23314,16 +23212,8 @@
      "activation": "action",
      "save": {
       "ability": "wis",
-      "dc": "spellDC",
-      "isHalfOnSuccess": true
-     },
-     "damage": [
-      {
-       "amount": "4d10",
-       "type": "psychic",
-       "perExtra": "1d10"
-      }
-     ]
+      "dc": "spellDC"
+     }
     },
     {
      "type": "action",
@@ -25663,7 +25553,7 @@
   {
    "id": "srd:spell/storm-of-vengeance",
    "name": "Storm of Vengeance",
-   "text": "A churning storm cloud forms, centered on a point you can see and spreading to a radius of 360 feet. Lightning flashes in the area, thunder booms, and strong winds roar. Each creature under the cloud (no more than 5,000 feet beneath the cloud) when it appears must make a Constitution saving throw. On a failed save, a creature takes 2d6 thunder damage and becomes [deafened](srd:rule/deafened) for 5 minutes.\n\nEach round you maintain [concentration](srd:rule/concentration) on this spell, the storm produces additional effects on your turn.\n\n**Round 2.** Acidic rain falls from the cloud. Each creature and object under the cloud takes 1d6 acid damage.\n\n**Round 3.** You call six bolts of lightning from the cloud to strike six creatures or objects of your choice beneath the cloud. A given creature or object can’t be struck by more than one bolt. A struck creature must make a Dexterity saving throw. The creature takes 10d6 lightning damage on a failed save, or half as much damage on a successful one.\n\n**Round 4.** Hailstones rain down from the cloud. Each creature under the cloud takes 2d6 bludgeoning damage.\n\nRound 5–10. Gusts and freezing rain assail the area under the cloud. The area becomes difficult terrain and is heavily obscured. Each creature there takes 1d6 cold damage. Ranged weapon attacks in the area are impossible. The wind and rain count as a severe distraction for the purposes of maintaining concentration on spells. Finally, gusts of strong wind (ranging from 20 to 50 miles per hour) automatically disperse fog, mists, and similar phenomena in the area, whether mundane or magical.",
+   "text": "A churning storm cloud forms, centered on a point you can see and spreading to a radius of 360 feet. Lightning flashes in the area, thunder booms, and strong winds roar. Each creature under the cloud (no more than 5,000 feet beneath the cloud) when it appears must make a Constitution saving throw. On a failed save, a creature takes 2d6 thunder damage and becomes [deafened](srd:rule/deafened) for 5 minutes.\n\nEach round you maintain [concentration](srd:rule/concentration) oncentration on this spell, the storm produces additional effects on your turn.\n\n***Round 2.*** Acidic rain falls from the cloud. Each creature and object under the cloud takes 1d6 acid damage.\n\n***Round 3.*** You call six bolts of lightning from the cloud to strike six creatures or objects of your choice beneath the cloud. A given creature or object can’t be struck by more than one bolt. A struck creature must make a Dexterity saving throw. The creature takes 10d6 lightning damage on a failed save, or half as much damage on a successful one.\n\n***Round 4.*** Hailstones rain down from the cloud. Each creature under the cloud takes 2d6 bludgeoning damage.\n\n***Round 5–10.*** Gusts and freezing rain assail the area under the cloud. The area becomes difficult terrain and is heavily obscured. Each creature there takes 1d6 cold damage. Ranged weapon attacks in the area are impossible. The wind and rain count as a severe distraction for the purposes of maintaining concentration on spells. Finally, gusts of strong wind (ranging from 20 to 50 miles per hour) automatically disperse fog, mists, and similar phenomena in the area, whether mundane or magical.",
    "details": {
     "kind": "spell",
     "level": 9,
@@ -27205,8 +27095,7 @@
      "activation": "action",
      "save": {
       "ability": "con",
-      "dc": "15",
-      "isHalfOnSuccess": true
+      "dc": "15"
      },
      "damage": [
       {
@@ -27323,7 +27212,7 @@
      "stat": "abilityScore.str",
      "operation": "add",
      "amount": "4",
-     "maximum": 20
+     "maximum": 30
     },
     {
      "type": "resource",
@@ -27355,7 +27244,13 @@
      "save": {
       "ability": "con",
       "dc": "17"
-     }
+     },
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ]
     }
    ],
    "isFullyAutomated": false
@@ -28252,7 +28147,8 @@
      "maximum": "10",
      "recovery": [
       {
-       "on": "dawn"
+       "on": "dawn",
+       "amount": "1d6 + 4"
       }
      ]
     },
@@ -28260,11 +28156,19 @@
      "type": "action",
      "id": "use-2",
      "name": "Staff of Striking",
-     "activation": "action",
+     "activation": "free",
      "costs": [
       {
        "resource": "charges",
-       "amount": "1"
+       "amount": "1",
+       "maximumAmount": "3"
+      }
+     ],
+     "damage": [
+      {
+       "amount": "1d6",
+       "type": "force",
+       "perExtra": "1d6"
       }
      ]
     }
@@ -28302,7 +28206,8 @@
      "maximum": "10",
      "recovery": [
       {
-       "on": "dawn"
+       "on": "dawn",
+       "amount": "1d6 + 4"
       }
      ]
     },
@@ -28964,7 +28869,8 @@
      "maximum": "3",
      "recovery": [
       {
-       "on": "dawn"
+       "on": "dawn",
+       "amount": "1d3"
       }
      ]
     },
@@ -32220,8 +32126,7 @@
      "activation": "action",
      "save": {
       "ability": "dex",
-      "dc": "13",
-      "isHalfOnSuccess": true
+      "dc": "13"
      },
      "damage": [
       {
@@ -34959,7 +34864,8 @@
      "maximum": "3",
      "recovery": [
       {
-       "on": "dawn"
+       "on": "dawn",
+       "amount": "1d3"
       }
      ]
     },
@@ -34995,8 +34901,7 @@
      "activation": "action",
      "save": {
       "ability": "str",
-      "dc": "13",
-      "isHalfOnSuccess": true
+      "dc": "13"
      },
      "damage": [
       {
@@ -36461,8 +36366,7 @@
      "type": "modifier",
      "stat": "abilityScore.con",
      "operation": "add",
-     "amount": "2",
-     "maximum": 20
+     "amount": "2"
     },
     {
      "type": "action",
@@ -36509,8 +36413,7 @@
      "type": "modifier",
      "stat": "abilityScore.str",
      "operation": "add",
-     "amount": "2",
-     "maximum": 20
+     "amount": "2"
     },
     {
      "type": "action",
@@ -36546,8 +36449,7 @@
      "type": "modifier",
      "stat": "abilityScore.dex",
      "operation": "add",
-     "amount": "2",
-     "maximum": 20
+     "amount": "2"
     },
     {
      "type": "action",
@@ -36868,7 +36770,8 @@
      "maximum": "7",
      "recovery": [
       {
-       "on": "dawn"
+       "on": "dawn",
+       "amount": "1d4 + 3"
       }
      ]
     },
@@ -37120,15 +37023,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "acid"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Acid Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "acid"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -37190,23 +37101,37 @@
    },
    "grants": [
     {
-     "type": "modifier",
-     "stat": "speed.climb",
-     "operation": "atLeast",
-     "amount": "speed"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Climbing",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "atLeast",
+       "amount": "speed"
+      },
+      {
+       "type": "rollMode",
+       "mode": "advantage",
+       "on": "skill.athletics",
+       "note": "to climb"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
     "potion"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": true
   },
   {
    "id": "srd:magic-item/potion-of-cloud-giant-strength",
@@ -37217,12 +37142,6 @@
     "rarity": "veryRare"
    },
    "grants": [
-    {
-     "type": "modifier",
-     "stat": "abilityScore.str",
-     "operation": "atLeast",
-     "amount": "27"
-    },
     {
      "type": "effect",
      "id": "cloud-giant-strength-effect",
@@ -37260,15 +37179,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "cold"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Cold Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "cold"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -37330,12 +37257,6 @@
    },
    "grants": [
     {
-     "type": "modifier",
-     "stat": "abilityScore.str",
-     "operation": "atLeast",
-     "amount": "25"
-    },
-    {
      "type": "effect",
      "id": "fire-giant-strength-effect",
      "name": "Fire Giant Strength",
@@ -37372,15 +37293,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "fire"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Fire Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "fire"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -37398,23 +37327,31 @@
    },
    "grants": [
     {
-     "type": "modifier",
-     "stat": "speed.fly",
-     "operation": "atLeast",
-     "amount": "speed"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Flying",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "atLeast",
+       "amount": "speed"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
     "potion"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": true
   },
   {
    "id": "srd:magic-item/potion-of-force-resistance",
@@ -37426,15 +37363,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "force"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Force Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "force"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -37452,12 +37397,6 @@
    },
    "grants": [
     {
-     "type": "modifier",
-     "stat": "abilityScore.str",
-     "operation": "atLeast",
-     "amount": "23"
-    },
-    {
      "type": "effect",
      "id": "frost-giant-strength-effect",
      "name": "Frost Giant Strength",
@@ -37466,7 +37405,7 @@
        "type": "modifier",
        "stat": "abilityScore.str",
        "operation": "atLeast",
-       "amount": "29"
+       "amount": "23"
       }
      ]
     },
@@ -37656,12 +37595,6 @@
    },
    "grants": [
     {
-     "type": "modifier",
-     "stat": "abilityScore.str",
-     "operation": "atLeast",
-     "amount": "21"
-    },
-    {
      "type": "effect",
      "id": "hill-giant-strength-effect",
      "name": "Hill Giant Strength",
@@ -37720,15 +37653,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "lightning"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Lightning Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "lightning"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -37768,15 +37709,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "necrotic"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Necrotic Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "necrotic"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -37832,15 +37781,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "poison"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Poison Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "poison"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -37858,15 +37815,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "psychic"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Psychic Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "psychic"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -37884,15 +37849,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "radiant"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Radiant Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "radiant"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -37951,12 +37924,6 @@
    },
    "grants": [
     {
-     "type": "modifier",
-     "stat": "abilityScore.str",
-     "operation": "atLeast",
-     "amount": "23"
-    },
-    {
      "type": "effect",
      "id": "stone-giant-strength-effect",
      "name": "Stone Giant Strength",
@@ -37992,12 +37959,6 @@
     "rarity": "legendary"
    },
    "grants": [
-    {
-     "type": "modifier",
-     "stat": "abilityScore.str",
-     "operation": "atLeast",
-     "amount": "29"
-    },
     {
      "type": "effect",
      "id": "storm-giant-strength-effect",
@@ -38085,15 +38046,23 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "thunder"
+     "type": "effect",
+     "id": "drunk",
+     "name": "Thunder Resistance",
+     "grants": [
+      {
+       "type": "resistance",
+       "damageType": "thunder"
+      }
+     ]
     },
     {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "drunk"
     }
    ],
    "tags": [
@@ -38188,16 +38157,6 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "lightning"
-    },
-    {
-     "type": "modifier",
-     "stat": "speed.fly",
-     "operation": "atLeast",
-     "amount": "speed"
-    },
-    {
      "type": "resource",
      "id": "charges",
      "name": "Charges",
@@ -38222,40 +38181,68 @@
      ]
     },
     {
-     "type": "spell",
-     "id": "chain-lightning",
-     "spell": "srd:spell/chain-lightning",
-     "dc": "17",
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "3"
-      }
-     ]
-    },
-    {
-     "type": "spell",
-     "id": "gust-of-wind",
-     "spell": "srd:spell/gust-of-wind",
-     "dc": "17",
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "2"
-      }
-     ]
-    },
-    {
-     "type": "spell",
-     "id": "wind-wall",
-     "spell": "srd:spell/wind-wall",
-     "dc": "17",
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "1"
-      }
-     ]
+     "type": "choice",
+     "id": "slain",
+     "name": "Helped Slay an Air Elemental",
+     "count": "1",
+     "isOptional": true,
+     "from": {
+      "type": "options",
+      "options": [
+       {
+        "id": "yes",
+        "name": "Yes, while attuned to the ring",
+        "grants": [
+         {
+          "type": "resistance",
+          "damageType": "lightning"
+         },
+         {
+          "type": "modifier",
+          "stat": "speed.fly",
+          "operation": "atLeast",
+          "amount": "speed"
+         },
+         {
+          "type": "spell",
+          "id": "chain-lightning",
+          "spell": "srd:spell/chain-lightning",
+          "dc": "17",
+          "costs": [
+           {
+            "resource": "charges",
+            "amount": "3"
+           }
+          ]
+         },
+         {
+          "type": "spell",
+          "id": "gust-of-wind",
+          "spell": "srd:spell/gust-of-wind",
+          "dc": "17",
+          "costs": [
+           {
+            "resource": "charges",
+            "amount": "2"
+           }
+          ]
+         },
+         {
+          "type": "spell",
+          "id": "wind-wall",
+          "spell": "srd:spell/wind-wall",
+          "dc": "17",
+          "costs": [
+           {
+            "resource": "charges",
+            "amount": "1"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
     }
    ],
    "tags": [
@@ -38395,10 +38382,6 @@
    },
    "grants": [
     {
-     "type": "resistance",
-     "damageType": "acid"
-    },
-    {
      "type": "resource",
      "id": "charges",
      "name": "Charges",
@@ -38423,40 +38406,62 @@
      ]
     },
     {
-     "type": "spell",
-     "id": "stone-shape",
-     "spell": "srd:spell/stone-shape",
-     "dc": "17",
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "2"
-      }
-     ]
-    },
-    {
-     "type": "spell",
-     "id": "stoneskin",
-     "spell": "srd:spell/stoneskin",
-     "dc": "17",
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "3"
-      }
-     ]
-    },
-    {
-     "type": "spell",
-     "id": "wall-of-stone",
-     "spell": "srd:spell/wall-of-stone",
-     "dc": "17",
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "3"
-      }
-     ]
+     "type": "choice",
+     "id": "slain",
+     "name": "Helped Slay an Earth Elemental",
+     "count": "1",
+     "isOptional": true,
+     "from": {
+      "type": "options",
+      "options": [
+       {
+        "id": "yes",
+        "name": "Yes, while attuned to the ring",
+        "grants": [
+         {
+          "type": "resistance",
+          "damageType": "acid"
+         },
+         {
+          "type": "spell",
+          "id": "stone-shape",
+          "spell": "srd:spell/stone-shape",
+          "dc": "17",
+          "costs": [
+           {
+            "resource": "charges",
+            "amount": "2"
+           }
+          ]
+         },
+         {
+          "type": "spell",
+          "id": "stoneskin",
+          "spell": "srd:spell/stoneskin",
+          "dc": "17",
+          "costs": [
+           {
+            "resource": "charges",
+            "amount": "3"
+           }
+          ]
+         },
+         {
+          "type": "spell",
+          "id": "wall-of-stone",
+          "spell": "srd:spell/wall-of-stone",
+          "dc": "17",
+          "costs": [
+           {
+            "resource": "charges",
+            "amount": "3"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
     }
    ],
    "tags": [
@@ -38557,40 +38562,62 @@
      ]
     },
     {
-     "type": "spell",
-     "id": "burning-hands",
-     "spell": "srd:spell/burning-hands",
-     "dc": "17",
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "1"
-      }
-     ]
-    },
-    {
-     "type": "spell",
-     "id": "fireball",
-     "spell": "srd:spell/fireball",
-     "dc": "17",
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "2"
-      }
-     ]
-    },
-    {
-     "type": "spell",
-     "id": "wall-of-fire",
-     "spell": "srd:spell/wall-of-fire",
-     "dc": "17",
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "3"
-      }
-     ]
+     "type": "choice",
+     "id": "slain",
+     "name": "Helped Slay a Fire Elemental",
+     "count": "1",
+     "isOptional": true,
+     "from": {
+      "type": "options",
+      "options": [
+       {
+        "id": "yes",
+        "name": "Yes, while attuned to the ring",
+        "grants": [
+         {
+          "type": "spell",
+          "id": "burning-hands",
+          "spell": "srd:spell/burning-hands",
+          "dc": "17",
+          "costs": [
+           {
+            "resource": "charges",
+            "amount": "1"
+           }
+          ]
+         },
+         {
+          "type": "spell",
+          "id": "fireball",
+          "spell": "srd:spell/fireball",
+          "dc": "17",
+          "costs": [
+           {
+            "resource": "charges",
+            "amount": "2"
+           }
+          ]
+         },
+         {
+          "type": "spell",
+          "id": "wall-of-fire",
+          "spell": "srd:spell/wall-of-fire",
+          "dc": "17",
+          "costs": [
+           {
+            "resource": "charges",
+            "amount": "3"
+           }
+          ]
+         },
+         {
+          "type": "immunity",
+          "damageType": "fire"
+         }
+        ]
+       }
+      ]
+     }
     }
    ],
    "tags": [
@@ -39969,8 +39996,7 @@
      "activation": "action",
      "save": {
       "ability": "dex",
-      "dc": "13",
-      "isHalfOnSuccess": true
+      "dc": "13"
      },
      "damage": [
       {
@@ -40069,41 +40095,41 @@
     },
     {
      "type": "action",
-     "id": "use",
+     "id": "fissure",
      "name": "Talisman of Pure Good",
      "activation": "action",
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ],
      "save": {
       "ability": "dex",
-      "dc": "20",
-      "isHalfOnSuccess": true
-     },
+      "dc": "20"
+     }
+    },
+    {
+     "type": "action",
+     "id": "touch-six",
+     "name": "Touched by Someone Neither Good nor Evil",
+     "activation": "free",
      "damage": [
       {
        "amount": "6d6",
        "type": "radiant"
       }
-     ],
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "1"
-      }
      ]
     },
     {
      "type": "action",
-     "id": "use-2",
-     "name": "Talisman of Pure Good",
-     "activation": "action",
+     "id": "touch-eight",
+     "name": "Touched by Someone Evil",
+     "activation": "free",
      "damage": [
       {
-       "amount": "8d6"
-      }
-     ],
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "1"
+       "amount": "8d6",
+       "type": "radiant"
       }
      ]
     }
@@ -40148,41 +40174,41 @@
     },
     {
      "type": "action",
-     "id": "use",
+     "id": "fissure",
      "name": "Talisman of Ultimate Evil",
      "activation": "action",
+     "costs": [
+      {
+       "resource": "charges",
+       "amount": "1"
+      }
+     ],
      "save": {
       "ability": "dex",
-      "dc": "20",
-      "isHalfOnSuccess": true
-     },
+      "dc": "20"
+     }
+    },
+    {
+     "type": "action",
+     "id": "touch-six",
+     "name": "Touched by Someone Neither Good nor Evil",
+     "activation": "free",
      "damage": [
       {
        "amount": "6d6",
        "type": "necrotic"
       }
-     ],
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "1"
-      }
      ]
     },
     {
      "type": "action",
-     "id": "use-2",
-     "name": "Talisman of Ultimate Evil",
-     "activation": "action",
+     "id": "touch-eight",
+     "name": "Touched by Someone Good",
+     "activation": "free",
      "damage": [
       {
-       "amount": "8d6"
-      }
-     ],
-     "costs": [
-      {
-       "resource": "charges",
-       "amount": "1"
+       "amount": "8d6",
+       "type": "necrotic"
       }
      ]
     }
@@ -40203,8 +40229,7 @@
      "type": "modifier",
      "stat": "abilityScore.int",
      "operation": "add",
-     "amount": "2",
-     "maximum": 20
+     "amount": "2"
     },
     {
      "type": "action",
@@ -40229,8 +40254,7 @@
      "type": "modifier",
      "stat": "abilityScore.cha",
      "operation": "add",
-     "amount": "2",
-     "maximum": 20
+     "amount": "2"
     },
     {
      "type": "action",
@@ -40255,8 +40279,7 @@
      "type": "modifier",
      "stat": "abilityScore.wis",
      "operation": "add",
-     "amount": "2",
-     "maximum": 20
+     "amount": "2"
     },
     {
      "type": "action",
@@ -41754,10 +41777,43 @@
    },
    "grants": [
     {
-     "type": "modifier",
-     "stat": "armorClass",
-     "operation": "add",
-     "amount": "1"
+     "type": "effect",
+     "id": "ac-1",
+     "name": "Defender: +1 to AC",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "armorClass",
+       "operation": "add",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "type": "effect",
+     "id": "ac-2",
+     "name": "Defender: +2 to AC",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "armorClass",
+       "operation": "add",
+       "amount": "2"
+      }
+     ]
+    },
+    {
+     "type": "effect",
+     "id": "ac-3",
+     "name": "Defender: +3 to AC",
+     "grants": [
+      {
+       "type": "modifier",
+       "stat": "armorClass",
+       "operation": "add",
+       "amount": "3"
+      }
+     ]
     }
    ],
    "isFullyAutomated": false

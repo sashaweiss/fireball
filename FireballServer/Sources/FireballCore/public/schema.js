@@ -240,6 +240,8 @@ export const grant = union("type", {
         optional("category", "Category", select(weaponCategories)),
         optional("range", "Range", select(ranges)),
         optional("property", "Property", select(weaponProperties)),
+        field("excludedProperties", "Without any of", checks(weaponProperties)),
+        optional("name", "Name", text, { hint: "Such as Shortsword, for that and magic ones" }),
       ), "kind of weapon"), { hint: "Leave empty for all weapons" }),
       field("abilities", "Can also use", checks(abilities)),
       optional("damage", "Can roll this for damage", formula),
