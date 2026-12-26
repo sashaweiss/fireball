@@ -49,7 +49,7 @@ export function watchPresses() {
 
 // Draws a page again, keeping the keyboard's place and what's open. Elements
 // say which they are with `data-key`, and what's next if they go away with
-// `data-next`.
+// `data-next`. Lists that scroll have a `data-scroll`.
 export function redraw(page, children) {
   waiting = isPressed ? () => redraw(page, children) : undefined;
   if (isPressed) return;
@@ -58,10 +58,15 @@ export function redraw(page, children) {
   const typed = "defaultValue" in (active ?? {}) && active.value !== active.defaultValue ? active.value : undefined;
   // Number fields don't say what's selected.
   const selection = active?.type === "text" ? [active.selectionStart, active.selectionEnd] : undefined;
+  const scrolled = [...page.querySelectorAll("[data-scroll]")].map((x) => [x.dataset.scroll, x.scrollTop]);
   const open = new Set([...page.querySelectorAll("details[open][data-key]")].map((x) => x.dataset.key));
   page.replaceChildren(...children.flat(Infinity).filter(Boolean));
   for (const details of page.querySelectorAll("details")) {
     if (open.has(details.dataset.key)) details.open = true;
+  }
+  for (const [name, top] of scrolled) {
+    const list = page.querySelector(`[data-scroll="${name}"]`);
+    if (list) list.scrollTop = top;
   }
   // Forms are moved instead of being replaced.
   if (page.contains(active)) {

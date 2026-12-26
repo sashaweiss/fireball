@@ -37,6 +37,9 @@ function section(title, className, ...children) {
   return h("section", { class: `panel ${className}`, "aria-label": title }, h("h2", {}, title), children);
 }
 
+// A long list, which scrolls so that the page stays short.
+const scrolling = (name, ...children) => h("div", { class: "scrolling", "data-scroll": name, tabindex: 0, role: "group", "aria-label": `${name} list` }, children);
+
 export async function sheetPage(id) {
   const page = h("main", { class: "sheet" });
   let sheet = await get(`characters/${id}`);
@@ -384,10 +387,10 @@ export async function sheetPage(id) {
           h("span", { class: "grow" }, name),
           counter(name, `slots-${slots.isPact ? "pact" : slots.level}`, slots.used, slots.maximum, set));
       })),
-      levels.map((level) => [
+      scrolling("Spells", levels.map((level) => [
         h("h3", {}, level === 0 ? "Cantrips" : `Level ${level}`),
         h("ul", {}, sheet.spells.filter((spell) => spell.details.level === level).map(spellRow)),
-      ]));
+      ])));
   }
 
   function spellRow(spell) {
@@ -438,7 +441,7 @@ export async function sheetPage(id) {
   const healingText = (healing) => (healing.isTemporary ? `${healing.amount} temporary` : `Heals ${healing.amount}`);
 
   function actions() {
-    return sheet.actions.length > 0 && section("Actions", "actions", h("ul", {}, sheet.actions.map((action) =>
+    return sheet.actions.length > 0 && section("Actions", "actions", scrolling("Actions", h("ul", {}, sheet.actions.map((action) =>
       h("li", { class: "stacked" },
         h("div", { class: "row" },
           h("span", { class: "grow" }, h("button", {
@@ -463,7 +466,7 @@ export async function sheetPage(id) {
           action.healing && healingText(action.healing),
           ...action.costs.map((cost) => `Costs ${cost.amount}${cost.maximumAmount ? " or more" : ""} ${cost.name}`),
           action.consumesItem && "Uses it up",
-        ].filter(Boolean).join(" · "))))));
+        ].filter(Boolean).join(" · ")))))));
   }
 
   // What's left of something, with buttons to spend and regain it.
@@ -503,9 +506,12 @@ export async function sheetPage(id) {
   // MARK: Inventory, features, and notes
 
   function inventory() {
+    const attuned = sheet.inventory.filter((x) => x.isAttuned).length;
     return section("Inventory", "inventory",
+      sheet.inventory.some((x) => x.requiresAttunement) && h("p", { class: attuned > sheet.maximumAttunements ? "small over" : "muted small" },
+        `Attuned to ${attuned} of ${sheet.maximumAttunements} items`),
       sheet.inventory.length
-        ? h("ul", {}, sheet.inventory.map((item) => h("li", { class: "row" },
+        ? scrolling("Inventory", h("ul", {}, sheet.inventory.map((item) => h("li", { class: "row" },
           h("span", { class: "grow" },
             h("button", { type: "button", class: "link", onclick: () => openEntry(item.entry) }, item.name),
             item.quantity > 1 && ` × ${item.quantity}`),
@@ -517,7 +523,7 @@ export async function sheetPage(id) {
           item.canEquip && h("label", { class: "equipped" }, h("input", {
             type: "checkbox", checked: item.isEquipped, "data-key": `equip-${item.id}`, "aria-label": `Equip ${item.name}`,
             onchange: (event) => toggle(event, "equip", { item: item.id, isEquipped: event.target.checked }),
-          }), "Equipped"))))
+          }), "Equipped")))))
         : h("p", { class: "muted" }, "Nothing here."),
       h("div", { class: "row" },
         h("p", { class: "muted small grow" }, `${money(sheet.copper)} · ${sheet.carriedWeight} lb. carried`),
@@ -577,11 +583,11 @@ export async function sheetPage(id) {
   }
 
   function features() {
-    return sheet.features.length > 0 && section("Features", "features", sheet.features.map((feature, index) =>
+    return sheet.features.length > 0 && section("Features", "features", scrolling("Features", sheet.features.map((feature, index) =>
       h("details", { "data-key": `feature-${index}-${feature.id}` },
         h("summary", {}, feature.name, h("span", { class: "muted small" }, ` ${feature.source}`)),
         renderMarkdown(feature.text, openEntry),
-        !feature.isFullyAutomated && h("p", { class: "manual small" }, "Some of this isn't automated. Apply it yourself."))));
+        !feature.isFullyAutomated && h("p", { class: "manual small" }, "Some of this isn't automated. Apply it yourself.")))));
   }
 
   function notes() {

@@ -682,6 +682,21 @@ dialog > header button.plain:hover { background: var(--soft); }
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
 }
 
+/* The shadows show that there's more. */
+.scrolling {
+  max-height: min(560px, 65vh);
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  overflow-y: auto;
+  background:
+    linear-gradient(var(--panel) 30%, transparent) top / 100% 32px no-repeat local,
+    linear-gradient(transparent, var(--panel) 70%) bottom / 100% 32px no-repeat local,
+    linear-gradient(rgb(0 0 0 / 0.16), transparent) top / 100% 8px no-repeat scroll,
+    linear-gradient(transparent, rgb(0 0 0 / 0.16)) bottom / 100% 8px no-repeat scroll;
+}
+
+.over { color: var(--bad); font-weight: 600; }
+
 /* Dice */
 
 .tray {
