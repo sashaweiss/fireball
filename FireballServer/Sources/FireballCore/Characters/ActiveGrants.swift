@@ -12,7 +12,16 @@ struct ActiveEntry: Sendable {
     /// The level its grants and scaling go by.
     let level: Int
     /// How many entries led to this one.
-    let depth: Int
+    var depth: Int
+    /// Chosen for the spells it grants, if the player got to.
+    var spellcastingAbility: Ability?
+
+    /// For grants inside this entry's options and effects.
+    var nested: ActiveEntry {
+        var nested = self
+        nested.depth += 1
+        return nested
+    }
 }
 
 /// Follows grants from the character's species, background, classes, and items
@@ -20,8 +29,9 @@ struct ActiveEntry: Sendable {
 struct ActiveGrants {
     /// Stands for the character's own grants.
     static let ownID = EntryID(trusted: "character")
-    /// How long a chain of entries that grant each other can be.
-    static let maximumDepth = 30
+    /// How deeply entries, options, and effects can grant each other. The SRD
+    /// needs about 5, and too many would overflow the stack.
+    static let maximumDepth = 12
 
     private let character: PlayerCharacter
     private let content: Content
@@ -31,6 +41,7 @@ struct ActiveGrants {
     /// Grants the character's level allows, except entries and choices, which
     /// are followed instead.
     private(set) var grants: [(grant: Grant, owner: ActiveEntry)] = []
+    private(set) var effects: [(effect: Effect, owner: ActiveEntry, isActive: Bool)] = []
     private(set) var choices: [Sheet.Choice] = []
     /// Weapons whose mastery the character can use.
     private(set) var masteredWeapons: Set<EntryID> = []
@@ -42,24 +53,26 @@ struct ActiveGrants {
         self.character = character
         self.content = content
         for id in [character.species, character.background].compactMap({ $0 }) {
-            follow(id: id, source: character.name, choice: nil, characterClass: nil, depth: 0)
+            follow(id: id, source: character.name)
         }
         // A feature that several classes give goes by the highest level.
         for characterClass in character.classes.sorted(by: { $0.level > $1.level }) {
             follow(
                 id: characterClass.id,
                 source: character.name,
-                choice: nil,
                 characterClass: characterClass.id,
-                depth: 0,
             )
         }
-        for item in character.inventory where item.isEquipped {
+        for item in character.inventory {
             guard let entry = content.entries[item.item] else {
                 continue // Reported with the inventory.
             }
-            if entry.details.item?.requiresAttunement == true, !item.isAttuned { continue }
-            follow(id: item.item, source: "Inventory", choice: nil, characterClass: nil, depth: 0)
+            let isActive = entry.details.item?.requiresAttunement != true || item.isAttuned
+            if item.isEquipped, isActive {
+                follow(id: item.item, source: "Inventory")
+            } else if isActive {
+                applyConsumable(entry: entry)
+            }
         }
         let own = ActiveEntry(
             entry: Entry(id: Self.ownID, name: "Your adjustments", grants: character.grants),
@@ -73,12 +86,33 @@ struct ActiveGrants {
         apply(grants: character.grants, owner: own)
     }
 
+    /// Items to drink, read, or throw work without being equipped.
+    private mutating func applyConsumable(entry: Entry) {
+        guard !visited.contains(entry.id.string) else { return }
+        let owner = ActiveEntry(
+            entry: entry,
+            source: "Inventory",
+            choice: nil,
+            characterClass: nil,
+            level: character.level,
+            depth: 0,
+        )
+        for leveled in entry.grants {
+            switch leveled.grant {
+            case .action(let action) where action.consumesItem: grants.append((leveled.grant, owner))
+            case .effect: apply(grants: [leveled], owner: owner)
+            default: break
+            }
+        }
+    }
+
     private mutating func follow(
         id: EntryID,
         source: String,
-        choice: ChoiceKey?,
-        characterClass: EntryID?,
-        depth: Int,
+        choice: ChoiceKey? = nil,
+        characterClass: EntryID? = nil,
+        depth: Int = 0,
+        spellcastingAbility: Ability? = nil,
     ) {
         guard let entry = content.entries[id] else {
             warnings.append("\(source) refers to missing content: \(id.string)")
@@ -102,10 +136,6 @@ struct ActiveGrants {
             if isFeat { warnings.append("\(source): you already have \(entry.name)") }
             return
         }
-        guard depth < Self.maximumDepth else {
-            warnings.append("\(entry.name) is granted by too long a chain of entries")
-            return
-        }
         let active = ActiveEntry(
             entry: entry,
             source: source,
@@ -113,16 +143,44 @@ struct ActiveGrants {
             characterClass: characterClass,
             level: classLevel ?? character.level,
             depth: depth,
+            spellcastingAbility: spellcastingAbility,
         )
         entries.append(active)
         apply(grants: entry.grants, owner: active)
     }
 
     private mutating func apply(grants leveled: [LeveledGrant], owner: ActiveEntry) {
-        for item in leveled where (item.level ?? 0) <= owner.level {
+        let available = leveled.filter { isAvailable($0, owner: owner) }
+        guard !available.isEmpty else { return }
+        guard owner.depth < Self.maximumDepth else {
+            warnings.append("\(owner.entry.name) is granted by too long a chain of entries")
+            return
+        }
+        var owner = owner
+        for item in available {
+            // Affects the other grants, so it goes first.
+            guard
+                case .choice(let choice) = item.grant,
+                case .spellcastingAbility = choice.from
+            else { continue }
+            let answer = resolve(choice: choice, owner: owner).first
+            owner.spellcastingAbility = answer.flatMap { Ability(rawValue: $0) }
+        }
+        for item in available {
             switch item.grant {
-            case .modifier, .proficiency, .expertise, .resistance, .resource, .action:
+            case .modifier, .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
+                 .rollMode, .hitDamage, .unarmedStrike, .resource, .action:
                 grants.append((item.grant, owner))
+            case .effect(let effect):
+                let id = PartReference(entry: owner.entry.id, part: effect.id)
+                guard !effects.contains(where: { $0.owner.entry.id == id.entry && $0.effect.id == id.part })
+                else { continue }
+                let isActive = character.activeEffects.contains(id)
+                effects.append((effect, owner, isActive))
+                if isActive { apply(grants: effect.grants, owner: owner.nested) }
+            case .spell(let spell):
+                grants.append((item.grant, owner))
+                applyEffects(spell: spell.spell, owner: owner)
             case .entry(let id):
                 follow(
                     id: id,
@@ -130,24 +188,61 @@ struct ActiveGrants {
                     choice: owner.choice,
                     characterClass: owner.characterClass,
                     depth: owner.depth + 1,
+                    spellcastingAbility: owner.spellcastingAbility,
                 )
             case .choice(let choice):
-                resolve(choice: choice, owner: owner)
+                switch choice.from {
+                case .spellcastingAbility: break
+                default: resolve(choice: choice, owner: owner)
+                }
             }
         }
     }
 
+    private func isAvailable(_ grant: LeveledGrant, owner: ActiveEntry) -> Bool {
+        guard (grant.level ?? 0) <= owner.level else { return false }
+        let isFirstClass = character.classes.first?.id == owner.characterClass
+        return switch grant.classUse {
+        case nil: true
+        case .first: isFirstClass
+        case .additional: !isFirstClass
+        }
+    }
+
+    /// A spell that isn't prepared can still be on.
+    private mutating func applyEffects(spell: EntryID, owner: ActiveEntry) {
+        guard let entry = content.entries[spell], !visited.contains(spell.string) else { return }
+        let effects = entry.grants.filter {
+            switch $0.grant {
+            case .effect: true
+            default: false
+            }
+        }
+        apply(grants: effects, owner: ActiveEntry(
+            entry: entry,
+            source: owner.entry.name,
+            choice: nil,
+            characterClass: owner.characterClass,
+            level: character.level,
+            depth: owner.depth + 1,
+            spellcastingAbility: owner.spellcastingAbility,
+        ))
+    }
+
     // MARK: - Choices
 
-    private mutating func resolve(choice: Choice, owner: ActiveEntry) {
+    /// Returns the valid answers.
+    @discardableResult
+    private mutating func resolve(choice: Choice, owner: ActiveEntry) -> [String] {
         let key = ChoiceKey(parent: owner.choice, entry: owner.entry.id, choice: choice.id)
         let count = max(0, choice.count.evaluate(context: context(owner: owner)).bonus)
         let maximumEach: Int
         switch choice.from {
         case .abilityScores(let scores): maximumEach = scores.maximumEach
-        case .entries, .proficiencies, .weaponMasteries, .options: maximumEach = 1
+        case .entries, .proficiencies, .expertise, .spellcastingAbility, .weaponMasteries, .options:
+            maximumEach = 1
         }
-        let options = options(source: choice.from)
+        let options = options(source: choice.from, owner: owner)
         let names = Dictionary(
             options.map { ($0.value, $0.name) },
             uniquingKeysWith: { first, _ in first },
@@ -184,6 +279,7 @@ struct ActiveGrants {
             options: options,
         ))
         apply(answer: answer, choice: choice, key: key, owner: owner)
+        return answer
     }
 
     private mutating func apply(
@@ -202,7 +298,13 @@ struct ActiveGrants {
                     choice: key,
                     characterClass: owner.characterClass,
                     depth: owner.depth + 1,
+                    spellcastingAbility: owner.spellcastingAbility,
                 )
+            case .spellcastingAbility:
+                break // Applied by the caller.
+            case .expertise:
+                guard let proficiency = try? Proficiency(string: value) else { continue }
+                grants.append((.expertise(proficiency), owner))
             case .proficiencies:
                 guard let proficiency = try? Proficiency(string: value) else { continue }
                 grants.append((.proficiency(proficiency), owner))
@@ -214,16 +316,27 @@ struct ActiveGrants {
                 masteredWeapons.insert(id)
             case .options(let options):
                 guard let option = options.first(where: { $0.id.string == value }) else { continue }
-                apply(grants: option.grants, owner: owner)
+                apply(grants: option.grants, owner: owner.nested)
             }
         }
     }
 
-    private func options(source: ChoiceSource) -> [Sheet.Choice.Option] {
+    private func options(source: ChoiceSource, owner: ActiveEntry) -> [Sheet.Choice.Option] {
         switch source {
         case .entries(let filter):
-            return options(content.entries.values.filter { filter.matches($0) })
-        case .proficiencies(let proficiencies):
+            let context = context(owner: owner)
+            let minimum = filter.minimumSpellLevel?.evaluate(context: context).bonus ?? 0
+            let maximum = filter.maximumSpellLevel?.evaluate(context: context).bonus ?? 9
+            return options(content.entries.values.filter { entry in
+                guard filter.matches(entry) else { return false }
+                return switch entry.details {
+                case .spell(let spell): spell.level >= minimum && spell.level <= maximum
+                default: true
+                }
+            })
+        case .spellcastingAbility(let abilities):
+            return abilities.map { Sheet.Choice.Option(value: $0.rawValue, name: $0.name) }
+        case .proficiencies(let proficiencies), .expertise(let proficiencies):
             return proficiencies.map { Sheet.Choice.Option(value: $0.string, name: $0.name) }
         case .abilityScores(let scores):
             return scores.abilities.map {
@@ -256,6 +369,7 @@ struct ActiveGrants {
             classLevel: owner.level,
             spellModifier: 0,
             spellSaveDC: 0,
+            speed: 0,
             scaling: { [content, character] reference in
                 scalingValue(
                     reference: reference,
@@ -303,6 +417,7 @@ func scalingValue(
         classLevel: level,
         spellModifier: 0,
         spellSaveDC: 0,
+        speed: 0,
         scaling: { _ in Amount() },
     ))
 }

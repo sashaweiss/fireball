@@ -33,7 +33,7 @@ struct RobustnessTests {
 
     private func speedModifier(_ amount: String, rest: String = "") -> String {
         """
-        "grants": [{"type": "modifier", "stat": "speed", "operation": "add",
+        "grants": [{"type": "modifier", "stat": "speed.walk", "operation": "add",
                     "amount": "\(amount)"}]\(rest)
         """
     }
@@ -48,7 +48,7 @@ struct RobustnessTests {
         let nested = "1000000 * max(1000000 * max(1000000 * max(1000000)))"
         var fighter = try exampleFighter()
         let json = #"{"type": "modifier", "stat": "STAT", "operation": "add", "amount": "\#(nested)"}"#
-        fighter.grants = try ["speed", "abilityScore.con", "armorClass", "weaponDamage.melee"].map {
+        fighter.grants = try ["speed.walk", "abilityScore.con", "armorClass", "weaponDamage.melee"].map {
             let json = json.replacingOccurrences(of: "STAT", with: $0)
             return try StrictJSON.decode(LeveledGrant.self, data: Data(json.utf8))
         }

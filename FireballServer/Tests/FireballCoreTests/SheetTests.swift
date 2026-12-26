@@ -45,8 +45,8 @@ struct SheetTests {
         #expect(sheet.proficiencyBonus == 2)
         #expect(sheet.initiative.total == 2)
         #expect(sheet.speed.total == 30)
-        #expect(sheet.darkvision == 120)
-        #expect(sheet.passivePerception == 13)
+        #expect(sheet.senses.map { $0.feet.total } == [120])
+        #expect(sheet.passivePerception.total == 13)
         #expect(sheet.resistances == [.poison])
         let proficient = sheet.skills.filter { $0.isProficient }.map { $0.name }
         #expect(proficient == ["Athletics", "Intimidation", "Perception", "Survival"])
@@ -174,6 +174,7 @@ struct SheetTests {
             $0.inventory[2] = .init(
                 id: UUID(),
                 item: id("lost"),
+                base: nil,
                 quantity: 1,
                 isEquipped: true,
                 isAttuned: false,

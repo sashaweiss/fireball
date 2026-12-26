@@ -215,7 +215,7 @@
           "stat": "armorClass",
           "operation": "add",
           "amount": "1",
-          "condition": "wearingArmor"
+          "conditions": ["wearingArmor"]
         }
       ],
       "isFullyAutomated": true
@@ -273,7 +273,7 @@
       "grants": [
         {
           "type": "modifier",
-          "stat": "darkvision",
+          "stat": "sense.darkvision",
           "operation": "atLeast",
           "amount": "120"
         }

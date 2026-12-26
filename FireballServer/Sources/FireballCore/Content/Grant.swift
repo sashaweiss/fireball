@@ -6,21 +6,32 @@ struct LeveledGrant: Codable, Equatable, Sendable {
     /// The level this starts at: in the class the entry came from, or the
     /// character's level if it didn't come from one. Nil means always.
     var level: Int?
+    /// For a class's grants, whether it's the character's first class. Nil
+    /// means either.
+    var classUse: ClassUse?
     var grant: Grant
+
+    enum ClassUse: String, Codable, Sendable {
+        case first
+        case additional
+    }
 
     private enum CodingKeys: String, CodingKey {
         case level
+        case classUse
     }
 
     init(from decoder: Decoder) throws {
-        level = try decoder.container(keyedBy: CodingKeys.self)
-            .decodeIfPresent(Int.self, forKey: .level)
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        level = try container.decodeIfPresent(Int.self, forKey: .level)
+        classUse = try container.decodeIfPresent(ClassUse.self, forKey: .classUse)
         grant = try Grant(from: decoder)
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(level, forKey: .level)
+        try container.encodeIfPresent(classUse, forKey: .classUse)
         try grant.encode(to: encoder)
     }
 }
@@ -31,8 +42,17 @@ enum Grant: Codable, Equatable, Sendable {
     case proficiency(Proficiency)
     case expertise(Proficiency)
     case resistance(DamageType)
+    case immunity(DamageType)
+    case conditionImmunity(StatusCondition)
+    case rollMode(RollModeGrant)
+    case hitDamage(HitDamage)
+    case unarmedStrike(UnarmedStrike)
     case resource(Resource)
     case action(Action)
+    case effect(Effect)
+    /// A spell that can be cast without a spell slot. To always have a spell
+    /// prepared, grant its entry.
+    case spell(SpellGrant)
     case entry(EntryID)
     case choice(Choice)
 
@@ -41,8 +61,15 @@ enum Grant: Codable, Equatable, Sendable {
         case proficiency
         case expertise
         case resistance
+        case immunity
+        case conditionImmunity
+        case rollMode
+        case hitDamage
+        case unarmedStrike
         case resource
         case action
+        case effect
+        case spell
         case entry
         case choice
     }
@@ -51,6 +78,7 @@ enum Grant: Codable, Equatable, Sendable {
         case type
         case proficiency
         case damageType
+        case condition
         case entry
     }
 
@@ -73,6 +101,22 @@ enum Grant: Codable, Equatable, Sendable {
             self = .expertise(try container.decode(Proficiency.self, forKey: .proficiency))
         case .resistance:
             self = .resistance(try container.decode(DamageType.self, forKey: .damageType))
+        case .immunity:
+            self = .immunity(try container.decode(DamageType.self, forKey: .damageType))
+        case .conditionImmunity:
+            self = .conditionImmunity(
+                try container.decode(StatusCondition.self, forKey: .condition),
+            )
+        case .rollMode:
+            self = .rollMode(try RollModeGrant(from: decoder))
+        case .hitDamage:
+            self = .hitDamage(try HitDamage(from: decoder))
+        case .unarmedStrike:
+            self = .unarmedStrike(try UnarmedStrike(from: decoder))
+        case .effect:
+            self = .effect(try Effect(from: decoder))
+        case .spell:
+            self = .spell(try SpellGrant(from: decoder))
         case .resource:
             self = .resource(try Resource(from: decoder))
         case .action:
@@ -99,6 +143,27 @@ enum Grant: Codable, Equatable, Sendable {
         case .resistance(let damageType):
             try container.encode(Kind.resistance, forKey: .type)
             try container.encode(damageType, forKey: .damageType)
+        case .immunity(let damageType):
+            try container.encode(Kind.immunity, forKey: .type)
+            try container.encode(damageType, forKey: .damageType)
+        case .conditionImmunity(let condition):
+            try container.encode(Kind.conditionImmunity, forKey: .type)
+            try container.encode(condition, forKey: .condition)
+        case .rollMode(let rollMode):
+            try container.encode(Kind.rollMode, forKey: .type)
+            try rollMode.encode(to: encoder)
+        case .hitDamage(let damage):
+            try container.encode(Kind.hitDamage, forKey: .type)
+            try damage.encode(to: encoder)
+        case .unarmedStrike(let strike):
+            try container.encode(Kind.unarmedStrike, forKey: .type)
+            try strike.encode(to: encoder)
+        case .effect(let effect):
+            try container.encode(Kind.effect, forKey: .type)
+            try effect.encode(to: encoder)
+        case .spell(let spell):
+            try container.encode(Kind.spell, forKey: .type)
+            try spell.encode(to: encoder)
         case .resource(let resource):
             try container.encode(Kind.resource, forKey: .type)
             try resource.encode(to: encoder)
@@ -129,7 +194,82 @@ struct Modifier: Codable, Equatable, Sendable {
     var amount: Formula
     /// Adding stops at this total, such as 25 for an ability score.
     var maximum: Int?
-    var condition: Condition?
+    /// All of these have to be true.
+    var conditions: [Condition]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        stat = try container.decode(Stat.self, forKey: .stat)
+        operation = try container.decode(Operation.self, forKey: .operation)
+        amount = try container.decode(Formula.self, forKey: .amount)
+        maximum = try container.decodeIfPresent(Int.self, forKey: .maximum)
+        conditions = try container.decodeList(.conditions)
+    }
+}
+
+struct RollModeGrant: Codable, Equatable, Sendable {
+    enum Mode: String, Codable, Sendable {
+        case advantage
+        case disadvantage
+    }
+
+    var on: D20Test
+    var mode: Mode
+    /// When it applies, as in "against being Frightened". The sheet shows it,
+    /// but leaves applying it to the player. Nil means always.
+    var note: String?
+}
+
+/// More damage when a weapon attack hits. If a weapon grants it, it's only for
+/// that weapon.
+struct HitDamage: Codable, Equatable, Sendable {
+    var amount: Formula
+    /// Nil for the weapon's own type.
+    var damageType: DamageType?
+    /// Nil for both.
+    var range: AttackRange?
+    /// When it applies, if not always.
+    var note: String?
+}
+
+/// Better Unarmed Strikes.
+struct UnarmedStrike: Codable, Equatable, Sendable {
+    /// Replaces the usual 1, before the ability modifier.
+    var damage: Formula
+    /// Can be used instead of Strength.
+    var abilities: [Ability]
+}
+
+/// Something that's on for a while, such as Rage. Its grants apply while it is.
+struct Effect: Codable, Equatable, Sendable {
+    let id: PartID
+    var name: String
+    var grants: [LeveledGrant]
+}
+
+struct SpellGrant: Codable, Equatable, Sendable {
+    let id: PartID
+    var spell: EntryID
+    /// Nil for the ability this entry's spells usually use.
+    var ability: Ability?
+    /// The level it's cast at. Nil for the spell's own.
+    var castingLevel: Formula?
+    /// Replaces the spell save DC, for items with their own.
+    var dc: Formula?
+    var attackBonus: Formula?
+    /// Free if empty.
+    var costs: [Action.Cost]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(PartID.self, forKey: .id)
+        spell = try container.decode(EntryID.self, forKey: .spell)
+        ability = try container.decodeIfPresent(Ability.self, forKey: .ability)
+        castingLevel = try container.decodeIfPresent(Formula.self, forKey: .castingLevel)
+        dc = try container.decodeIfPresent(Formula.self, forKey: .dc)
+        attackBonus = try container.decodeIfPresent(Formula.self, forKey: .attackBonus)
+        costs = try container.decodeList(.costs)
+    }
 }
 
 /// A pool of uses that actions spend and rests restore.
@@ -139,6 +279,7 @@ struct Resource: Codable, Equatable, Sendable {
             case shortRest
             case longRest
             case dawn
+            case initiative
         }
 
         var on: Trigger
@@ -168,6 +309,8 @@ struct Action: Codable, Equatable, Sendable {
     struct Cost: Codable, Equatable, Sendable {
         var resource: PartReference
         var amount: Formula
+        /// For actions where the player decides how much to spend.
+        var maximumAmount: Formula?
     }
 
     struct Attack: Codable, Equatable, Sendable {
@@ -197,13 +340,23 @@ struct Action: Codable, Equatable, Sendable {
     struct Damage: Codable, Equatable, Sendable {
         var amount: Formula
         var type: DamageType
-        /// Added for each spell slot level above the spell's own.
-        var perSlotLevel: Formula?
+        /// Added for each spell slot level above the spell's own, or use spent
+        /// above the first.
+        var perExtra: Formula?
     }
 
     struct Healing: Codable, Equatable, Sendable {
         var amount: Formula
-        var perSlotLevel: Formula?
+        var perExtra: Formula?
+        /// Gives Temporary Hit Points instead.
+        var isTemporary: Bool
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            amount = try container.decode(Formula.self, forKey: .amount)
+            perExtra = try container.decodeIfPresent(Formula.self, forKey: .perExtra)
+            isTemporary = try container.decodeFlag(.isTemporary)
+        }
     }
 
     let id: PartID
@@ -214,6 +367,10 @@ struct Action: Codable, Equatable, Sendable {
     var save: Save?
     var damage: [Damage]
     var healing: Healing?
+    /// The effect this turns on.
+    var effect: PartReference?
+    /// Uses up one of the item. The character only has to carry it.
+    var consumesItem: Bool
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -225,6 +382,8 @@ struct Action: Codable, Equatable, Sendable {
         save = try container.decodeIfPresent(Save.self, forKey: .save)
         damage = try container.decodeList(.damage)
         healing = try container.decodeIfPresent(Healing.self, forKey: .healing)
+        effect = try container.decodeIfPresent(PartReference.self, forKey: .effect)
+        consumesItem = try container.decodeFlag(.consumesItem)
     }
 }
 
@@ -244,6 +403,10 @@ enum ChoiceSource: Codable, Equatable, Sendable {
     case entries(EntryFilter)
     /// Answered with proficiencies.
     case proficiencies([Proficiency])
+    /// Expertise in proficiencies the character has. Answered with them.
+    case expertise([Proficiency])
+    /// The ability for spells this entry grants. Answered with an ability.
+    case spellcastingAbility([Ability])
     /// Adds 1 per pick, so an ability can repeat. Answered with abilities.
     case abilityScores(AbilityScores)
     /// Allows using the chosen weapons' masteries. Answered with entry IDs.
@@ -255,7 +418,11 @@ enum ChoiceSource: Codable, Equatable, Sendable {
     struct EntryFilter: Codable, Equatable, Sendable {
         var kind: Details.Kind
         var tag: String?
+        /// For spells.
+        var minimumSpellLevel: Formula?
+        var maximumSpellLevel: Formula?
 
+        /// Doesn't check spell levels, which depend on the character.
         func matches(_ entry: Entry) -> Bool {
             entry.details.kind == kind && (tag == nil || entry.tags.contains { $0 == tag })
         }
@@ -288,6 +455,8 @@ enum ChoiceSource: Codable, Equatable, Sendable {
     private enum Kind: String, Codable {
         case entries
         case proficiencies
+        case expertise
+        case spellcastingAbility
         case abilityScores
         case weaponMasteries
         case options
@@ -296,6 +465,7 @@ enum ChoiceSource: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case type
         case proficiencies
+        case abilities
         case options
     }
 
@@ -308,6 +478,10 @@ enum ChoiceSource: Codable, Equatable, Sendable {
             self = .proficiencies(
                 try container.decode([Proficiency].self, forKey: .proficiencies),
             )
+        case .expertise:
+            self = .expertise(try container.decode([Proficiency].self, forKey: .proficiencies))
+        case .spellcastingAbility:
+            self = .spellcastingAbility(try container.decode([Ability].self, forKey: .abilities))
         case .abilityScores:
             self = .abilityScores(try AbilityScores(from: decoder))
         case .weaponMasteries:
@@ -326,6 +500,12 @@ enum ChoiceSource: Codable, Equatable, Sendable {
         case .proficiencies(let proficiencies):
             try container.encode(Kind.proficiencies, forKey: .type)
             try container.encode(proficiencies, forKey: .proficiencies)
+        case .expertise(let proficiencies):
+            try container.encode(Kind.expertise, forKey: .type)
+            try container.encode(proficiencies, forKey: .proficiencies)
+        case .spellcastingAbility(let abilities):
+            try container.encode(Kind.spellcastingAbility, forKey: .type)
+            try container.encode(abilities, forKey: .abilities)
         case .abilityScores(let scores):
             try container.encode(Kind.abilityScores, forKey: .type)
             try scores.encode(to: encoder)

@@ -198,7 +198,7 @@ struct CharacterAPITests {
 
     @Test
     func setsOwnGrants() async throws {
-        let grant = #"{"type": "modifier", "stat": "speed", "operation": "add", "amount": "10"}"#
+        let grant = #"{"type": "modifier", "stat": "speed.walk", "operation": "add", "amount": "10"}"#
         #expect(total(try await change("grants", #"{"grants": [\#(grant)]}"#), "speed") == 40)
         let broken = grant.replacingOccurrences(of: "10", with: "scale(x)")
         #expect(await rejects("grants", #"{"grants": [\#(broken)]}"#))

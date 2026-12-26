@@ -29,6 +29,26 @@ enum CharacterChange: Sendable {
         let action: PartReference
         /// What the player rolled, for actions that heal them.
         let healing: Int?
+        /// How much to spend, for actions where that varies.
+        let amount: Int?
+    }
+
+    struct Cast: Codable, Sendable {
+        let spell: EntryID
+        /// The ID of a `Sheet.Spell.Casting`.
+        let casting: String
+        let healing: Int?
+    }
+
+    struct SetEffect: Codable, Sendable {
+        let effect: PartReference
+        let isActive: Bool
+    }
+
+    struct SetSpellSlots: Codable, Sendable {
+        let level: Int
+        let isPact: Bool
+        let used: Int
     }
 
     struct SetResource: Codable, Sendable {
@@ -41,6 +61,7 @@ enum CharacterChange: Sendable {
             case short
             case long
             case dawn
+            case initiative
         }
 
         let kind: Kind
@@ -52,6 +73,8 @@ enum CharacterChange: Sendable {
 
     struct AddItem: Codable, Sendable {
         let item: EntryID
+        /// What a variant is a version of.
+        let base: EntryID?
         let quantity: Int
     }
 
@@ -85,6 +108,9 @@ enum CharacterChange: Sendable {
     case attune(Attune)
     case hitPoints(HitPoints)
     case use(Use)
+    case cast(Cast)
+    case setEffect(SetEffect)
+    case setSpellSlots(SetSpellSlots)
     case setResource(SetResource)
     case rest(Rest)
     case addItem(AddItem)
@@ -100,6 +126,10 @@ enum CharacterChange: Sendable {
         case "attune": self = .attune(try StrictJSON.decode(Attune.self, data: data))
         case "hit-points": self = .hitPoints(try StrictJSON.decode(HitPoints.self, data: data))
         case "use": self = .use(try StrictJSON.decode(Use.self, data: data))
+        case "cast": self = .cast(try StrictJSON.decode(Cast.self, data: data))
+        case "effect": self = .setEffect(try StrictJSON.decode(SetEffect.self, data: data))
+        case "spell-slots":
+            self = .setSpellSlots(try StrictJSON.decode(SetSpellSlots.self, data: data))
         case "resource": self = .setResource(try StrictJSON.decode(SetResource.self, data: data))
         case "rest": self = .rest(try StrictJSON.decode(Rest.self, data: data))
         case "add-item": self = .addItem(try StrictJSON.decode(AddItem.self, data: data))
@@ -138,6 +168,27 @@ enum CharacterChange: Sendable {
             }
         case .use(let change):
             try Self.use(change, character: &character, content: content)
+        case .cast(let change):
+            try Self.cast(change, character: &character, content: content)
+        case .setEffect(let change):
+            let sheet = Sheet.derive(character: character, content: content)
+            guard sheet.effects.contains(where: { $0.id == change.effect }) else {
+                throw Rejection("no such effect")
+            }
+            Self.set(effect: change.effect, isActive: change.isActive, character: &character)
+        case .setSpellSlots(let change):
+            let sheet = Sheet.derive(character: character, content: content)
+            let slots = sheet.spellSlots.first {
+                $0.isPact == change.isPact && $0.level == change.level
+            }
+            guard let slots, (0...slots.maximum).contains(change.used) else {
+                throw Rejection("no such spell slots")
+            }
+            if slots.isPact {
+                character.pactSlotsUsed = change.used
+            } else {
+                character.spellSlotsUsed[slots.level] = change.used == 0 ? nil : change.used
+            }
         case .setResource(let change):
             let sheet = Sheet.derive(character: character, content: content)
             guard let resource = sheet.resources.first(where: { $0.id == change.resource }) else {
@@ -150,8 +201,16 @@ enum CharacterChange: Sendable {
         case .rest(let change):
             try Self.rest(change, character: &character, content: content)
         case .addItem(let change):
-            guard content.entries[change.item]?.details.item != nil else {
+            guard let details = content.entries[change.item]?.details, details.item != nil else {
                 throw Rejection("no such item")
+            }
+            if case .variant(let variant) = details {
+                guard
+                    let base = change.base.flatMap({ content.entries[$0] }),
+                    variant.bases.matches(base)
+                else { throw Rejection("choose which kind of item it is") }
+            } else if change.base != nil {
+                throw Rejection("this item only comes in one kind")
             }
             guard (1...Self.amounts.upperBound).contains(change.quantity) else {
                 throw Rejection("the quantity must be at least 1")
@@ -159,6 +218,7 @@ enum CharacterChange: Sendable {
             character.inventory.append(PlayerCharacter.InventoryItem(
                 id: UUID(),
                 item: change.item,
+                base: change.base,
                 quantity: change.quantity,
                 isEquipped: false,
                 isAttuned: false,
@@ -208,10 +268,10 @@ enum CharacterChange: Sendable {
         content: Content,
     ) throws {
         let index = try index(item: change.item, character: character)
-        if change.isEquipped, let armor = armor(character.inventory[index].item, content: content) {
+        if change.isEquipped, let armor = armor(character.inventory[index], content: content) {
             for other in character.inventory where other.isEquipped && other.id != change.item {
                 guard
-                    let worn = self.armor(other.item, content: content),
+                    let worn = self.armor(other, content: content),
                     worn.category.isShield == armor.category.isShield
                 else { continue }
                 let name = content.entries[other.item]?.name ?? "the other one"
@@ -221,8 +281,11 @@ enum CharacterChange: Sendable {
         character.inventory[index].isEquipped = change.isEquipped
     }
 
-    private static func armor(_ id: EntryID, content: Content) -> Armor? {
-        switch content.entries[id]?.details {
+    private static func armor(
+        _ item: PlayerCharacter.InventoryItem,
+        content: Content,
+    ) -> Armor? {
+        switch CarriedItem(item: item, content: content)?.details {
         case .armor(let armor): armor
         default: nil
         }
@@ -283,12 +346,89 @@ enum CharacterChange: Sendable {
             throw Rejection("not enough uses left for \(action.name)")
         }
         for cost in action.costs {
-            character.resourcesUsed[cost.resource, default: 0] += cost.amount
+            var amount = cost.amount
+            if let maximum = cost.maximumAmount {
+                amount = change.amount ?? amount
+                guard (cost.amount...max(cost.amount, maximum)).contains(amount) else {
+                    throw Rejection("\(cost.name) has \(maximum) uses left")
+                }
+            }
+            character.resourcesUsed[cost.resource, default: 0] += amount
         }
-        if let healing = change.healing {
-            try check(healing)
+        if action.consumesItem {
+            guard let index = character.inventory.firstIndex(where: {
+                $0.item == action.id.entry
+            }) else { throw Rejection("you have none left") }
+            if character.inventory[index].quantity > 1 {
+                character.inventory[index].quantity -= 1
+            } else {
+                character.inventory.remove(at: index)
+            }
+        }
+        try finish(
+            actions: [action],
+            healing: change.healing,
+            character: &character,
+            content: content,
+        )
+    }
+
+    private static func cast(
+        _ change: Cast,
+        character: inout PlayerCharacter,
+        content: Content,
+    ) throws {
+        let sheet = Sheet.derive(character: character, content: content)
+        guard
+            let spell = sheet.spells.first(where: { $0.id == change.spell }),
+            let casting = spell.castings.first(where: { $0.id == change.casting })
+        else {
+            throw Rejection("no such spell")
+        }
+        guard casting.isAvailable else { throw Rejection("no uses left for \(casting.name)") }
+        switch casting.id {
+        case "free", "ritual": break
+        case "pact": character.pactSlotsUsed += 1
+        case "slot-\(casting.level)": character.spellSlotsUsed[casting.level, default: 0] += 1
+        default:
+            for cost in casting.costs {
+                character.resourcesUsed[cost.resource, default: 0] += cost.amount
+            }
+        }
+        try finish(
+            actions: casting.actions,
+            healing: change.healing,
+            character: &character,
+            content: content,
+        )
+    }
+
+    /// Turns on the actions' effects, and heals the character.
+    private static func finish(
+        actions: [Sheet.Action],
+        healing: Int?,
+        character: inout PlayerCharacter,
+        content: Content,
+    ) throws {
+        for effect in actions.compactMap({ $0.effect }) {
+            set(effect: effect, isActive: true, character: &character)
+        }
+        guard let healing else { return }
+        try check(healing)
+        if actions.contains(where: { $0.healing?.isTemporary == true }) {
+            character.temporaryHitPoints = max(character.temporaryHitPoints, healing)
+        } else {
             heal(healing, character: &character, content: content)
         }
+    }
+
+    private static func set(
+        effect: PartReference,
+        isActive: Bool,
+        character: inout PlayerCharacter,
+    ) {
+        character.activeEffects.removeAll { $0 == effect }
+        if isActive { character.activeEffects.append(effect) }
     }
 
     private static func rest(
@@ -315,6 +455,7 @@ enum CharacterChange: Sendable {
             let healing = change.healing ?? 0
             try check(healing)
             heal(healing, character: &character, content: content)
+            character.pactSlotsUsed = 0
             triggers = [.shortRest]
         case .long:
             guard sheet.hitPoints.current > 0 else {
@@ -323,9 +464,14 @@ enum CharacterChange: Sendable {
             character.damageTaken = 0
             character.temporaryHitPoints = 0
             character.hitDiceUsed = [:]
+            character.spellSlotsUsed = [:]
+            character.pactSlotsUsed = 0
+            character.activeEffects = []
             triggers = [.shortRest, .longRest]
         case .dawn:
             triggers = [.dawn]
+        case .initiative:
+            triggers = [.initiative]
         }
         // Items recover even when they're put away.
         var equipped = character

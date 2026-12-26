@@ -1,4 +1,7 @@
 {
+  "activeEffects" : [
+
+  ],
   "answers" : {
     "srd:background/soldier#abilities" : [
       "str",
@@ -75,10 +78,14 @@
   ],
   "name" : "Brunna Ironvow",
   "notes" : "",
+  "pactSlotsUsed" : 0,
   "resourcesUsed" : {
 
   },
   "schemaVersion" : 1,
   "species" : "srd:species/dwarf",
+  "spellSlotsUsed" : {
+
+  },
   "temporaryHitPoints" : 0
 }

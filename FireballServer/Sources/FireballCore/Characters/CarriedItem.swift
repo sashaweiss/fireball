@@ -1,0 +1,50 @@
+import Foundation
+
+/// An inventory item's rules. A variant, such as Flame Tongue, is combined with
+/// the item it's a version of.
+struct CarriedItem {
+    let item: PlayerCharacter.InventoryItem
+    let entry: Entry
+    let name: String
+    /// A weapon or armor, even if the entry is a variant.
+    let details: Details
+    /// The ordinary item, for weapon mastery.
+    let baseID: EntryID
+    /// Whether the magic works.
+    let isActive: Bool
+
+    /// Nil if the content is missing.
+    init?(item: PlayerCharacter.InventoryItem, content: Content) {
+        guard let entry = content.entries[item.item] else { return nil }
+        self.item = item
+        self.entry = entry
+        isActive = entry.details.item?.requiresAttunement != true || item.isAttuned
+        guard
+            case .variant(let variant) = entry.details,
+            let id = item.base,
+            let base = content.entries[id],
+            variant.bases.matches(base)
+        else {
+            name = entry.name
+            details = entry.details
+            baseID = item.item
+            return
+        }
+        name = "\(entry.name) (\(base.name))"
+        baseID = id
+        var item = variant.item
+        item.weight = item.weight ?? base.details.item?.weight
+        switch base.details {
+        case .weapon(var weapon):
+            weapon.item = item
+            weapon.magicBonus = variant.magicBonus
+            details = .weapon(weapon)
+        case .armor(var armor):
+            armor.item = item
+            armor.magicBonus = variant.magicBonus
+            details = .armor(armor)
+        default:
+            details = entry.details
+        }
+    }
+}

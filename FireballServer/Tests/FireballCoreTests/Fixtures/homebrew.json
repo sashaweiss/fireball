@@ -12,7 +12,7 @@
         "kind": "class",
         "hitDie": 8,
         "primaryAbilities": ["wis"],
-        "spellcastingAbility": "wis"
+        "spellcasting": { "ability": "wis", "slots": "half" }
       },
       "scaling": [
         { "id": "surge", "name": "Surge Die", "values": { "1": "1d6", "5": "1d8", "11": "2d6" } }
@@ -43,7 +43,7 @@
           "stat": "armorClassBase",
           "operation": "atLeast",
           "amount": "10 + mod(dex) + mod(wis)",
-          "condition": "notWearingArmor"
+          "conditions": ["notWearingArmor"]
         },
         {
           "type": "choice",
@@ -62,7 +62,7 @@
                 "id": "currents",
                 "name": "Blessing of the Currents",
                 "grants": [
-                  { "type": "modifier", "stat": "speed", "operation": "add", "amount": "5" },
+                  { "type": "modifier", "stat": "speed.walk", "operation": "add", "amount": "5" },
                   { "type": "expertise", "level": 3, "proficiency": "skill.athletics" }
                 ]
               }

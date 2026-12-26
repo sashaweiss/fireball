@@ -26,6 +26,13 @@ struct Sheet: Encodable, Sendable {
         }
     }
 
+    /// Whether a d20 roll has Advantage, and what the player should consider.
+    struct RollMode: Encodable, Equatable, Sendable {
+        /// Nil if there's neither, or both.
+        var mode: RollModeGrant.Mode?
+        var notes: [String] = []
+    }
+
     struct ClassSummary: Encodable, Sendable {
         let id: EntryID
         let name: String
@@ -38,7 +45,10 @@ struct Sheet: Encodable, Sendable {
         let id: Ability
         let score: Value
         let modifier: Int
+        let check: Value
+        let checkMode: RollMode
         let save: Value
+        let saveMode: RollMode
         let isSaveProficient: Bool
     }
 
@@ -47,6 +57,7 @@ struct Sheet: Encodable, Sendable {
         let name: String
         let ability: Ability
         let bonus: Value
+        let mode: RollMode
         let isProficient: Bool
         let isExpert: Bool
     }
@@ -65,7 +76,13 @@ struct Sheet: Encodable, Sendable {
     struct Damage: Encodable, Sendable {
         let amount: Amount
         let type: DamageType
-        let perSlotLevel: Amount?
+        let perExtra: Amount?
+    }
+
+    struct ExtraDamage: Encodable, Sendable {
+        let name: String
+        let damage: Damage
+        let note: String?
     }
 
     /// An attack with an equipped weapon, or an Unarmed Strike.
@@ -73,7 +90,11 @@ struct Sheet: Encodable, Sendable {
         let name: String
         let entry: EntryID?
         let toHit: Value
+        let mode: RollMode
+        /// The lowest d20 result that's a Critical Hit.
+        let criticalFrom: Int
         let damage: Damage
+        let extraDamage: [ExtraDamage]
         let isTwoHanded: Bool
         let range: String
         let properties: [String]
@@ -86,6 +107,8 @@ struct Sheet: Encodable, Sendable {
             let resource: PartReference
             let name: String
             let amount: Int
+            /// If the player decides how much to spend.
+            let maximumAmount: Int?
         }
 
         struct Save: Encodable, Sendable {
@@ -96,7 +119,8 @@ struct Sheet: Encodable, Sendable {
 
         struct Healing: Encodable, Sendable {
             let amount: Amount
-            let perSlotLevel: Amount?
+            let perExtra: Amount?
+            let isTemporary: Bool
         }
 
         let id: PartReference
@@ -108,8 +132,55 @@ struct Sheet: Encodable, Sendable {
         let save: Save?
         let damage: [Damage]
         let healing: Healing?
+        let effect: PartReference?
+        let consumesItem: Bool
         /// False if the character can't pay the costs.
         let isAvailable: Bool
+    }
+
+    struct Effect: Encodable, Sendable {
+        let id: PartReference
+        let name: String
+        let source: Reference
+        let isActive: Bool
+    }
+
+    struct Spell: Encodable, Sendable {
+        /// One way to cast it.
+        struct Casting: Encodable, Sendable {
+            /// `slot-3`, `pact`, `ritual`, `free`, or what grants it.
+            let id: String
+            let name: String
+            let level: Int
+            /// Besides the slot.
+            let costs: [Action.Cost]
+            /// What it does at this level.
+            let actions: [Action]
+            let isAvailable: Bool
+        }
+
+        let id: EntryID
+        let name: String
+        let source: String
+        let details: FireballCore.Spell
+        var castings: [Casting]
+    }
+
+    struct SpellSlots: Encodable, Sendable {
+        let level: Int
+        let isPact: Bool
+        let maximum: Int
+        let used: Int
+    }
+
+    struct Speed: Encodable, Sendable {
+        let id: Movement
+        let feet: Value
+    }
+
+    struct SenseRange: Encodable, Sendable {
+        let id: Sense
+        let feet: Value
     }
 
     struct Resource: Encodable, Sendable {
@@ -139,6 +210,7 @@ struct Sheet: Encodable, Sendable {
     struct Item: Encodable, Sendable {
         let id: UUID
         let entry: EntryID
+        let base: EntryID?
         let name: String
         let text: String
         let kind: Details.Kind?
@@ -183,16 +255,25 @@ struct Sheet: Encodable, Sendable {
     let proficiencyBonus: Int
     let abilities: [AbilitySummary]
     let skills: [SkillSummary]
-    let passivePerception: Int
+    let passivePerception: Value
     let armorClass: Value
     let initiative: Value
+    let initiativeMode: RollMode
+    /// Walking.
     let speed: Value
-    let darkvision: Int
+    let otherSpeeds: [Speed]
+    let senses: [SenseRange]
     let hitPoints: HitPoints
     let resistances: [DamageType]
+    let immunities: [DamageType]
+    let conditionImmunities: [String]
     let proficiencies: Proficiencies
+    let attacksPerAction: Int
     let attacks: [Attack]
     let actions: [Action]
+    let effects: [Effect]
+    let spells: [Spell]
+    let spellSlots: [SpellSlots]
     let resources: [Resource]
     let features: [Feature]
     let inventory: [Item]

@@ -14,11 +14,16 @@ struct SheetBuilder {
     private let content: Content
     private let active: ActiveGrants
     private let proficiencyBonus: Int
+    private let equipped: [CarriedItem]
     private let equippedArmor: [EquippedArmor]
     private let proficiencies: Set<Proficiency>
     private let expertise: Set<Proficiency>
+    private var resources: [Sheet.Resource] = []
+    private var spellSlots: [Sheet.SpellSlots] = []
     private var scores: [Ability: Sheet.Value] = [:]
     private var modifiers: [Ability: Int] = [:]
+    /// Zero until it's known.
+    private var walkingSpeed = 0
     private var warnings: [String]
 
     init(character: PlayerCharacter, content: Content) {
@@ -28,17 +33,17 @@ struct SheetBuilder {
         warnings = active.warnings
         proficiencyBonus = FireballCore.proficiencyBonus(level: character.level)
 
-        equippedArmor = character.inventory.filter { $0.isEquipped }.compactMap {
-            guard let entry = content.entries[$0.item] else { return nil }
-            switch entry.details {
+        equipped = character.inventory.filter { $0.isEquipped }
+            .compactMap { CarriedItem(item: $0, content: content) }
+        equippedArmor = equipped.compactMap {
+            switch $0.details {
             case .armor(let armor):
-                let isActive = !armor.item.requiresAttunement || $0.isAttuned
-                return EquippedArmor(
-                    name: entry.name,
+                EquippedArmor(
+                    name: $0.name,
                     armor: armor,
-                    magicBonus: isActive ? armor.magicBonus ?? 0 : 0,
+                    magicBonus: $0.isActive ? armor.magicBonus ?? 0 : 0,
                 )
-            default: return nil
+            default: nil
             }
         }
 
@@ -68,6 +73,7 @@ struct SheetBuilder {
             (ability, modified(scores[ability] ?? Sheet.Value(), stat: .abilityScore(ability)))
         })
         updateAbilityModifiers()
+        walkingSpeed = speed().total
     }
 
     private mutating func updateAbilityModifiers() {
@@ -75,11 +81,12 @@ struct SheetBuilder {
     }
 
     mutating func build() -> Sheet {
+        findResources()
+        spellSlots = findSpellSlots()
         let skills = Skill.allCases.map { skill(skill: $0) }
-        let perception = skills.first { $0.id == .perception }?.bonus.total ?? 0
+        let spells = spells()
         let inventory = inventory()
         let armorClass = armorClass()
-        let resources = resources()
         return Sheet(
             id: character.id,
             name: character.name,
@@ -90,16 +97,40 @@ struct SheetBuilder {
             proficiencyBonus: proficiencyBonus,
             abilities: Ability.allCases.map { ability(ability: $0) },
             skills: skills,
-            passivePerception: 10 + perception,
+            passivePerception: passivePerception(skills: skills),
             armorClass: armorClass,
-            initiative: modified(abilityValue(.dex), stat: .initiative),
+            initiative: modified(
+                abilityValue(.dex),
+                stats: [.initiative, .abilityCheck(.dex), .abilityCheck(nil)],
+            ),
+            initiativeMode: rollMode([.initiative, .abilityCheck(.dex), .abilityCheck(nil)]),
             speed: speed(),
-            darkvision: modified(Sheet.Value(), stat: .darkvision, order: [.atLeast, .add]).total,
+            otherSpeeds: Movement.allCases.filter { $0 != .walk }.compactMap { movement in
+                let speed = modified(Sheet.Value(), stat: .speed(movement), order: [.atLeast, .add])
+                return speed.total > 0 ? Sheet.Speed(id: movement, feet: speed) : nil
+            },
+            senses: Sense.allCases.compactMap { sense in
+                let range = modified(Sheet.Value(), stat: .sense(sense), order: [.atLeast, .add])
+                return range.total > 0 ? Sheet.SenseRange(id: sense, feet: range) : nil
+            },
             hitPoints: hitPoints(),
             resistances: resistances(),
+            immunities: immunities(),
+            conditionImmunities: conditionImmunities(),
             proficiencies: proficiencySummary(),
+            attacksPerAction: modified(Sheet.Value("Base", 1), stat: .attacksPerAction).total,
             attacks: attacks(),
-            actions: actions(resources: resources),
+            actions: actions(),
+            effects: active.effects.map {
+                Sheet.Effect(
+                    id: PartReference(entry: $0.owner.entry.id, part: $0.effect.id),
+                    name: $0.effect.name,
+                    source: Sheet.Reference(id: $0.owner.entry.id, name: $0.owner.entry.name),
+                    isActive: $0.isActive,
+                )
+            },
+            spells: spells,
+            spellSlots: spellSlots,
             resources: resources,
             features: features(),
             inventory: inventory,
@@ -123,6 +154,7 @@ struct SheetBuilder {
             classLevel: owner.level,
             spellModifier: spellModifier,
             spellSaveDC: 0,
+            speed: walkingSpeed,
             scaling: { [character, content] reference in
                 scalingValue(
                     reference: reference,
@@ -147,31 +179,44 @@ struct SheetBuilder {
     /// The ability for the class the entry came from, or else the first class
     /// that casts spells.
     private func spellcastingAbility(owner: ActiveEntry) -> Ability? {
-        func ability(_ id: EntryID?) -> Ability? {
-            guard let id, case .characterClass(let characterClass) = content.entries[id]?.details
-            else { return nil }
-            return characterClass.spellcastingAbility
-        }
-        return ability(owner.characterClass)
-            ?? character.classes.lazy.compactMap { ability($0.id) }.first
+        owner.spellcastingAbility
+            ?? casterClasses.first { $0.id == owner.characterClass }?.spellcasting.ability
+            ?? casterClasses.first?.spellcasting.ability
     }
 
-    private func applies(_ condition: Condition?) -> Bool {
-        let wearsArmor = equippedArmor.contains { !$0.armor.category.isShield }
+    /// Classes that cast spells, or whose subclass does.
+    private var casterClasses: [(id: EntryID, level: Int, spellcasting: Spellcasting)] {
+        character.classes.compactMap { characterClass in
+            let spellcasting = active.entries.lazy
+                .filter { $0.characterClass == characterClass.id }
+                .compactMap { active -> Spellcasting? in
+                    switch active.entry.details {
+                    case .characterClass(let details): details.spellcasting
+                    case .subclass(let details): details.spellcasting
+                    default: nil
+                    }
+                }.first
+            return spellcasting.map { (characterClass.id, characterClass.level, $0) }
+        }
+    }
+
+    private func applies(_ condition: Condition) -> Bool {
+        let worn = equippedArmor.map { $0.armor.category }
         return switch condition {
-        case nil: true
-        case .wearingArmor: wearsArmor
-        case .notWearingArmor: !wearsArmor
+        case .wearingArmor: worn.contains { !$0.isShield }
+        case .notWearingArmor: !worn.contains { !$0.isShield }
+        case .notWearingHeavyArmor: !worn.contains(.heavy)
+        case .notUsingShield: !worn.contains(.shield)
         }
     }
 
-    /// The modifiers to a stat that apply now.
-    private func modifiers(stat: Stat) -> [(modifier: Modifier, label: String, amount: Int)] {
+    /// The modifiers to any of these stats that apply now.
+    private func modifiers(stats: [Stat]) -> [(modifier: Modifier, label: String, amount: Int)] {
         active.grants.compactMap { grant, owner in
             guard
                 case .modifier(let modifier) = grant,
-                modifier.stat == stat,
-                applies(modifier.condition)
+                stats.contains(modifier.stat),
+                modifier.conditions.allSatisfy({ applies($0) })
             else { return nil }
             let amount = modifier.amount.evaluate(context: context(owner: owner)).bonus
             return (modifier, owner.entry.name, amount)
@@ -185,8 +230,16 @@ struct SheetBuilder {
         stat: Stat,
         order: [Modifier.Operation] = [.add, .atLeast],
     ) -> Sheet.Value {
+        modified(value, stats: [stat], order: order)
+    }
+
+    private func modified(
+        _ value: Sheet.Value,
+        stats: [Stat],
+        order: [Modifier.Operation] = [.add, .atLeast],
+    ) -> Sheet.Value {
         var value = value
-        let modifiers = modifiers(stat: stat)
+        let modifiers = modifiers(stats: stats)
         for operation in order {
             for (modifier, label, amount) in modifiers where modifier.operation == operation {
                 switch operation {
@@ -199,6 +252,38 @@ struct SheetBuilder {
             }
         }
         return value
+    }
+
+    /// Whether a roll that counts as any of `tests` has Advantage.
+    private func rollMode(_ tests: [D20Test], disadvantages: [String] = []) -> Sheet.RollMode {
+        var modes: Set<RollModeGrant.Mode> = disadvantages.isEmpty ? [] : [.disadvantage]
+        var notes = disadvantages
+        for (grant, owner) in active.grants {
+            guard case .rollMode(let rollMode) = grant, tests.contains(rollMode.on) else { continue }
+            if let note = rollMode.note {
+                notes.append("\(rollMode.mode.name) \(note) (\(owner.entry.name))")
+            } else {
+                modes.insert(rollMode.mode)
+                notes.append("\(rollMode.mode.name) (\(owner.entry.name))")
+            }
+        }
+        // Having both cancels out, however many there are.
+        return Sheet.RollMode(mode: modes.count == 1 ? modes.first : nil, notes: notes)
+    }
+
+    /// Reasons for Disadvantage that armor gives.
+    private func armorDisadvantages(ability: Ability, isStealth: Bool = false) -> [String] {
+        equippedArmor.compactMap { equipped in
+            let isTrained = proficiencies.contains(.armor(equipped.armor.category))
+            let needsTraining = ability == .str || ability == .dex
+            if !isTrained, !equipped.armor.category.isShield, needsTraining {
+                return "Disadvantage without training (\(equipped.name))"
+            }
+            if isStealth, equipped.armor.hasStealthDisadvantage {
+                return "Disadvantage (\(equipped.name))"
+            }
+            return nil
+        }
     }
 
     private func abilityValue(_ ability: Ability) -> Sheet.Value {
@@ -238,7 +323,19 @@ struct SheetBuilder {
             id: ability,
             score: scores[ability] ?? Sheet.Value(),
             modifier: modifiers[ability] ?? 0,
-            save: modified(save, stat: .savingThrow(ability)),
+            check: modified(
+                abilityValue(ability),
+                stats: [.abilityCheck(ability), .abilityCheck(nil)],
+            ),
+            checkMode: rollMode(
+                [.abilityCheck(ability), .abilityCheck(nil)],
+                disadvantages: armorDisadvantages(ability: ability),
+            ),
+            save: modified(save, stats: [.savingThrow(ability), .savingThrow(nil)]),
+            saveMode: rollMode(
+                [.savingThrow(ability), .savingThrow(nil)],
+                disadvantages: armorDisadvantages(ability: ability),
+            ),
             isSaveProficient: isProficient,
         )
     }
@@ -249,14 +346,38 @@ struct SheetBuilder {
         var bonus = abilityValue(skill.ability)
         if isProficient { bonus.add("Proficiency", proficiencyBonus) }
         if isExpert { bonus.add("Expertise", proficiencyBonus) }
+        let stats: [Stat] = [
+            .skill(skill),
+            .abilityCheck(skill.ability),
+            .abilityCheck(nil),
+        ]
         return Sheet.SkillSummary(
             id: skill,
             name: skill.name,
             ability: skill.ability,
-            bonus: modified(bonus, stat: .skill(skill)),
+            bonus: modified(bonus, stats: isProficient ? stats : stats + [.untrainedSkills]),
+            mode: rollMode(
+                [.skill(skill), .abilityCheck(skill.ability), .abilityCheck(nil)],
+                disadvantages: armorDisadvantages(
+                    ability: skill.ability,
+                    isStealth: skill == .stealth,
+                ),
+            ),
             isProficient: isProficient,
             isExpert: isExpert,
         )
+    }
+
+    private func passivePerception(skills: [Sheet.SkillSummary]) -> Sheet.Value {
+        var value = Sheet.Value("Base", 10)
+        guard let perception = skills.first(where: { $0.id == .perception }) else { return value }
+        value.add("Perception", perception.bonus.total)
+        switch perception.mode.mode {
+        case .advantage: value.add("Advantage", 5)
+        case .disadvantage: value.add("Disadvantage", -5)
+        case nil: break
+        }
+        return value
     }
 
     private func hitPoints() -> Sheet.HitPoints {
@@ -295,11 +416,31 @@ struct SheetBuilder {
         return DamageType.allCases.filter { types.contains($0) }
     }
 
+    private func immunities() -> [DamageType] {
+        let types = Set(active.grants.compactMap { grant, _ -> DamageType? in
+            switch grant {
+            case .immunity(let type): type
+            default: nil
+            }
+        })
+        return DamageType.allCases.filter { types.contains($0) }
+    }
+
+    private func conditionImmunities() -> [String] {
+        let conditions = Set(active.grants.compactMap { grant, _ -> StatusCondition? in
+            switch grant {
+            case .conditionImmunity(let condition): condition
+            default: nil
+            }
+        })
+        return StatusCondition.allCases.filter { conditions.contains($0) }.map { $0.name }
+    }
+
     private func proficiencySummary() -> Sheet.Proficiencies {
         var summary = Sheet.Proficiencies()
         for proficiency in proficiencies.sorted(by: { $0.name < $1.name }) {
             switch proficiency {
-            case .weapon: summary.weapons.append(proficiency.name)
+            case .weapon, .martialWeapons: summary.weapons.append(proficiency.name)
             case .armor: summary.armor.append(proficiency.name)
             case .tool: summary.tools.append(proficiency.name)
             case .language: summary.languages.append(proficiency.name)
@@ -320,7 +461,8 @@ struct SheetBuilder {
                     source: active.source,
                     isFullyAutomated: active.entry.isFullyAutomated,
                 )
-            case .characterClass, .subclass, .species, .background, .weapon, .armor, .gear, .spell:
+            case .characterClass, .subclass, .species, .background, .weapon, .armor, .gear,
+                 .variant, .spell:
                 nil
             }
         }
@@ -378,7 +520,7 @@ struct SheetBuilder {
         {
             speed = Sheet.Value(entry.name, species.speed)
         }
-        speed = modified(speed, stat: .speed)
+        speed = modified(speed, stat: .speed(.walk))
         let strength = scores[.str]?.total ?? 0
         if let armor = equippedArmor.first(where: {
             strength < $0.armor.strengthRequirement ?? 0
@@ -391,21 +533,17 @@ struct SheetBuilder {
     // MARK: - Attacks and actions
 
     private func attacks() -> [Sheet.Attack] {
-        let hasShield = equippedArmor.contains { $0.armor.category.isShield }
+        let hasShield = !applies(.notUsingShield)
         var attacks: [Sheet.Attack] = []
-        var seen: Set<EntryID> = []
+        var seen: Set<[EntryID]> = []
         // Of two copies, the attuned one counts.
-        let equipped = character.inventory.filter { $0.isEquipped }
-        for item in equipped.filter({ $0.isAttuned }) + equipped.filter({ !$0.isAttuned })
-            where seen.insert(item.item).inserted
+        for item in equipped.filter({ $0.isActive }) + equipped.filter({ !$0.isActive })
+            where seen.insert([item.entry.id, item.baseID]).inserted
         {
-            guard
-                let entry = content.entries[item.item],
-                case .weapon(let weapon) = entry.details
-            else { continue }
-            let owner = active.entries.first { $0.entry.id == entry.id }
+            guard case .weapon(let weapon) = item.details else { continue }
+            let owner = active.entries.first { $0.entry.id == item.entry.id }
                 ?? ActiveEntry(
-                    entry: entry,
+                    entry: item.entry,
                     source: "",
                     choice: nil,
                     characterClass: nil,
@@ -414,19 +552,19 @@ struct SheetBuilder {
                 )
             let isTwoHanded = weapon.properties.contains(.twoHanded)
             attacks.append(attack(
+                item: item,
                 owner: owner,
                 weapon: weapon,
                 damage: weapon.damage.amount,
                 isTwoHanded: isTwoHanded,
-                isActive: !weapon.item.requiresAttunement || item.isAttuned,
             ))
             if let versatile = weapon.versatileDamage, !hasShield, !isTwoHanded {
                 attacks.append(attack(
+                    item: item,
                     owner: owner,
                     weapon: weapon,
                     damage: versatile,
                     isTwoHanded: true,
-                    isActive: !weapon.item.requiresAttunement || item.isAttuned,
                 ))
             }
         }
@@ -434,12 +572,24 @@ struct SheetBuilder {
         return attacks
     }
 
+    private var criticalFrom: Int {
+        max(2, 21 - modified(Sheet.Value("Base", 1), stat: .criticalRange).total)
+    }
+
+    private func isProficient(weapon: Weapon) -> Bool {
+        if proficiencies.contains(.weapon(weapon.category)) { return true }
+        return switch weapon.category {
+        case .simple: false
+        case .martial: weapon.properties.contains { proficiencies.contains(.martialWeapons($0)) }
+        }
+    }
+
     private func attack(
+        item: CarriedItem,
         owner: ActiveEntry,
         weapon: Weapon,
         damage: Formula,
         isTwoHanded: Bool,
-        isActive: Bool,
     ) -> Sheet.Attack {
         let strength = modifiers[.str] ?? 0
         let dexterity = modifiers[.dex] ?? 0
@@ -452,18 +602,25 @@ struct SheetBuilder {
             }
         }
         // Magic that needs attunement does nothing without it.
-        let magicBonus = isActive ? weapon.magicBonus ?? 0 : 0
+        let magicBonus = item.isActive ? weapon.magicBonus ?? 0 : 0
 
         var toHit = abilityValue(ability)
-        if proficiencies.contains(.weapon(weapon.category)) {
-            toHit.add("Proficiency", proficiencyBonus)
-        }
-        if magicBonus != 0 { toHit.add(owner.entry.name, magicBonus) }
+        if isProficient(weapon: weapon) { toHit.add("Proficiency", proficiencyBonus) }
+        if magicBonus != 0 { toHit.add(item.entry.name, magicBonus) }
         toHit = modified(toHit, stat: .weaponAttack(weapon.range))
 
         var bonus = abilityValue(ability)
-        if magicBonus != 0 { bonus.add(owner.entry.name, magicBonus) }
+        if magicBonus != 0 { bonus.add(item.entry.name, magicBonus) }
         bonus = modified(bonus, stat: .weaponDamage(weapon.range))
+
+        var disadvantages = armorDisadvantages(ability: ability)
+        let heavyAbility: Ability = switch weapon.range {
+        case .melee: .str
+        case .ranged: .dex
+        }
+        if weapon.properties.contains(.heavy), scores[heavyAbility]?.total ?? 0 < 13 {
+            disadvantages.append("Disadvantage: Heavy needs 13 \(heavyAbility.name)")
+        }
 
         let reach = weapon.properties.contains(.reach) ? 10 : 5
         // Versatile weapons are only thrown with one hand.
@@ -475,45 +632,85 @@ struct SheetBuilder {
         case .ranged: distance ?? ""
         }
         return Sheet.Attack(
-            name: owner.entry.name,
-            entry: owner.entry.id,
+            name: item.name,
+            entry: item.entry.id,
             toHit: toHit,
+            mode: rollMode([.attack], disadvantages: disadvantages),
+            criticalFrom: criticalFrom,
             damage: Sheet.Damage(
                 amount: damage.evaluate(context: context(owner: owner))
                     + Amount(bonus: bonus.total),
                 type: weapon.damage.type,
-                perSlotLevel: nil,
+                perExtra: nil,
             ),
+            extraDamage: extraDamage(item: item, weapon: weapon),
             isTwoHanded: isTwoHanded,
             range: range,
             properties: weapon.properties.map { $0.name },
-            mastery: active.masteredWeapons.contains(owner.entry.id)
+            mastery: active.masteredWeapons.contains(item.baseID)
                 ? reference(id: weapon.mastery) : nil,
         )
     }
 
+    private func extraDamage(item: CarriedItem, weapon: Weapon) -> [Sheet.ExtraDamage] {
+        active.grants.compactMap { grant, owner in
+            guard
+                case .hitDamage(let damage) = grant,
+                damage.range == nil || damage.range == weapon.range
+            else { return nil }
+            switch owner.entry.details {
+            // A weapon's own only counts for that weapon.
+            case .weapon, .variant: guard owner.entry.id == item.entry.id else { return nil }
+            default: break
+            }
+            return Sheet.ExtraDamage(
+                name: owner.entry.name,
+                damage: Sheet.Damage(
+                    amount: damage.amount.evaluate(context: context(owner: owner)),
+                    type: damage.damageType ?? weapon.damage.type,
+                    perExtra: nil,
+                ),
+                note: damage.note,
+            )
+        }
+    }
+
     private func unarmedStrike() -> Sheet.Attack {
-        var toHit = abilityValue(.str)
+        var ability = Ability.str
+        var damage = Amount(bonus: 1)
+        for (grant, owner) in active.grants {
+            guard case .unarmedStrike(let strike) = grant else { continue }
+            damage = strike.damage.evaluate(context: context(owner: owner))
+            for option in strike.abilities where modifiers[option] ?? 0 > modifiers[ability] ?? 0 {
+                ability = option
+            }
+        }
+        var toHit = abilityValue(ability)
         toHit.add("Proficiency", proficiencyBonus)
+        damage = damage + Amount(
+            bonus: modified(abilityValue(ability), stat: .unarmedDamage).total,
+        )
+        if damage.dice.isEmpty { damage.bonus = max(0, damage.bonus) }
         return Sheet.Attack(
             name: "Unarmed Strike",
             entry: nil,
-            toHit: toHit,
-            damage: Sheet.Damage(
-                amount: Amount(bonus: max(0, 1 + (modifiers[.str] ?? 0))),
-                type: .bludgeoning,
-                perSlotLevel: nil,
-            ),
+            toHit: modified(toHit, stat: .unarmedAttack),
+            mode: rollMode([.attack], disadvantages: armorDisadvantages(ability: ability)),
+            criticalFrom: criticalFrom,
+            damage: Sheet.Damage(amount: damage, type: .bludgeoning, perExtra: nil),
+            extraDamage: [],
             isTwoHanded: false,
             range: "5 ft.",
-            properties: [],
+            properties: ["Grapple or Shove DC \(8 + (modifiers[ability] ?? 0) + proficiencyBonus)"],
             mastery: nil,
         )
     }
 
-    private func resources() -> [Sheet.Resource] {
+    // MARK: - Resources and actions
+
+    private mutating func findResources() {
         var seen: Set<PartReference> = []
-        return active.grants.compactMap { grant, owner in
+        resources = active.grants.compactMap { grant, owner in
             guard case .resource(let resource) = grant else { return nil }
             let id = PartReference(entry: owner.entry.id, part: resource.id)
             guard seen.insert(id).inserted else { return nil }
@@ -535,57 +732,98 @@ struct SheetBuilder {
         }
     }
 
-    private func actions(resources: [Sheet.Resource]) -> [Sheet.Action] {
-        let resources = Dictionary(uniqueKeysWithValues: resources.map { ($0.id, $0) })
+    private func costs(
+        _ costs: [Action.Cost],
+        owner: ActiveEntry,
+        context: FormulaContext,
+    ) -> [Sheet.Action.Cost] {
+        costs.map { cost in
+            let id = PartReference(
+                entry: cost.resource.entry ?? owner.entry.id,
+                part: cost.resource.part,
+            )
+            let resource = resources.first { $0.id == id }
+            let maximum = cost.maximumAmount.map {
+                min($0.evaluate(context: context).bonus, resource.map { $0.maximum - $0.used } ?? 0)
+            }
+            return Sheet.Action.Cost(
+                resource: id,
+                name: resource?.name ?? id.string,
+                amount: max(0, cost.amount.evaluate(context: context).bonus),
+                maximumAmount: maximum,
+            )
+        }
+    }
+
+    private func canPay(_ costs: [Sheet.Action.Cost]) -> Bool {
+        costs.allSatisfy { cost in
+            resources.first { $0.id == cost.resource }.map { $0.maximum - $0.used >= cost.amount }
+                ?? false
+        }
+    }
+
+    private func actions() -> [Sheet.Action] {
         var seen: Set<PartReference> = []
         return active.grants.compactMap { grant, owner in
             guard case .action(let action) = grant else { return nil }
+            // These are part of the spell instead.
+            if case .spell = owner.entry.details { return nil }
             let id = PartReference(entry: owner.entry.id, part: action.id)
             guard seen.insert(id).inserted else { return nil }
-            let context = fullContext(owner: owner)
-            let costs = action.costs.map { cost in
-                let id = PartReference(
-                    entry: cost.resource.entry ?? owner.entry.id,
-                    part: cost.resource.part,
-                )
-                return Sheet.Action.Cost(
-                    resource: id,
-                    name: resources[id]?.name ?? id.string,
-                    amount: max(0, cost.amount.evaluate(context: context).bonus),
-                )
-            }
-            return Sheet.Action(
-                id: id,
-                name: action.name,
-                source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
-                activation: action.activation,
-                costs: costs,
-                toHit: action.attack.map { toHit(attack: $0, context: context) },
-                save: action.save.map {
-                    Sheet.Action.Save(
-                        ability: $0.ability,
-                        dc: $0.dc.evaluate(context: context).bonus,
-                        isHalfOnSuccess: $0.isHalfOnSuccess,
-                    )
-                },
-                damage: action.damage.map {
-                    Sheet.Damage(
-                        amount: $0.amount.evaluate(context: context),
-                        type: $0.type,
-                        perSlotLevel: $0.perSlotLevel?.evaluate(context: context),
-                    )
-                },
-                healing: action.healing.map {
-                    Sheet.Action.Healing(
-                        amount: $0.amount.evaluate(context: context),
-                        perSlotLevel: $0.perSlotLevel?.evaluate(context: context),
-                    )
-                },
-                isAvailable: costs.allSatisfy { cost in
-                    resources[cost.resource].map { $0.maximum - $0.used >= cost.amount } ?? false
-                },
-            )
+            return self.action(action, owner: owner, context: fullContext(owner: owner))
         }
+    }
+
+    /// `extra` is how many levels above its own a spell is cast at.
+    private func action(
+        _ action: Action,
+        owner: ActiveEntry,
+        context: FormulaContext,
+        spellAttackBonus: Int? = nil,
+        extra: Int = 0,
+    ) -> Sheet.Action {
+        func total(_ amount: Formula, perExtra: Formula?) -> Amount {
+            amount.evaluate(context: context)
+                + extra * (perExtra?.evaluate(context: context) ?? Amount())
+        }
+        let costs = costs(action.costs, owner: owner, context: context)
+        return Sheet.Action(
+            id: PartReference(entry: owner.entry.id, part: action.id),
+            name: action.name,
+            source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
+            activation: action.activation,
+            costs: costs,
+            toHit: action.attack.map {
+                if let spellAttackBonus { return Sheet.Value(owner.entry.name, spellAttackBonus) }
+                return toHit(attack: $0, context: context)
+            },
+            save: action.save.map {
+                Sheet.Action.Save(
+                    ability: $0.ability,
+                    dc: $0.dc.evaluate(context: context).bonus,
+                    isHalfOnSuccess: $0.isHalfOnSuccess,
+                )
+            },
+            damage: action.damage.map {
+                Sheet.Damage(
+                    amount: total($0.amount, perExtra: $0.perExtra),
+                    type: $0.type,
+                    perExtra: $0.perExtra?.evaluate(context: context),
+                )
+            },
+            healing: action.healing.map {
+                Sheet.Action.Healing(
+                    amount: total($0.amount, perExtra: $0.perExtra),
+                    perExtra: $0.perExtra?.evaluate(context: context),
+                    isTemporary: $0.isTemporary,
+                )
+            },
+            effect: action.effect.map {
+                PartReference(entry: $0.entry ?? owner.entry.id, part: $0.part)
+            },
+            consumesItem: action.consumesItem,
+            isAvailable: canPay(costs),
+        )
     }
 
     private func toHit(attack: Action.Attack, context: FormulaContext) -> Sheet.Value {
@@ -604,6 +842,164 @@ struct SheetBuilder {
         }
     }
 
+    // MARK: - Spells
+
+    private func findSpellSlots() -> [Sheet.SpellSlots] {
+        let slots = SpellSlots(
+            classes: casterClasses.map { ($0.spellcasting.slots, $0.level) },
+        )
+        var list = slots.slots.enumerated().map { index, maximum in
+            Sheet.SpellSlots(
+                level: index + 1,
+                isPact: false,
+                maximum: maximum,
+                used: min(maximum, character.spellSlotsUsed[index + 1] ?? 0),
+            )
+        }
+        if slots.pactCount > 0 {
+            list.append(Sheet.SpellSlots(
+                level: slots.pactLevel,
+                isPact: true,
+                maximum: slots.pactCount,
+                used: min(slots.pactCount, character.pactSlotsUsed),
+            ))
+        }
+        return list
+    }
+
+    /// Prepared spells, and those that features and items cast.
+    private func spells() -> [Sheet.Spell] {
+        var spells: [Sheet.Spell] = []
+        for owner in active.entries {
+            guard case .spell(let details) = owner.entry.details else { continue }
+            let context = fullContext(owner: owner)
+            func casting(
+                _ id: String,
+                name: String,
+                level: Int,
+                isAvailable: Bool = true,
+            ) -> Sheet.Spell.Casting {
+                Sheet.Spell.Casting(
+                    id: id,
+                    name: name,
+                    level: level,
+                    costs: [],
+                    actions: spellActions(
+                        owner: owner,
+                        context: context,
+                        extra: level - details.level,
+                    ),
+                    isAvailable: isAvailable,
+                )
+            }
+            var castings: [Sheet.Spell.Casting] = []
+            if details.level == 0 {
+                castings.append(casting("free", name: "Cast", level: 0))
+            } else {
+                for slot in spellSlots where slot.level >= details.level {
+                    castings.append(casting(
+                        slot.isPact ? "pact" : "slot-\(slot.level)",
+                        name: slot.isPact ? "Pact slot (level \(slot.level))" : "Level \(slot.level)",
+                        level: slot.level,
+                        isAvailable: slot.used < slot.maximum,
+                    ))
+                }
+                if details.isRitual {
+                    castings.append(casting("ritual", name: "Ritual", level: details.level))
+                }
+            }
+            spells.append(Sheet.Spell(
+                id: owner.entry.id,
+                name: owner.entry.name,
+                source: owner.source,
+                details: details,
+                castings: castings,
+            ))
+        }
+        for (grant, owner) in active.grants {
+            guard
+                case .spell(let spell) = grant,
+                let entry = content.entries[spell.spell],
+                case .spell(let details) = entry.details
+            else { continue }
+            let casting = casting(spell: spell, entry: entry, details: details, owner: owner)
+            if let index = spells.firstIndex(where: { $0.id == entry.id }) {
+                spells[index].castings.append(casting)
+            } else {
+                spells.append(Sheet.Spell(
+                    id: entry.id,
+                    name: entry.name,
+                    source: owner.entry.name,
+                    details: details,
+                    castings: [casting],
+                ))
+            }
+        }
+        return spells.sorted { ($0.details.level, $0.name) < ($1.details.level, $1.name) }
+    }
+
+    private func casting(
+        spell: SpellGrant,
+        entry: Entry,
+        details: Spell,
+        owner: ActiveEntry,
+    ) -> Sheet.Spell.Casting {
+        var caster = owner
+        caster.spellcastingAbility = spell.ability ?? owner.spellcastingAbility
+        let ownerContext = fullContext(owner: caster)
+        let level = min(
+            9,
+            max(details.level, spell.castingLevel?.evaluate(context: ownerContext).bonus ?? 0),
+        )
+        let costs = costs(spell.costs, owner: owner, context: ownerContext)
+        // The spell's own formulas, with the caster's ability.
+        let spellOwner = ActiveEntry(
+            entry: entry,
+            source: owner.entry.name,
+            choice: nil,
+            characterClass: owner.characterClass,
+            level: character.level,
+            depth: 0,
+            spellcastingAbility: caster.spellcastingAbility,
+        )
+        var context = fullContext(owner: spellOwner)
+        if let dc = spell.dc { context.spellSaveDC = dc.evaluate(context: ownerContext).bonus }
+        return Sheet.Spell.Casting(
+            id: PartReference(entry: owner.entry.id, part: spell.id).string,
+            name: owner.entry.name,
+            level: level,
+            costs: costs,
+            actions: spellActions(
+                owner: spellOwner,
+                context: context,
+                extra: level - details.level,
+                attackBonus: spell.attackBonus?.evaluate(context: ownerContext).bonus,
+            ),
+            isAvailable: canPay(costs),
+        )
+    }
+
+    private func spellActions(
+        owner: ActiveEntry,
+        context: FormulaContext,
+        extra: Int,
+        attackBonus: Int? = nil,
+    ) -> [Sheet.Action] {
+        owner.entry.grants.compactMap { leveled in
+            switch leveled.grant {
+            case .action(let action):
+                self.action(
+                    action,
+                    owner: owner,
+                    context: context,
+                    spellAttackBonus: attackBonus,
+                    extra: extra,
+                )
+            default: nil
+            }
+        }
+    }
+
     // MARK: - Inventory
 
     private mutating func inventory() -> [Sheet.Item] {
@@ -611,17 +1007,19 @@ struct SheetBuilder {
             warnings.append("You can only attune to 3 items")
         }
         return character.inventory.map { item in
-            let entry = content.entries[item.item]
+            let carried = CarriedItem(item: item, content: content)
+            let entry = carried?.entry
             if entry == nil {
                 warnings.append("Your inventory has missing content: \(item.item.string)")
             }
-            let details = entry?.details.item
+            let details = carried?.details.item
             return Sheet.Item(
                 id: item.id,
                 entry: item.item,
-                name: entry?.name ?? item.item.string,
+                base: item.base,
+                name: carried?.name ?? item.item.string,
                 text: entry?.text ?? "",
-                kind: entry?.details.kind,
+                kind: carried?.details.kind,
                 quantity: item.quantity,
                 weight: Double(item.quantity) * (details?.weight ?? 0),
                 isEquipped: item.isEquipped,

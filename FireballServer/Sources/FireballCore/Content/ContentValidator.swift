@@ -87,6 +87,17 @@ struct ContentValidator {
         switch details {
         case .characterClass(let characterClass):
             check(characterClass.hitDie, 1...100, path: "\(path).hitDie")
+            check(equipment: characterClass.startingEquipment, path: path)
+        case .background(let background):
+            check(equipment: background.startingEquipment, path: path)
+        case .variant(let variant):
+            check(variant.magicBonus, bonuses, path: "\(path).magicBonus")
+            if !entries.values.contains(where: { variant.bases.matches($0) }) {
+                report("\(path).bases", "matches no items")
+            }
+            for (index, item) in variant.bases.items.enumerated() {
+                check(reference: item, kind: nil, path: "\(path).bases.items[\(index)]")
+            }
         case .subclass(let subclass):
             check(
                 reference: subclass.characterClass,
@@ -121,7 +132,7 @@ struct ContentValidator {
             check(armor.magicBonus, bonuses, path: "\(path).magicBonus")
         case .spell(let spell):
             check(spell.level, 0...9, path: "\(path).level")
-        case .background, .feat, .feature, .gear, .rule:
+        case .feat, .feature, .gear, .rule:
             break
         }
         if let item = details.item {
@@ -130,6 +141,22 @@ struct ContentValidator {
                 report("\(path).weight", "must be 0 to 1000000")
             }
             check(item.costInCopper, 0...1_000_000_000, path: "\(path).costInCopper")
+        }
+    }
+
+    private mutating func check(equipment: [Equipment], path: String) {
+        for (index, option) in equipment.enumerated() {
+            let path = "\(path).startingEquipment[\(index)]"
+            check(option.copper, 0...1_000_000_000, path: "\(path).copper")
+            for (index, item) in option.items.enumerated() {
+                let path = "\(path).items[\(index)]"
+                check(item.quantity, 1...1_000_000, path: "\(path).quantity")
+                if let entry = entries[item.item], entry.details.item == nil {
+                    report("\(path).item", "'\(item.item.string)' is not an item")
+                } else {
+                    check(reference: item.item, kind: nil, path: "\(path).item")
+                }
+            }
         }
     }
 
@@ -145,8 +172,33 @@ struct ContentValidator {
             let path = "\(path)[\(index)]"
             if let level = leveled.level { check(level: level, path: "\(path).level") }
             switch leveled.grant {
-            case .proficiency, .expertise, .resistance:
+            case .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
+                 .rollMode:
                 break
+            case .hitDamage(let damage):
+                check(formula: damage.amount, use: .roll, entry: entry, path: "\(path).amount")
+            case .unarmedStrike(let strike):
+                check(formula: strike.damage, use: .roll, entry: entry, path: "\(path).damage")
+            case .effect(let effect):
+                check(id: effect.id, seen: &partIDs, path: path)
+                check(name: effect.name, path: path)
+                check(
+                    grants: effect.grants,
+                    entry: entry,
+                    partIDs: &partIDs,
+                    path: "\(path).grants",
+                )
+            case .spell(let spell):
+                check(id: spell.id, seen: &partIDs, path: path)
+                check(reference: spell.spell, kind: .spell, path: "\(path).spell")
+                for (formula, field) in [
+                    (spell.castingLevel, "castingLevel"),
+                    (spell.dc, "dc"),
+                    (spell.attackBonus, "attackBonus"),
+                ] {
+                    check(formula: formula, use: .number, entry: entry, path: "\(path).\(field)")
+                }
+                check(costs: spell.costs, entry: entry, path: path)
             case .modifier(let modifier):
                 check(formula: modifier.amount, use: .number, entry: entry, path: "\(path).amount")
             case .resource(let resource):
@@ -182,25 +234,22 @@ struct ContentValidator {
     }
 
     private mutating func check(action: Action, entry: Entry, path: String) {
-        for (index, cost) in action.costs.enumerated() {
-            let path = "\(path).costs[\(index)]"
-            check(formula: cost.amount, use: .numberWithDC, entry: entry, path: "\(path).amount")
-            if action.costs[..<index].contains(where: { $0.resource == cost.resource }) {
-                report("\(path).resource", "listed twice")
-            }
-            if !hasResource(cost.resource, from: entry) {
-                report("\(path).resource", "no resource '\(cost.resource.string)'")
-            }
+        check(costs: action.costs, entry: entry, path: path)
+        if let effect = action.effect, !hasEffect(effect, from: entry) {
+            report("\(path).effect", "no effect '\(effect.string)'")
+        }
+        if action.consumesItem, entry.details.item == nil {
+            report("\(path).consumesItem", "only works for items")
         }
         check(formula: action.save?.dc, use: .numberWithDC, entry: entry, path: "\(path).save.dc")
         for (index, damage) in action.damage.enumerated() {
             let path = "\(path).damage[\(index)]"
             check(formula: damage.amount, use: .rollWithDC, entry: entry, path: "\(path).amount")
             check(
-                formula: damage.perSlotLevel,
+                formula: damage.perExtra,
                 use: .rollWithDC,
                 entry: entry,
-                path: "\(path).perSlotLevel",
+                path: "\(path).perExtra",
             )
         }
         check(
@@ -210,11 +259,30 @@ struct ContentValidator {
             path: "\(path).healing.amount",
         )
         check(
-            formula: action.healing?.perSlotLevel,
+            formula: action.healing?.perExtra,
             use: .rollWithDC,
             entry: entry,
-            path: "\(path).healing.perSlotLevel",
+            path: "\(path).healing.perExtra",
         )
+    }
+
+    private mutating func check(costs: [Action.Cost], entry: Entry, path: String) {
+        for (index, cost) in costs.enumerated() {
+            let path = "\(path).costs[\(index)]"
+            check(
+                formula: cost.maximumAmount,
+                use: .numberWithDC,
+                entry: entry,
+                path: "\(path).maximumAmount",
+            )
+            check(formula: cost.amount, use: .numberWithDC, entry: entry, path: "\(path).amount")
+            if costs[..<index].contains(where: { $0.resource == cost.resource }) {
+                report("\(path).resource", "listed twice")
+            }
+            if !hasResource(cost.resource, from: entry) {
+                report("\(path).resource", "no resource '\(cost.resource.string)'")
+            }
+        }
     }
 
     private mutating func check(
@@ -225,8 +293,22 @@ struct ContentValidator {
     ) {
         switch source {
         case .entries(let filter):
+            check(
+                formula: filter.minimumSpellLevel,
+                use: .number,
+                entry: entry,
+                path: "\(path).minimumSpellLevel",
+            )
+            check(
+                formula: filter.maximumSpellLevel,
+                use: .number,
+                entry: entry,
+                path: "\(path).maximumSpellLevel",
+            )
             if !entries.values.contains(where: { filter.matches($0) }) { report(path, "matches no entries") }
-        case .proficiencies(let proficiencies):
+        case .spellcastingAbility(let abilities):
+            if abilities.isEmpty { report("\(path).abilities", "must not be empty") }
+        case .proficiencies(let proficiencies), .expertise(let proficiencies):
             if proficiencies.isEmpty { report("\(path).proficiencies", "must not be empty") }
         case .abilityScores(let scores):
             if scores.abilities.isEmpty { report("\(path).abilities", "must not be empty") }
@@ -312,8 +394,8 @@ struct ContentValidator {
                 if !use.allowsDice { report(path, "can't contain dice") }
             case .variable(.spellDC):
                 if !use.allowsSaveDC { report(path, "can't use spellDC") }
-            case .variable(.spellMod), .abilityModifier:
-                if use == .scaling { report(path, "can't use ability modifiers") }
+            case .variable(.speed), .variable(.spellMod), .abilityModifier:
+                if use == .scaling { report(path, "can't use abilities or speed") }
             case .scaling(let reference):
                 if use == .scaling {
                     report(path, "can't refer to another scaling value")
@@ -385,15 +467,28 @@ struct ContentValidator {
         } ?? false
     }
 
-    /// Includes grants inside a choice's options.
+    private func hasEffect(_ reference: PartReference, from entry: Entry) -> Bool {
+        let target = reference.entry.map { entries[$0] } ?? entry
+        return target.map { allGrants($0.grants) }?.contains {
+            switch $0 {
+            case .effect(let effect): effect.id == reference.part
+            default: false
+            }
+        } ?? false
+    }
+
+    /// Includes grants inside effects and a choice's options.
     private func allGrants(_ grants: [LeveledGrant]) -> [Grant] {
         grants.flatMap { leveled -> [Grant] in
             switch leveled.grant {
+            case .effect(let effect):
+                [leveled.grant] + allGrants(effect.grants)
             case .choice(let choice):
                 switch choice.from {
                 case .options(let options):
                     [leveled.grant] + options.flatMap { allGrants($0.grants) }
-                case .entries, .proficiencies, .abilityScores, .weaponMasteries:
+                case .entries, .proficiencies, .expertise, .spellcastingAbility, .abilityScores,
+                     .weaponMasteries:
                     [leveled.grant]
                 }
             default:

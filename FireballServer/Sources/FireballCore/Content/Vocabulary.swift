@@ -74,12 +74,54 @@ enum ArmorCategory: String, Codable, CaseIterable, Sendable {
 enum Condition: String, Codable, CaseIterable, Sendable {
     case wearingArmor
     case notWearingArmor
+    case notWearingHeavyArmor
+    case notUsingShield
+}
+
+/// The conditions in the rules glossary.
+enum StatusCondition: String, Codable, CaseIterable, Sendable {
+    case blinded
+    case charmed
+    case deafened
+    case exhaustion
+    case frightened
+    case grappled
+    case incapacitated
+    case invisible
+    case paralyzed
+    case petrified
+    case poisoned
+    case prone
+    case restrained
+    case stunned
+    case unconscious
+}
+
+enum Movement: String, Codable, CaseIterable, Sendable {
+    case walk
+    case fly
+    case climb
+    case swim
+    case burrow
+}
+
+enum Sense: String, Codable, CaseIterable, Sendable {
+    case darkvision
+    case blindsight
+    case tremorsense
+    case truesight
 }
 
 /// Splits `name.argument`.
 private func parseArgument(_ string: String) -> (name: String, argument: String?) {
     guard let dot = string.firstIndex(of: ".") else { return (string, nil) }
     return (String(string[..<dot]), String(string[string.index(after: dot)...]))
+}
+
+/// Reads the argument of a name like `savingThrow.wis`, where `all` is nil.
+private func parseAbility(_ argument: String?) -> Ability?? {
+    guard argument != "all" else { return .some(nil) }
+    return argument.flatMap { Ability(rawValue: $0) }.map { .some($0) }
 }
 
 /// A number on the sheet that modifiers can change. Written as `armorClass`,
@@ -91,12 +133,22 @@ enum Stat: StringCodable {
     case armorClassBase
     case hitPointMaximum
     case initiative
-    case speed
-    case darkvision
     case spellAttack
     case spellSaveDC
+    /// Skills without proficiency.
+    case untrainedSkills
+    case attacksPerAction
+    /// How many d20 results are a Critical Hit: 2 means 19 and 20.
+    case criticalRange
+    case unarmedAttack
+    case unarmedDamage
+    case speed(Movement)
+    case sense(Sense)
     case abilityScore(Ability)
-    case savingThrow(Ability)
+    /// Nil for all saving throws.
+    case savingThrow(Ability?)
+    /// Nil for all ability checks. Includes skills and Initiative.
+    case abilityCheck(Ability?)
     case skill(Skill)
     case weaponAttack(AttackRange)
     case weaponDamage(AttackRange)
@@ -106,11 +158,23 @@ enum Stat: StringCodable {
         .armorClassBase,
         .hitPointMaximum,
         .initiative,
-        .speed,
-        .darkvision,
         .spellAttack,
         .spellSaveDC,
+        .untrainedSkills,
+        .attacksPerAction,
+        .criticalRange,
+        .unarmedAttack,
+        .unarmedDamage,
     ]
+
+    /// Every stat, for the creators to list.
+    static var all: [Stat] {
+        let abilities = Ability.allCases.map { Optional($0) } + [nil]
+        return simple + Movement.allCases.map { .speed($0) } + Sense.allCases.map { .sense($0) }
+            + Ability.allCases.map { .abilityScore($0) } + abilities.map { .savingThrow($0) }
+            + abilities.map { .abilityCheck($0) } + Skill.allCases.map { .skill($0) }
+            + AttackRange.allCases.flatMap { [.weaponAttack($0), .weaponDamage($0)] }
+    }
 
     init(string: String) throws {
         if let stat = Self.simple.first(where: { $0.string == string }) {
@@ -119,8 +183,11 @@ enum Stat: StringCodable {
         }
         let (name, argument) = parseArgument(string)
         let stat: Stat? = switch name {
+        case "speed": argument.flatMap { Movement(rawValue: $0) }.map { .speed($0) }
+        case "sense": argument.flatMap { Sense(rawValue: $0) }.map { .sense($0) }
         case "abilityScore": argument.flatMap { Ability(rawValue: $0) }.map { .abilityScore($0) }
-        case "savingThrow": argument.flatMap { Ability(rawValue: $0) }.map { .savingThrow($0) }
+        case "savingThrow": parseAbility(argument).map { .savingThrow($0) }
+        case "abilityCheck": parseAbility(argument).map { .abilityCheck($0) }
         case "skill": argument.flatMap { Skill(rawValue: $0) }.map { .skill($0) }
         case "weaponAttack":
             argument.flatMap { AttackRange(rawValue: $0) }.map { .weaponAttack($0) }
@@ -138,15 +205,63 @@ enum Stat: StringCodable {
         case .armorClassBase: "armorClassBase"
         case .hitPointMaximum: "hitPointMaximum"
         case .initiative: "initiative"
-        case .speed: "speed"
-        case .darkvision: "darkvision"
         case .spellAttack: "spellAttack"
         case .spellSaveDC: "spellSaveDC"
+        case .untrainedSkills: "untrainedSkills"
+        case .attacksPerAction: "attacksPerAction"
+        case .criticalRange: "criticalRange"
+        case .unarmedAttack: "unarmedAttack"
+        case .unarmedDamage: "unarmedDamage"
+        case .speed(let movement): "speed.\(movement.rawValue)"
+        case .sense(let sense): "sense.\(sense.rawValue)"
         case .abilityScore(let ability): "abilityScore.\(ability.rawValue)"
-        case .savingThrow(let ability): "savingThrow.\(ability.rawValue)"
+        case .savingThrow(let ability): "savingThrow.\(ability?.rawValue ?? "all")"
+        case .abilityCheck(let ability): "abilityCheck.\(ability?.rawValue ?? "all")"
         case .skill(let skill): "skill.\(skill.rawValue)"
         case .weaponAttack(let range): "weaponAttack.\(range.rawValue)"
         case .weaponDamage(let range): "weaponDamage.\(range.rawValue)"
+        }
+    }
+}
+
+/// A d20 roll that can have Advantage. Written like a stat.
+enum D20Test: StringCodable {
+    case attack
+    case initiative
+    case deathSave
+    case savingThrow(Ability?)
+    case abilityCheck(Ability?)
+    case skill(Skill)
+
+    static var all: [D20Test] {
+        let abilities = Ability.allCases.map { Optional($0) } + [nil]
+        return [.attack, .initiative, .deathSave] + abilities.map { .savingThrow($0) }
+            + abilities.map { .abilityCheck($0) } + Skill.allCases.map { .skill($0) }
+    }
+
+    init(string: String) throws {
+        let (name, argument) = parseArgument(string)
+        let test: D20Test? = switch name {
+        case "attack" where argument == nil: .attack
+        case "initiative" where argument == nil: .initiative
+        case "deathSave" where argument == nil: .deathSave
+        case "savingThrow": parseAbility(argument).map { .savingThrow($0) }
+        case "abilityCheck": parseAbility(argument).map { .abilityCheck($0) }
+        case "skill": argument.flatMap { Skill(rawValue: $0) }.map { .skill($0) }
+        default: nil
+        }
+        guard let test else { throw ParseError("unknown roll '\(string)'") }
+        self = test
+    }
+
+    var string: String {
+        switch self {
+        case .attack: "attack"
+        case .initiative: "initiative"
+        case .deathSave: "deathSave"
+        case .savingThrow(let ability): "savingThrow.\(ability?.rawValue ?? "all")"
+        case .abilityCheck(let ability): "abilityCheck.\(ability?.rawValue ?? "all")"
+        case .skill(let skill): "skill.\(skill.rawValue)"
         }
     }
 }
@@ -156,6 +271,8 @@ enum Proficiency: StringCodable {
     case savingThrow(Ability)
     case skill(Skill)
     case weapon(WeaponCategory)
+    /// Only Martial weapons with a property, as in `weapon.martial.light`.
+    case martialWeapons(Weapon.Property)
     case armor(ArmorCategory)
     case tool(String)
     case language(String)
@@ -165,7 +282,14 @@ enum Proficiency: StringCodable {
         let proficiency: Proficiency? = switch name {
         case "savingThrow": argument.flatMap { Ability(rawValue: $0) }.map { .savingThrow($0) }
         case "skill": argument.flatMap { Skill(rawValue: $0) }.map { .skill($0) }
-        case "weapon": argument.flatMap { WeaponCategory(rawValue: $0) }.map { .weapon($0) }
+        case "weapon": argument.flatMap { argument in
+                let (category, property) = parseArgument(argument)
+                guard let property else {
+                    return WeaponCategory(rawValue: category).map { .weapon($0) }
+                }
+                guard category == "martial" else { return nil }
+                return Weapon.Property(rawValue: property).map { .martialWeapons($0) }
+            }
         case "armor": argument.flatMap { ArmorCategory(rawValue: $0) }.map { .armor($0) }
         case "tool": argument.flatMap { $0.isEmpty ? nil : .tool($0) }
         case "language": argument.flatMap { $0.isEmpty ? nil : .language($0) }
@@ -180,6 +304,7 @@ enum Proficiency: StringCodable {
         case .savingThrow(let ability): "savingThrow.\(ability.rawValue)"
         case .skill(let skill): "skill.\(skill.rawValue)"
         case .weapon(let category): "weapon.\(category.rawValue)"
+        case .martialWeapons(let property): "weapon.martial.\(property.rawValue)"
         case .armor(let category): "armor.\(category.rawValue)"
         case .tool(let name): "tool.\(name)"
         case .language(let name): "language.\(name)"

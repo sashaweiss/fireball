@@ -75,6 +75,7 @@ struct FormulaContext {
     var classLevel: Int
     var spellModifier: Int
     var spellSaveDC: Int
+    var speed: Int
     /// The value of a scaling, or zero if there's none yet.
     var scaling: (PartReference) -> Amount
 }
@@ -97,6 +98,7 @@ extension Formula {
             case .classLevel: context.classLevel
             case .spellMod: context.spellModifier
             case .spellDC: context.spellSaveDC
+            case .speed: context.speed
             }
             return Amount(bonus: value)
         case .abilityModifier(let ability):

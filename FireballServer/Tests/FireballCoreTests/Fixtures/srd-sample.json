@@ -118,7 +118,7 @@
           "stat": "armorClass",
           "operation": "add",
           "amount": "1",
-          "condition": "wearingArmor"
+          "conditions": ["wearingArmor"]
         }
       ],
       "isFullyAutomated": true
@@ -168,7 +168,7 @@
           "name": "Fireball",
           "activation": "action",
           "save": { "ability": "dex", "dc": "spellDC", "isHalfOnSuccess": true },
-          "damage": [{ "amount": "8d6", "type": "fire", "perSlotLevel": "1d6" }]
+          "damage": [{ "amount": "8d6", "type": "fire", "perExtra": "1d6" }]
         }
       ],
       "isFullyAutomated": true

@@ -84,7 +84,7 @@ struct SheetRuleTests {
         let content = try content(
             entry(
                 "wizard",
-                #"{"kind": "class", "hitDie": 6, "primaryAbilities": ["int"], "spellcastingAbility": "int"}"#,
+                #"{"kind": "class", "hitDie": 6, "primaryAbilities": ["int"], "spellcasting": {"ability": "int", "slots": "full"}}"#,
                 grants: #"{"type": "entry", "entry": "bolt"}"#,
             ),
             """
@@ -102,8 +102,10 @@ struct SheetRuleTests {
             .init(id: EntryID(trusted: "wizard"), level: 3),
         ]
         character.baseAbilities[.int] = 16
-        let action = try #require(Sheet.derive(character: character, content: content)
-            .actions.first { $0.name == "Bolt" })
+        let sheet = Sheet.derive(character: character, content: content)
+        #expect(sheet.actions.isEmpty == false && !sheet.actions.contains { $0.name == "Bolt" })
+        #expect(sheet.spells.map { $0.castings.map { $0.id } } == [["free"]])
+        let action = sheet.spells[0].castings[0].actions[0]
         #expect(action.damage[0].amount.string == "2d10")
         #expect(action.toHit?.total == 6)
     }
@@ -119,7 +121,7 @@ struct SheetRuleTests {
             entry(
                 "again",
                 #"{"kind": "feat", "isRepeatable": true}"#,
-                grants: #"{"type": "modifier", "stat": "speed", "operation": "add", "amount": "5"}"#,
+                grants: #"{"type": "modifier", "stat": "speed.walk", "operation": "add", "amount": "5"}"#,
             ),
             entry("picks", #"{"kind": "feature"}"#, grants: ["a", "b"].map {
                 #"{"type": "choice", "id": "\#($0)", "name": "\#($0)", "count": "1", "from": {"type": "entries", "kind": "feat"}}"#
@@ -147,7 +149,7 @@ struct SheetRuleTests {
             entry("a", details, grants: shared),
             entry("b", details, grants: shared),
             entry("shared", #"{"kind": "feature"}"#, grants: """
-            {"type": "modifier", "stat": "speed", "operation": "add", "amount": "10", "level": 3}
+            {"type": "modifier", "stat": "speed.walk", "operation": "add", "amount": "10", "level": 3}
             """),
         )
         var character = PlayerCharacter(name: "Test")
@@ -173,9 +175,9 @@ struct SheetRuleTests {
     func darkvisionBonusesStackOnTheBest() throws {
         var fighter = try exampleFighter()
         fighter.grants = [try grant(
-            #"{"type": "modifier", "stat": "darkvision", "operation": "add", "amount": "60"}"#,
+            #"{"type": "modifier", "stat": "sense.darkvision", "operation": "add", "amount": "60"}"#,
         )]
-        #expect(Sheet.derive(character: fighter, content: try content()).darkvision == 180)
+        #expect(Sheet.derive(character: fighter, content: try content()).senses.map { $0.feet.total } == [180])
     }
 
     /// Items recharge while put away, by the amount rolled.

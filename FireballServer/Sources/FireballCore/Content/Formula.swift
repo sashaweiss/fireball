@@ -26,6 +26,8 @@ struct Formula: StringCodable {
         /// The modifier of the ability this entry's spells are cast with.
         case spellMod
         case spellDC
+        /// The character's walking speed.
+        case speed
     }
 
     /// As written, so that saving an entry doesn't reformat it.

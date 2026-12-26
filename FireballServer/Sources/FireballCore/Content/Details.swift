@@ -6,12 +6,13 @@ enum Details: Codable, Equatable, Sendable {
     case characterClass(CharacterClass)
     case subclass(Subclass)
     case species(Species)
-    case background
+    case background(Background)
     case feat(Feat)
     case feature
     case weapon(Weapon)
     case armor(Armor)
     case gear(Item)
+    case variant(Variant)
     case spell(Spell)
     case rule
 
@@ -25,6 +26,7 @@ enum Details: Codable, Equatable, Sendable {
         case weapon
         case armor
         case gear
+        case variant
         case spell
         case rule
     }
@@ -40,6 +42,7 @@ enum Details: Codable, Equatable, Sendable {
         case .weapon: .weapon
         case .armor: .armor
         case .gear: .gear
+        case .variant: .variant
         case .spell: .spell
         case .rule: .rule
         }
@@ -51,6 +54,7 @@ enum Details: Codable, Equatable, Sendable {
         case .weapon(let weapon): weapon.item
         case .armor(let armor): armor.item
         case .gear(let item): item
+        case .variant(let variant): variant.item
         case .characterClass, .subclass, .species, .background, .feat, .feature, .spell, .rule: nil
         }
     }
@@ -65,12 +69,13 @@ enum Details: Codable, Equatable, Sendable {
         case .characterClass: self = .characterClass(try CharacterClass(from: decoder))
         case .subclass: self = .subclass(try Subclass(from: decoder))
         case .species: self = .species(try Species(from: decoder))
-        case .background: self = .background
+        case .background: self = .background(try Background(from: decoder))
         case .feat: self = .feat(try Feat(from: decoder))
         case .feature: self = .feature
         case .weapon: self = .weapon(try Weapon(from: decoder))
         case .armor: self = .armor(try Armor(from: decoder))
         case .gear: self = .gear(try Item(from: decoder))
+        case .variant: self = .variant(try Variant(from: decoder))
         case .spell: self = .spell(try Spell(from: decoder))
         case .rule: self = .rule
         }
@@ -86,9 +91,11 @@ enum Details: Codable, Equatable, Sendable {
         case .weapon(let value): try value.encode(to: encoder)
         case .armor(let value): try value.encode(to: encoder)
         case .gear(let value): try value.encode(to: encoder)
+        case .variant(let value): try value.encode(to: encoder)
+        case .background(let value): try value.encode(to: encoder)
         case .spell(let value): try value.encode(to: encoder)
         case .feat(let value): try value.encode(to: encoder)
-        case .background, .feature, .rule: break
+        case .feature, .rule: break
         }
     }
 }
@@ -100,14 +107,67 @@ struct CharacterClass: Codable, Equatable, Sendable {
     /// Sides of the Hit Point Die.
     var hitDie: Int
     var primaryAbilities: [Ability]
-    var spellcastingAbility: Ability?
+    /// Whether multiclassing needs all of the primary abilities, not just one.
+    var needsAllPrimaryAbilities: Bool
+    var spellcasting: Spellcasting?
+    /// The player picks one.
+    var startingEquipment: [Equipment]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        hitDie = try container.decode(Int.self, forKey: .hitDie)
+        primaryAbilities = try container.decode([Ability].self, forKey: .primaryAbilities)
+        needsAllPrimaryAbilities = try container.decodeFlag(.needsAllPrimaryAbilities)
+        spellcasting = try container.decodeIfPresent(Spellcasting.self, forKey: .spellcasting)
+        startingEquipment = try container.decodeList(.startingEquipment)
+    }
+}
+
+/// Which spells a class can prepare is up to its choices.
+struct Spellcasting: Codable, Equatable, Sendable {
+    /// How fast spell slots grow with level.
+    enum Slots: String, Codable, CaseIterable, Sendable {
+        case full
+        case half
+        case third
+        /// Pact Magic: few slots, all of the highest level.
+        case pact
+    }
+
+    var ability: Ability
+    var slots: Slots
+}
+
+/// Items and money that a character can start with.
+struct Equipment: Codable, Equatable, Sendable {
+    struct Quantity: Codable, Equatable, Sendable {
+        var item: EntryID
+        var quantity: Int
+    }
+
+    var items: [Quantity]
+    var copper: Int
+    /// Anything the lists can't say, such as "an instrument of your choice".
+    var note: String?
 }
 
 struct Subclass: Codable, Equatable, Sendable {
     let characterClass: EntryID
+    var spellcasting: Spellcasting?
 
     private enum CodingKeys: String, CodingKey {
         case characterClass = "class"
+        case spellcasting
+    }
+}
+
+struct Background: Codable, Equatable, Sendable {
+    /// The player picks one.
+    var startingEquipment: [Equipment]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        startingEquipment = try container.decodeList(.startingEquipment)
     }
 }
 
@@ -232,6 +292,50 @@ struct Armor: Codable, Equatable, Sendable {
         hasStealthDisadvantage = try container.decodeFlag(.hasStealthDisadvantage)
         magicBonus = try container.decodeIfPresent(Int.self, forKey: .magicBonus)
     }
+}
+
+/// A magic item that comes as any of several ordinary ones, such as Flame
+/// Tongue. Which one is up to the inventory item.
+struct Variant: Codable, Equatable, Sendable {
+    struct Bases: Codable, Equatable, Sendable {
+        enum Kind: String, Codable, Sendable {
+            case weapon
+            case armor
+        }
+
+        var kind: Kind
+        /// Nil for both.
+        var range: AttackRange?
+        /// Empty for any.
+        var armorCategories: [ArmorCategory]
+        /// Only these. Empty for any.
+        var items: [EntryID]
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            kind = try container.decode(Kind.self, forKey: .kind)
+            range = try container.decodeIfPresent(AttackRange.self, forKey: .range)
+            armorCategories = try container.decodeList(.armorCategories)
+            items = try container.decodeList(.items)
+        }
+
+        func matches(_ entry: Entry) -> Bool {
+            guard items.isEmpty || items.contains(entry.id), entry.details.item?.rarity == nil
+            else { return false }
+            return switch (kind, entry.details) {
+            case (.weapon, .weapon(let weapon)):
+                range == nil || weapon.range == range
+            case (.armor, .armor(let armor)):
+                armorCategories.isEmpty || armorCategories.contains(armor.category)
+            default:
+                false
+            }
+        }
+    }
+
+    var item: Item
+    var bases: Bases
+    var magicBonus: Int?
 }
 
 // MARK: - Spells

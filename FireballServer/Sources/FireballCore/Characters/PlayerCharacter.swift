@@ -13,6 +13,8 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     struct InventoryItem: Codable, Equatable, Identifiable, Sendable {
         let id: UUID
         let item: EntryID
+        /// For a variant, the item it's a version of.
+        var base: EntryID?
         var quantity: Int
         var isEquipped: Bool
         var isAttuned: Bool
@@ -40,6 +42,11 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     var temporaryHitPoints: Int
     var hitDiceUsed: [EntryID: Int]
     var resourcesUsed: [PartReference: Int]
+    /// By spell level.
+    var spellSlotsUsed: [Int: Int]
+    var pactSlotsUsed: Int
+    /// Effects that are on.
+    var activeEffects: [PartReference]
 
     init(name: String) {
         schemaVersion = Self.currentSchemaVersion
@@ -56,6 +63,9 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         temporaryHitPoints = 0
         hitDiceUsed = [:]
         resourcesUsed = [:]
+        spellSlotsUsed = [:]
+        pactSlotsUsed = 0
+        activeEffects = []
     }
 
     var level: Int { classes.reduce(0) { $0 + $1.level } }
@@ -95,6 +105,10 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         check(damageTaken, amounts, path: "damageTaken")
         check(temporaryHitPoints, amounts, path: "temporaryHitPoints")
         for (id, used) in hitDiceUsed { check(used, amounts, path: "hitDiceUsed.\(id.string)") }
+        for (level, used) in spellSlotsUsed {
+            check(used, amounts, path: "spellSlotsUsed.\(level)")
+        }
+        check(pactSlotsUsed, amounts, path: "pactSlotsUsed")
         for (id, used) in resourcesUsed {
             check(used, amounts, path: "resourcesUsed.\(id.string)")
         }
