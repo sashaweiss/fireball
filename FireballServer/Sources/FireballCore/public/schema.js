@@ -173,8 +173,10 @@ export const grant = union("type", {
     label: "Change a number",
     fields: [
       field("stat", "Number", stat),
-      field("operation", "Change", select(named({ add: "Add", atLeast: "Raise to at least" })), { initial: "add" }),
-      field("amount", "Amount", formula, { hint: formulaHint }),
+      field("operation", "Change", select(named({ add: "Add or subtract", atLeast: "Raise to at least", set: "Set to" })), {
+        initial: "add", hint: "Setting it ignores any other changes. If several set it, the highest counts",
+      }),
+      field("amount", "Amount", formula, { hint: `${formulaHint}. Subtract with a minus, such as -2` }),
       optional("maximum", "Up to", integer, { hint: "Adding stops at this total" }),
       conditions,
     ],
@@ -484,7 +486,8 @@ export function title(value, type, names) {
   const summary = () => {
     switch (value.type) {
       case "modifier": {
-        const change = value.operation === "atLeast" ? "at least" : /^[-−]/.test(value.amount ?? "") ? "" : "+";
+        const sign = /^[-−]/.test(value.amount ?? "") ? "" : "+";
+        const change = { atLeast: "at least", set: "set to" }[value.operation] ?? sign;
         return value.stat && `${names(value.stat)} ${change}${change.length > 1 ? " " : ""}${value.amount ?? ""}`;
       }
       case "abilityIncrease": return value.id && `+${value.amount} ${value.ability ? abilities.find((x) => x.value === value.ability).name : "to any ability"}`;

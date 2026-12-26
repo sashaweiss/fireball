@@ -473,7 +473,7 @@ struct ContentValidator {
                 if !use.allowsDice { report(path, "can't contain dice") }
             case .variable(.spellDC):
                 if !use.allowsSaveDC { report(path, "can't use spellDC") }
-            case .variable(.speed), .variable(.spellMod), .abilityModifier:
+            case .variable(.speed), .variable(.spellMod), .abilityModifier, .speed:
                 if use == .scaling { report(path, "can't use abilities or speed") }
             case .scaling(let reference):
                 if use == .scaling {

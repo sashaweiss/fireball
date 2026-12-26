@@ -215,6 +215,8 @@ struct Modifier: Codable, Equatable, Sendable {
         case add
         /// Raises the stat to the amount, if it's lower.
         case atLeast
+        /// Replaces the total, whatever else changes it. The highest wins.
+        case set
     }
 
     var stat: Stat

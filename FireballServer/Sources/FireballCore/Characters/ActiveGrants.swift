@@ -512,7 +512,7 @@ struct ActiveGrants {
             classLevel: owner.level,
             spellModifier: 0,
             spellSaveDC: 0,
-            speed: 0,
+            speeds: [:],
             scaling: { [content, character] reference in
                 scalingValue(
                     reference: reference,
@@ -560,7 +560,7 @@ func scalingValue(
         classLevel: level,
         spellModifier: 0,
         spellSaveDC: 0,
-        speed: 0,
+        speeds: [:],
         scaling: { _ in Amount() },
     ))
 }

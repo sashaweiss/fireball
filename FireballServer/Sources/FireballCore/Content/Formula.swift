@@ -8,6 +8,7 @@ struct Formula: StringCodable {
         case dice(count: Int, sides: Int)
         case variable(Variable)
         case abilityModifier(Ability)
+        case speed(Movement)
         case scaling(PartReference)
         case sum([Expression])
         case negative(Expression)
@@ -57,7 +58,7 @@ struct Formula: StringCodable {
         isInFunction: Bool,
     ) -> [(leaf: Expression, isInFunction: Bool)] {
         switch expression {
-        case .constant, .dice, .variable, .abilityModifier, .scaling:
+        case .constant, .dice, .variable, .abilityModifier, .speed, .scaling:
             [(expression, isInFunction)]
         case .sum(let parts):
             parts.flatMap { leaves($0, isInFunction: isInFunction) }
@@ -115,6 +116,14 @@ private struct FormulaParser {
         if let constant = Int(word) {
             guard constant <= 1_000_000 else { throw error("\(word) is too large") }
             return .constant(constant)
+        }
+        // On its own, it's the walking speed.
+        if word == "speed", rest.first == "(" {
+            let name = try argument()
+            guard let movement = Movement(rawValue: name) else {
+                throw error("unknown speed '\(name)'")
+            }
+            return .speed(movement)
         }
         if let variable = Formula.Variable(rawValue: word) { return .variable(variable) }
         if let dice = dice(word) { return dice }

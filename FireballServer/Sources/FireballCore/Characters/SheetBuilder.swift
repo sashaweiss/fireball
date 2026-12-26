@@ -22,8 +22,8 @@ struct SheetBuilder {
     private var spellSlots: [Sheet.SpellSlots] = []
     private var scores: [Ability: Sheet.Value] = [:]
     private var modifiers: [Ability: Int] = [:]
-    /// Zero until it's known.
-    private var walkingSpeed = 0
+    /// Empty until they're known.
+    private var speeds: [Movement: Int] = [:]
     private var warnings: [String]
     private var notices: [String] = []
 
@@ -98,7 +98,9 @@ struct SheetBuilder {
             (ability, modified(scores[ability] ?? Sheet.Value(), stat: .abilityScore(ability)))
         })
         updateAbilityModifiers()
-        walkingSpeed = speed().total
+        speeds[.walk] = speed().total
+        // Those that use each other get the amounts from before that.
+        for speed in otherSpeeds() { speeds[speed.id] = speed.feet.total }
         if character.classes.count > 1 { checkMulticlassing() }
     }
 
@@ -159,12 +161,9 @@ struct SheetBuilder {
                 disadvantages: armorDisadvantages(ability: .dex),
             ),
             speed: speed(),
-            otherSpeeds: Movement.allCases.filter { $0 != .walk }.compactMap { movement in
-                let speed = modified(Sheet.Value(), stat: .speed(movement), order: [.atLeast, .add])
-                return speed.total > 0 ? Sheet.Speed(id: movement, feet: speed) : nil
-            },
+            otherSpeeds: otherSpeeds(),
             senses: Sense.allCases.compactMap { sense in
-                let range = modified(Sheet.Value(), stat: .sense(sense), order: [.atLeast, .add])
+                let range = modified(Sheet.Value(), stat: .sense(sense), order: [.atLeast, .add, .set])
                 return range.total > 0 ? Sheet.SenseRange(id: sense, feet: range) : nil
             },
             hitPoints: hitPoints(),
@@ -211,7 +210,7 @@ struct SheetBuilder {
             classLevel: owner.level,
             spellModifier: spellModifier,
             spellSaveDC: 0,
-            speed: walkingSpeed,
+            speeds: speeds,
             scaling: { [character, content] reference in
                 scalingValue(
                     reference: reference,
@@ -293,12 +292,12 @@ struct SheetBuilder {
         }
     }
 
-    /// Adds bonuses, then raises the total to the highest minimum, unless
-    /// `order` says otherwise.
+    /// Adds bonuses, raises the total to the highest minimum, then replaces it
+    /// if something sets it, unless `order` says otherwise.
     private func modified(
         _ value: Sheet.Value,
         stat: Stat,
-        order: [Modifier.Operation] = [.add, .atLeast],
+        order: [Modifier.Operation] = [.add, .atLeast, .set],
     ) -> Sheet.Value {
         modified(value, stats: [stat], order: order)
     }
@@ -306,11 +305,12 @@ struct SheetBuilder {
     private func modified(
         _ value: Sheet.Value,
         stats: [Stat],
-        order: [Modifier.Operation] = [.add, .atLeast],
+        order: [Modifier.Operation] = [.add, .atLeast, .set],
         spellsOf spellOwner: ActiveEntry? = nil,
     ) -> Sheet.Value {
         var value = value
         let modifiers = modifiers(stats: stats, spellsOf: spellOwner)
+        let highestSet = modifiers.filter { $0.modifier.operation == .set }.map { $0.amount }.max()
         for operation in order {
             for (modifier, label, amount) in modifiers where modifier.operation == operation {
                 switch operation {
@@ -319,6 +319,8 @@ struct SheetBuilder {
                     value.add(label, min(amount, room))
                 case .atLeast:
                     if amount > value.total { value = Sheet.Value(label, amount) }
+                case .set:
+                    if amount == highestSet { value = Sheet.Value(label, amount) }
                 }
             }
         }
@@ -612,7 +614,18 @@ struct SheetBuilder {
         if let armor = slowingArmor {
             speed.add("\(armor.name) (needs Strength)", -10)
         }
-        return speed
+        return modified(speed, stat: .speed(.walk), order: [.set])
+    }
+
+    private func otherSpeeds() -> [Sheet.Speed] {
+        Movement.allCases.filter { $0 != .walk }.compactMap { movement in
+            let speed = modified(
+                Sheet.Value(),
+                stat: .speed(movement),
+                order: [.atLeast, .add, .set],
+            )
+            return speed.total > 0 ? Sheet.Speed(id: movement, feet: speed) : nil
+        }
     }
 
     // MARK: - Attacks and actions

@@ -62,6 +62,43 @@ struct SheetRuleTests {
     }
 
     @Test
+    func settingReplacesOtherChanges() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        fighter.baseAbilities[.str] = 18
+        func strength(_ changes: (operation: String, amount: String)...) throws -> Int {
+            fighter.grants = try changes.map { try grant("""
+            {"type": "modifier", "stat": "abilityScore.str", "operation": "\($0.operation)",
+             "amount": "\($0.amount)"}
+            """) }
+            return Sheet.derive(character: fighter, content: content).abilities[0].score.total
+        }
+        #expect(try strength(("add", "-4")) == 14)
+        #expect(try strength(("set", "8"), ("add", "2"), ("atLeast", "19")) == 8)
+        #expect(try strength(("set", "8"), ("set", "10"), ("set", "6")) == 10)
+    }
+
+    @Test
+    func formulasCanUseEachSpeed() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        func speeds(_ changes: (movement: String, operation: String, amount: String)...) throws -> [Int] {
+            fighter.grants = try changes.map { try grant("""
+            {"type": "modifier", "stat": "speed.\($0.movement)", "operation": "\($0.operation)",
+             "amount": "\($0.amount)"}
+            """) }
+            let sheet = Sheet.derive(character: fighter, content: content)
+            return [sheet.speed.total] + sheet.otherSpeeds.map { $0.feet.total }
+        }
+        fighter.race = nil
+        #expect(try speeds(("fly", "atLeast", "60"), ("swim", "atLeast", "half(speed(fly))")) == [30, 60, 30])
+        #expect(try speeds(("walk", "set", "0"), ("walk", "add", "10"), ("fly", "atLeast", "20")) == [0, 20])
+        // Referring to itself doesn't repeat.
+        #expect(try speeds(("fly", "atLeast", "20"), ("fly", "add", "speed(fly)")) == [30, 40])
+        #expect(throws: (any Error).self) { try Formula(string: "speed(hop)") }
+    }
+
+    @Test
     func magicArmorNeedsAttunement() throws {
         let content = try content(armor("plate", "heavy", 18, magic: 2), armor("shield", "shield", 2, magic: 3))
         var fighter = try exampleFighter()
