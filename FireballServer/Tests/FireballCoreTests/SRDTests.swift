@@ -18,7 +18,9 @@ struct SRDTests {
             for choice in open.sorted(by: { $0.options.count < $1.options.count }) {
                 let options = choice.options.map { $0.value }
                 // The background already gives this feat.
-                let taken = Set(character.answers.values.joined()).union(["srd:feat/savage-attacker"])
+                let taken = Set(character.answers.values.joined())
+                    .union(["srd:feat/savage-attacker"])
+                    .subtracting(["srd:feat/ability-score-improvement"])
                 let free = options.filter { !taken.contains($0) }
                 let pool = choice.maximumEach > 1 || free.count < choice.count ? options : free
                 character.answers[choice.id] = (0..<min(choice.count, pool.count)).map {
