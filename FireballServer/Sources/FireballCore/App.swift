@@ -1,0 +1,85 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+public struct ExitError: Error, CustomStringConvertible {
+    public let description: String
+    public let code: Int32
+
+    init(_ description: String, code: Int32 = 1) {
+        self.description = description
+        self.code = code
+    }
+}
+
+public enum App {
+    public static let defaultPort = 4634
+
+    /// Serves on `port` until killed.
+    public static func start(port: Int, version: String, verbose: Bool) async throws {
+        let server = try await bind(port: port, version: version, verbose: verbose)
+        say("serving on \(url(port: server.port))")
+        await server.serve()
+    }
+
+    /// Opens the server on `port` in the browser, first starting one in this
+    /// process if none is running.
+    public static func open(port: Int, version: String, verbose: Bool) async throws {
+        if let running = await probe(port: port) {
+            if running != version {
+                say("warning: the server is \(running) but this is \(version); "
+                    + "restart it to update")
+            }
+            say(url(port: port))
+            openBrowser(url: url(port: port))
+            return
+        }
+        let server = try await bind(port: port, version: version, verbose: verbose)
+        say("serving on \(url(port: server.port)); Ctrl-C stops it")
+        openBrowser(url: url(port: server.port))
+        await server.serve()
+    }
+
+    private static func url(port: Int) -> String { "http://127.0.0.1:\(port)/" }
+
+    private static func bind(port: Int, version: String, verbose: Bool) async throws -> Server {
+        Logger.verbose = verbose
+        do {
+            return try await Server(handler: Router(version: version), port: port)
+        } catch {
+            if let running = await probe(port: port) {
+                throw ExitError("error: fireball \(running) is already running on port \(port)")
+            }
+            throw ExitError("error: cannot bind port \(port): \(error)")
+        }
+    }
+
+    /// The version of the fireball server on `port`, or nil if none answers.
+    static func probe(port: Int) async -> String? {
+        guard let url = URL(string: url(port: port) + "api/hello") else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 2
+        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return nil }
+        return (try? JSONDecoder().decode(Hello.self, from: data))?.fireball
+    }
+
+    private static func say(_ line: String) {
+        FileHandle.standardOutput.write(Data("fireball: \(line)\n".utf8))
+    }
+
+    /// Failures are silent; the printed URL is the fallback.
+    private static func openBrowser(url: String) {
+#if os(macOS)
+        let opener = "open"
+#else
+        let opener = "xdg-open"
+#endif
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = [opener, url]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+    }
+}

@@ -4,7 +4,7 @@ We're building a "DnD character sheet" tool.
 
 ## Technical architecture
 
-See: `gandalf`. Swift, HTML/CSS/JS. Localhost. Embedded pages, or dynamic rendering from templates at serve-time. No dependencies besides those shipped by Apple. Linux and Apple support. Notarization and release pipeline using `allez`.
+See: `gandalf`. Swift, HTML/CSS/JS. Localhost. Embedded pages, or dynamic rendering from templates at serve-time. No dependencies besides those shipped by Apple. macOS for now, with Windows and possibly Linux later. Notarization and release pipeline using `allez`.
 
 ### Rules content
 
