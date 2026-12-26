@@ -10,6 +10,9 @@ test("inline styles and links", () => {
   assert.deepEqual(parseInline("**[a](b)**"), [
     { type: "bold", children: [{ type: "link", target: "b", children: ["a"] }] },
   ]);
+  assert.deepEqual(parseInline("***a.*** b"), [
+    { type: "bold", children: [{ type: "italic", children: ["a."] }] }, " b",
+  ]);
   assert.deepEqual(parseInline("2 * 3 * 4"), ["2 * 3 * 4"]);
   assert.deepEqual(parseInline("<b>x</b>"), ["<b>x</b>"]);
 });

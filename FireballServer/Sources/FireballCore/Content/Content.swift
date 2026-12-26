@@ -31,6 +31,8 @@ struct Content: Sendable {
         var applied: [EntryID: ContentEdit] = [:]
         for edit in edits {
             var issues: [ContentIssue] = []
+            // Its book isn't here now, but might be again.
+            if unedited[edit.id] == nil, Self.isInMissingBook(id: edit.id, packs: packs) { continue }
             if unedited[edit.id]?.details.kind != edit.entry.details.kind {
                 issues.append(ContentIssue(path: "original.id", message: "nothing to edit"))
             }
@@ -92,6 +94,11 @@ struct Content: Sendable {
     }
 
     // MARK: - Checks
+
+    private static func isInMissingBook(id: EntryID, packs: [Pack]) -> Bool {
+        let parts = id.string.split(separator: ":", maxSplits: 1)
+        return parts.count == 2 && !packs.contains { $0.id == parts[0] }
+    }
 
     private typealias Rejection = (index: Int, issues: [ContentIssue])
 

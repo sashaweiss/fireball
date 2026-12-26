@@ -137,8 +137,8 @@ enum Stat: StringCodable {
     case initiative
     case spellAttack
     case spellSaveDC
-    /// Skills without proficiency.
-    case untrainedSkills
+    /// Ability checks without proficiency, including skills.
+    case untrainedChecks
     case attacksPerAction
     /// How many d20 results are a Critical Hit: 2 means 19 and 20.
     case criticalRange
@@ -164,7 +164,7 @@ enum Stat: StringCodable {
         .initiative,
         .spellAttack,
         .spellSaveDC,
-        .untrainedSkills,
+        .untrainedChecks,
         .attacksPerAction,
         .criticalRange,
         .unarmedAttack,
@@ -212,7 +212,7 @@ enum Stat: StringCodable {
         case .initiative: "initiative"
         case .spellAttack: "spellAttack"
         case .spellSaveDC: "spellSaveDC"
-        case .untrainedSkills: "untrainedSkills"
+        case .untrainedChecks: "untrainedChecks"
         case .attacksPerAction: "attacksPerAction"
         case .criticalRange: "criticalRange"
         case .unarmedAttack: "unarmedAttack"

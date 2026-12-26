@@ -360,10 +360,10 @@ struct SheetBuilder {
     /// Reasons for Disadvantage that armor gives.
     private func armorDisadvantages(ability: Ability, isStealth: Bool = false) -> [String] {
         equippedArmor.compactMap { equipped in
-            let isTrained = proficiencies.contains(.armor(equipped.armor.category))
-            let needsTraining = ability == .str || ability == .dex
-            if !isTrained, !equipped.armor.category.isShield, needsTraining {
-                return "Disadvantage without training (\(equipped.name))"
+            let isProficient = proficiencies.contains(.armor(equipped.armor.category))
+            let needsProficiency = ability == .str || ability == .dex
+            if !isProficient, needsProficiency {
+                return "Disadvantage without proficiency (\(equipped.name))"
             }
             if isStealth, equipped.armor.hasStealthDisadvantage {
                 return "Disadvantage (\(equipped.name))"
@@ -411,7 +411,7 @@ struct SheetBuilder {
             modifier: modifiers[ability] ?? 0,
             check: modified(
                 abilityValue(ability),
-                stats: [.abilityCheck(ability), .abilityCheck(nil)],
+                stats: [.abilityCheck(ability), .abilityCheck(nil), .untrainedChecks],
             ),
             checkMode: rollMode(
                 [.abilityCheck(ability), .abilityCheck(nil)],
@@ -441,7 +441,7 @@ struct SheetBuilder {
             id: skill,
             name: skill.name,
             ability: skill.ability,
-            bonus: modified(bonus, stats: isProficient ? stats : stats + [.untrainedSkills]),
+            bonus: modified(bonus, stats: isProficient ? stats : stats + [.untrainedChecks]),
             mode: rollMode(
                 [.skill(skill), .abilityCheck(skill.ability), .abilityCheck(nil)],
                 disadvantages: armorDisadvantages(
@@ -568,10 +568,10 @@ struct SheetBuilder {
 
         for (name, armor) in equippedArmor.map({ ($0.name, $0.armor) }) {
             if !proficiencies.contains(.armor(armor.category)) {
-                warnings.append(armor.category.isShield
-                    ? "\(name) gives no AC, because you aren't trained with shields"
-                    : "You aren't trained with \(name): Disadvantage on Strength and"
-                    + " Dexterity rolls, and you can't cast spells")
+                warnings.append(
+                    "You aren't proficient with \(name): disadvantage on Strength and"
+                        + " Dexterity rolls, and you can't cast spells",
+                )
             }
         }
         // Worn armor replaces the unarmored calculation, even if it's worse.
@@ -588,7 +588,6 @@ struct SheetBuilder {
         best = modified(best, stat: .armorClassBase)
 
         if
-            proficiencies.contains(.armor(.shield)),
             let shield = equippedArmor.filter({ $0.armor.category.isShield })
                 .max(by: { $0.armorClass < $1.armorClass })
         {
@@ -664,7 +663,7 @@ struct SheetBuilder {
             let id = character.race,
             case .race(let race) = content.entries[id]?.details
         else { return false }
-        return race.sizes == [.small]
+        return (active.size ?? race.sizes.first) == .small
     }
 
     private func isProficient(item: CarriedItem, weapon: Weapon) -> Bool {
@@ -1034,7 +1033,7 @@ struct SheetBuilder {
                         isAvailable: slot.used < slot.maximum,
                     ))
                 }
-                if details.isRitual {
+                if details.isRitual, canCastRituals(characterClass: owner.characterClass) {
                     castings.append(casting("ritual", name: "Ritual", level: details.level))
                 }
             }
@@ -1065,7 +1064,7 @@ struct SheetBuilder {
                 ))
             }
         }
-        for (id, owner) in active.ritualSpells where !spells.contains(where: { $0.id == id }) {
+        for (id, owner) in active.ritualSpells {
             guard
                 let entry = content.entries[id],
                 case .spell(let details) = entry.details,
@@ -1080,26 +1079,41 @@ struct SheetBuilder {
                 depth: 0,
                 spellcastingAbility: owner.spellcastingAbility,
             )
-            spells.append(Sheet.Spell(
-                id: id,
-                name: entry.name,
-                source: owner.entry.name,
-                details: details,
-                castings: [Sheet.Spell.Casting(
-                    id: "ritual",
-                    name: "Ritual",
-                    level: details.level,
-                    costs: [],
-                    actions: spellActions(
-                        owner: spellOwner,
-                        context: fullContext(owner: spellOwner),
-                        extra: 0,
-                    ),
-                    isAvailable: true,
-                )],
-            ))
+            let casting = Sheet.Spell.Casting(
+                id: "ritual",
+                name: "Ritual",
+                level: details.level,
+                costs: [],
+                actions: spellActions(
+                    owner: spellOwner,
+                    context: fullContext(owner: spellOwner),
+                    extra: 0,
+                ),
+                isAvailable: true,
+            )
+            if let index = spells.firstIndex(where: { $0.id == id }) {
+                if !spells[index].castings.contains(where: { $0.id == casting.id }) {
+                    spells[index].castings.append(casting)
+                }
+            } else {
+                spells.append(Sheet.Spell(
+                    id: id,
+                    name: entry.name,
+                    source: owner.entry.name,
+                    details: details,
+                    castings: [casting],
+                ))
+            }
         }
         return spells.sorted { ($0.details.level, $0.name) < ($1.details.level, $1.name) }
+    }
+
+    private func canCastRituals(characterClass id: EntryID?) -> Bool {
+        guard
+            let id,
+            case .characterClass(let characterClass) = content.entries[id]?.details
+        else { return false }
+        return characterClass.spellcasting?.canCastRituals ?? false
     }
 
     private func casting(

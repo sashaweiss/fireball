@@ -91,7 +91,7 @@ extension Stat {
         case .initiative: "Initiative"
         case .spellAttack: "Spell attack rolls"
         case .spellSaveDC: "Spell save DC"
-        case .untrainedSkills: "Skills without proficiency"
+        case .untrainedChecks: "Ability checks without proficiency"
         case .attacksPerAction: "Attacks per Attack action"
         case .criticalRange: "d20 results that are Critical Hits"
         case .unarmedAttack: "Unarmed Strike attack rolls"

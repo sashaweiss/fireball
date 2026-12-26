@@ -164,7 +164,7 @@ export async function sheetPage(id) {
         const amount = `1d${c.hitDie} ${constitution < 0 ? "-" : "+"} ${Math.abs(constitution)}`;
         const { total } = rollAmount("Hit Die", amount);
         counts[c.id] = (counts[c.id] ?? 0) + 1;
-        healing.value = Number(healing.value) + Math.max(1, total);
+        healing.value = Number(healing.value) + Math.max(0, total);
         label.textContent = `${left - 1} left`;
       };
       return h("form", {

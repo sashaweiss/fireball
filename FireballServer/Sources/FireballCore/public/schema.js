@@ -311,6 +311,7 @@ const spellcasting = optional("spellcasting", "Spellcasting", object(
   field("slots", "Spell slots", select(named({
     full: "Full, like a Wizard", half: "Half, like a Paladin", halfRoundedUp: "Half, from level 1, like an Artificer", third: "A third", pact: "Pact Magic, like a Warlock",
   })), { initial: "full" }),
+  field("canCastRituals", "Can cast its spells as rituals", flag),
 ), { hint: "Which spells it can prepare is up to its choices" });
 const equipmentOption = object(
   field("items", "Items", list(() => object(
@@ -385,7 +386,7 @@ const details = {
   ],
   subclass: [field("class", "Class", entry("class")), spellcasting],
   race: [
-    field("sizes", "Sizes", checks(options("small", "medium")), { initial: ["medium"], hint: "For reference: the sheet doesn't use it yet" }),
+    field("sizes", "Sizes", checks(options("small", "medium")), { initial: ["medium"], hint: "With several, the player picks" }),
     field("speed", "Speed in feet", integer, { initial: 30 }),
   ],
   subrace: [field("race", "Race", entry("race"))],

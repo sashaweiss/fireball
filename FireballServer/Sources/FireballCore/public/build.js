@@ -48,7 +48,7 @@ export async function buildPage(id) {
     const before = [character.classes[0]?.id, character.background].join();
     const isChanged = await change("profile", body);
     if ([character.classes[0]?.id, character.background].join() !== before) {
-      equipment = await startingEquipment();
+      equipment = await startingEquipment(equipment);
       render();
     }
     return isChanged;
@@ -164,7 +164,7 @@ export async function buildPage(id) {
         item.options.map((x) => h("option", { value: x.value, selected: x.value === item.answer[0] }, x.value === usual ? `${x.name} (usual)` : x.name)));
         return h("label", { class: "row" }, h("strong", {}, item.name), select);
       }), isMoved && h("button", {
-        type: "button", "data-key": "usual-increases", onclick: () => all.forEach((x) => change("answer", { choice: x.id, answer: [] })),
+        type: "button", "data-key": "usual-increases", onclick: () => all.filter((x) => x.increase.usual).forEach((x) => change("answer", { choice: x.id, answer: [] })),
       }, "Reset")),
       h("p", { class: "muted small" }, "You can move each one, as long as they all go to different abilities."),
     ];
@@ -185,12 +185,15 @@ export async function buildPage(id) {
 
   function choices() {
     const all = sheet.choices.filter((x) => x.count > 0 && !x.increase);
-    const optional = all.filter((x) => x.isOptional);
-    const open = all.filter((x) => !x.isOptional && x.answer.length < x.count);
-    const done = all.filter((x) => !x.isOptional && x.answer.length >= x.count);
+    const unplaced = sheet.choices.some((x) => x.increase && !x.answer.length);
+    const isOpen = (x) => x.hasOldPicks || (!x.isOptional && x.answer.length < x.count);
+    const open = all.filter((x) => isOpen(x));
+    const optional = all.filter((x) => x.isOptional && !isOpen(x));
+    const done = all.filter((x) => !x.isOptional && !isOpen(x));
     return h("section", { class: "panel", id: "choices", "aria-label": "Choices" }, h("h2", {}, "Choices"),
       !all.length && h("p", { class: "muted" }, "None yet. Choose a class, race, and background first."),
-      all.length > 0 && !open.length && h("p", { class: "muted" }, "All made."),
+      unplaced && h("p", {}, "Pick where your race's increases go, in Ability scores."),
+      all.length > 0 && !open.length && !unplaced && h("p", { class: "muted" }, "All made."),
       open.map((x) => choice(x)),
       optional.length > 0 && h("details", { "data-key": "optional" }, h("summary", {}, `Optional (${optional.length})`), optional.map((x) => choice(x))),
       done.length > 0 && h("details", { "data-key": "done" }, h("summary", {}, `Made (${done.length})`), done.map((x) => choice(x))));
@@ -203,7 +206,10 @@ export async function buildPage(id) {
     const progress = h("span", { class: "muted small" }, item.isOptional ? ` ${item.answer.length} picked` : ` ${item.answer.length} of ${item.count}`);
     const element = (control) => h("fieldset", { class: "choice" },
       h("legend", {}, item.name, progress),
-      item.source.name !== item.name && h("p", { class: "muted small" }, item.source.name), control);
+      item.source.name !== item.name && h("p", { class: "muted small" }, item.source.name), control,
+      item.hasOldPicks && h("button", {
+        type: "button", "data-key": `old ${item.id}`, "aria-label": `Remove picks that no longer fit ${item.name}`, onclick: () => answer((picked) => picked),
+      }, "Remove picks that no longer fit"));
     if (!item.options.length) return element(h("p", { class: "muted small" }, "There's nothing to pick yet."));
     if (item.maximumEach > 1) return element(counters(item, answer));
     if (item.options.length > listLimit) return element(searchable(item, answer));
@@ -320,17 +326,23 @@ export async function buildPage(id) {
 
   // MARK: Equipment
 
-  async function startingEquipment() {
+  async function startingEquipment(previous = []) {
     const ids = [character.classes[0]?.id, character.background].filter(Boolean);
-    const responses = await Promise.all(ids.map((x) => get(`entries/${x}`).catch(() => null)));
+    const kept = previous.filter((x) => ids.includes(x.id));
+    const responses = await Promise.all(ids.filter((x) => !kept.some((y) => y.id === x))
+      .map((x) => get(`entries/${x}`).catch(() => null)));
     // Each line is one choice. `picks` are for the option that's selected.
-    return responses.filter(Boolean).map(({ entry }) => ({
+    return kept.concat(responses.filter(Boolean).map(({ entry }) => ({
+      id: entry.id,
       name: entry.name,
       lines: (entry.details.startingEquipment ?? []).map(({ options }) => ({
         options, selected: options.length === 1 ? 0 : undefined, picks: [],
       })),
-    })).filter((x) => x.lines.length);
+    })).filter((x) => x.lines.length)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   }
+
+  // "Two martial weapons" can be different ones.
+  const eachPick = ({ picks = [] }) => picks.flatMap((x) => Array(x.quantity).fill(x));
 
   const describeOption = ({ items = [], picks = [], copper, note }) => [
     ...items.map((x) => `${x.quantity > 1 ? `${x.quantity} × ` : ""}${catalog.name(x.item)}`),
@@ -350,7 +362,7 @@ export async function buildPage(id) {
 
   function equipmentLine(source, line, index) {
     const key = `${source.name} ${index}`;
-    const picks = line.selected === undefined ? [] : line.options[line.selected].picks ?? [];
+    const picks = line.selected === undefined ? [] : eachPick(line.options[line.selected]);
     return [
       line.options.length === 1 ? h("span", {}, describeOption(line.options[0]))
         : h("div", { class: "checks" }, line.options.map((option, position) => h("label", {}, h("input", {
@@ -370,14 +382,14 @@ export async function buildPage(id) {
   let isTaking = false;
   async function take({ name, lines }) {
     if (isTaking) return;
-    const isReady = lines.every((x) => x.selected !== undefined && (x.options[x.selected].picks ?? []).every((_, i) => x.picks[i]));
+    const isReady = lines.every((x) => x.selected !== undefined && eachPick(x.options[x.selected]).every((_, i) => x.picks[i]));
     if (!isReady) {
       toast(`Choose the rest of the ${name} equipment first`);
       return;
     }
     const picked = lines.map((x) => ({ ...x.options[x.selected], chosen: x.picks }));
     const items = picked.flatMap((x) => [
-      ...(x.items ?? []), ...(x.picks ?? []).map((y, i) => ({ item: x.chosen[i], quantity: y.quantity })),
+      ...(x.items ?? []), ...x.chosen.map((item) => ({ item, quantity: 1 })),
     ]);
     const copper = picked.reduce((total, x) => total + (x.copper ?? 0), 0);
     const notes = picked.map((x) => x.note).filter(Boolean);

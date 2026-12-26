@@ -11,7 +11,7 @@ struct MechanicsTests {
         let entries = """
         {"id": "mage", "name": "Mage", "text": "", "isFullyAutomated": true,
          "details": {"kind": "class", "hitDie": 6, "primaryAbilities": ["int"],
-                     "spellcasting": {"ability": "int", "slots": "full"}},
+                     "spellcasting": {"ability": "int", "slots": "full", "canCastRituals": true}},
          "grants": [
            {"type": "proficiency", "proficiency": "savingThrow.int", "classUse": "first"},
            {"type": "proficiency", "proficiency": "weapon.martial.light"},
@@ -21,6 +21,9 @@ struct MechanicsTests {
         {"id": "witch", "name": "Witch", "text": "", "isFullyAutomated": true,
          "details": {"kind": "class", "hitDie": 8, "primaryAbilities": ["cha"],
                      "spellcasting": {"ability": "cha", "slots": "pact"}}},
+        {"id": "runt", "name": "Runt", "text": "", "isFullyAutomated": true,
+         "details": {"kind": "race", "sizes": ["medium", "small"], "speed": 30},
+         "grants": [{"type": "entry", "entry": "blast"}]},
         {"id": "blast", "name": "Blast", "text": "", "isFullyAutomated": true, "tags": ["mage-spell"],
          "details": {"kind": "spell", "level": 1, "school": "evocation", "castingTime": "Action",
                      "range": "60 feet", "duration": "Instantaneous", "isRitual": true},
@@ -84,7 +87,7 @@ struct MechanicsTests {
            {"type": "modifier", "stat": "criticalRange", "operation": "atLeast", "amount": "2"},
            {"type": "modifier", "stat": "speed.climb", "operation": "atLeast", "amount": "speed"},
            {"type": "modifier", "stat": "savingThrow.all", "operation": "add", "amount": "1"},
-           {"type": "modifier", "stat": "untrainedSkills", "operation": "add", "amount": "1"},
+           {"type": "modifier", "stat": "untrainedChecks", "operation": "add", "amount": "1"},
            {"type": "modifier", "stat": "speed.walk", "operation": "add", "amount": "10",
             "conditions": ["notWearingHeavyArmor"]}]}
         """
@@ -178,6 +181,32 @@ struct MechanicsTests {
         let sheet = sheet(try mage(level: 1))
         #expect(sheet.choices[0].options.map { $0.name } == ["Blast"])
         #expect(sheet.spells.count == 1 && sheet.warnings.count == 1)
+    }
+
+    @Test
+    func onlySomeClassesCastRituals() throws {
+        var witch = PlayerCharacter(name: "Witch")
+        witch.race = id("runt")
+        witch.classes = [.init(id: id("witch"), level: 1)]
+        #expect(sheet(witch).spells[0].castings.map { $0.id } == ["pact"])
+    }
+
+    @Test
+    func sizeIsAChoiceAndLimitsHeavyWeapons() throws {
+        var runt = PlayerCharacter(name: "Runt")
+        runt.race = id("runt")
+        runt.inventory = [PlayerCharacter.InventoryItem(
+            id: UUID(),
+            item: id("srd:weapon/greatsword"),
+            quantity: 1,
+            isEquipped: true,
+            isAttuned: false,
+        )]
+        #expect(sheet(runt).choices.map { $0.name } == ["Size"])
+        let medium = sheet(runt).attacks[0].mode.notes
+        runt.answers[try ChoiceKey(string: "runt#size")] = ["small"]
+        #expect(sheet(runt).choices[0].answer == ["small"])
+        #expect(sheet(runt).attacks[0].mode.notes.count == medium.count + 1)
     }
 
     @Test

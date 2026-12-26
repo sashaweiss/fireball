@@ -603,7 +603,7 @@ enum ChoiceSource: Codable, Equatable, Sendable {
     struct AbilityScores: Codable, Equatable, Sendable {
         var abilities: [Ability]
         var maximumEach: Int
-        /// Increases stop at this score: 20, except for Epic Boons.
+        /// Increases stop at this score, usually 20.
         var maximumScore: Int
     }
 

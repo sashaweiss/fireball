@@ -8,7 +8,7 @@ struct CarriedItem {
     let name: String
     /// A weapon or armor, even if the entry is a variant.
     let details: Details
-    /// The ordinary item, for weapon mastery.
+    /// The ordinary item, for proficiency.
     let baseID: EntryID
     /// Whether the magic works.
     let isActive: Bool

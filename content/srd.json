@@ -351,7 +351,8 @@
     ],
     "spellcasting": {
      "ability": "cha",
-     "slots": "full"
+     "slots": "full",
+     "canCastRituals": true
     }
    },
    "grants": [
@@ -710,7 +711,8 @@
     ],
     "spellcasting": {
      "ability": "wis",
-     "slots": "full"
+     "slots": "full",
+     "canCastRituals": true
     }
    },
    "grants": [
@@ -916,7 +918,8 @@
     ],
     "spellcasting": {
      "ability": "wis",
-     "slots": "full"
+     "slots": "full",
+     "canCastRituals": true
     }
    },
    "grants": [
@@ -3016,7 +3019,8 @@
     ],
     "spellcasting": {
      "ability": "int",
-     "slots": "full"
+     "slots": "full",
+     "canCastRituals": true
     }
    },
    "grants": [
@@ -10043,7 +10047,7 @@
    "grants": [
     {
      "type": "modifier",
-     "stat": "untrainedSkills",
+     "stat": "untrainedChecks",
      "operation": "add",
      "amount": "half(prof)"
     },

@@ -100,7 +100,6 @@ struct Sheet: Encodable, Sendable {
         let isTwoHanded: Bool
         let range: String
         let properties: [String]
-        /// Only if the character can use it.
     }
 
     struct Action: Encodable, Sendable {
@@ -243,6 +242,8 @@ struct Sheet: Encodable, Sendable {
         /// Whether the player can pick fewer.
         let isOptional: Bool
         let answer: [String]
+        /// Whether there are saved picks that no longer fit.
+        let hasOldPicks: Bool
         let options: [Option]
         /// For where a race's ability score increase goes.
         let increase: Increase?

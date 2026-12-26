@@ -58,6 +58,8 @@ struct ActiveGrants {
     /// Increases of 1.
     private(set) var abilityIncreases: [(ability: Ability, label: String, maximum: Int)] = []
     private(set) var chosenProficiencies: [(proficiency: Proficiency, source: String)] = []
+    /// For races that come in several.
+    private(set) var size: Race.Size?
     private(set) var warnings: [String] = []
 
     init(character: PlayerCharacter, content: Content, preliminaries: Preliminaries) {
@@ -67,6 +69,7 @@ struct ActiveGrants {
         for id in [character.race, character.background].compactMap({ $0 }) {
             follow(id: id, source: character.name)
         }
+        resolveSize()
         // A feature that several classes give goes by the highest level.
         for characterClass in character.classes.sorted(by: { $0.level > $1.level }) {
             follow(
@@ -257,6 +260,31 @@ struct ActiveGrants {
 
     // MARK: - Choices
 
+    private mutating func resolveSize() {
+        guard
+            let entry = entries.first(where: { $0.entry.id == character.race })?.entry,
+            case .race(let race) = entry.details,
+            race.sizes.count > 1
+        else { return }
+        let key = ChoiceKey(parent: nil, entry: entry.id, choice: PartID(trusted: "size"))
+        size = character.answers[key]?.first.flatMap { Race.Size(rawValue: $0) }
+            .flatMap { race.sizes.contains($0) ? $0 : nil }
+        choices.append(Sheet.Choice(
+            id: key,
+            name: "Size",
+            source: Sheet.Reference(id: entry.id, name: entry.name),
+            count: 1,
+            maximumEach: 1,
+            isOptional: false,
+            answer: size.map { [$0.rawValue] } ?? [],
+            hasOldPicks: false,
+            options: race.sizes.map {
+                Sheet.Choice.Option(value: $0.rawValue, name: $0.rawValue.capitalized)
+            },
+            increase: nil,
+        ))
+    }
+
     private mutating func resolve(increase: AbilityIncrease, owner: ActiveEntry) {
         let key = ChoiceKey(parent: owner.choice, entry: owner.entry.id, choice: increase.id)
         let chosen = character.answers[key]?.first.flatMap { Ability(rawValue: $0) }
@@ -269,6 +297,7 @@ struct ActiveGrants {
             maximumEach: 1,
             isOptional: false,
             answer: ability.map { [$0.rawValue] } ?? [],
+            hasOldPicks: false,
             options: Ability.allCases.map {
                 Sheet.Choice.Option(value: $0.rawValue, name: $0.name)
             },
@@ -300,23 +329,24 @@ struct ActiveGrants {
 
         // Answers that no longer fit are kept in the file, but not used.
         var answer: [String] = []
+        var problems: [String] = []
         for value in character.answers[key] ?? [] {
             if names[value] == nil {
                 let name = (try? EntryID(string: value)).flatMap { content.entries[$0]?.name }
-                warnings.append(
-                    "\(owner.entry.name): \(name ?? value) isn't an option for \(choice.name)",
-                )
+                problems.append("\(name ?? value) isn't an option for \(choice.name)")
             } else if answer.count(where: { $0 == value }) >= maximumEach {
-                warnings.append(
-                    "\(owner.entry.name): \(names[value] ?? value) is picked too often"
-                        + " for \(choice.name)",
-                )
+                problems.append("\(names[value] ?? value) is picked too often for \(choice.name)")
             } else if answer.count == count {
-                warnings.append("\(owner.entry.name): \(choice.name) has more than \(count) picks")
+                problems.append("\(choice.name) has more than \(count) \(count == 1 ? "pick" : "picks")")
                 break
             } else {
                 answer.append(value)
             }
+        }
+        if let problem = problems.first {
+            warnings.append("\(owner.entry.name): " + (problems.count == 1
+                    ? problem
+                    : "some picks for \(choice.name) no longer fit"))
         }
 
         choices.append(Sheet.Choice(
@@ -327,6 +357,7 @@ struct ActiveGrants {
             maximumEach: maximumEach,
             isOptional: choice.isOptional,
             answer: answer,
+            hasOldPicks: !problems.isEmpty,
             options: options,
             increase: nil,
         ))
@@ -393,11 +424,8 @@ struct ActiveGrants {
             let minimum = filter.minimumSpellLevel?.evaluate(context: context).bonus ?? 0
             let maximum = filter.maximumSpellLevel?.evaluate(context: context).bonus ?? 9
             let picked = Set(filter.pickedFor.flatMap { choice in
-                character.answers[ChoiceKey(
-                    parent: owner.choice,
-                    entry: owner.entry.id,
-                    choice: choice,
-                )] ?? []
+                let key = ChoiceKey(parent: owner.choice, entry: owner.entry.id, choice: choice)
+                return choices.first { $0.id == key }?.answer ?? character.answers[key] ?? []
             })
             return options(content.entries.values.filter { entry in
                 guard filter.matches(

@@ -108,10 +108,10 @@ struct SheetTests {
         // Chain mail needs 13 Strength.
         let weak = try sheet { $0.baseAbilities[.str] = 8 }
         #expect(weak.speed.total == 25)
-        // A character with no training gets no AC from a shield.
-        let untrained = try sheet { $0.classes = [] }
-        #expect(untrained.armorClass.total == 16)
-        #expect(untrained.warnings.count == 2)
+        // Without proficiency, armor and shields still give AC.
+        let unproficient = try sheet { $0.classes = [] }
+        #expect(unproficient.armorClass.total == 18)
+        #expect(unproficient.warnings.count == 2)
     }
 
     @Test

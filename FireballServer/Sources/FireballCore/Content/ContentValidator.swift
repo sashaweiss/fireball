@@ -4,10 +4,17 @@ import Foundation
 /// numbers are in range.
 struct ContentValidator {
     private let entries: [EntryID: Entry]
+    /// The books that are here, by the start of their entries' IDs.
+    private let books: Set<Substring>
     /// In feet.
     private let distances = 0...1_000_000
     private let bonuses = -100...100
     private var issues: [ContentIssue] = []
+
+    private init(entries: [EntryID: Entry]) {
+        self.entries = entries
+        books = Set(entries.keys.compactMap { Self.book(id: $0) })
+    }
 
     static func issues(pack: Pack, otherEntries: [EntryID: Entry]) -> [ContentIssue] {
         var entries = otherEntries
@@ -262,6 +269,7 @@ struct ContentValidator {
                 check(formula: choice.count, use: .number, entry: entry, path: "\(path).count")
                 check(
                     source: choice.from,
+                    choice: choice.id,
                     isOptional: choice.isOptional,
                     entry: entry,
                     partIDs: &partIDs,
@@ -273,7 +281,11 @@ struct ContentValidator {
 
     private mutating func check(action: Action, entry: Entry, path: String) {
         check(costs: action.costs, entry: entry, path: path)
-        if let effect = action.effect, !hasEffect(effect, from: entry) {
+        if
+            let effect = action.effect,
+            !hasEffect(effect, from: entry),
+            !isInMissingBook(effect.entry)
+        {
             report("\(path).effect", "no effect '\(effect.string)'")
         }
         if action.consumesItem, entry.details.item == nil {
@@ -324,7 +336,7 @@ struct ContentValidator {
             if costs[..<index].contains(where: { $0.resource == cost.resource }) {
                 report("\(path).resource", "listed twice")
             }
-            if !hasResource(cost.resource, from: entry) {
+            if !hasResource(cost.resource, from: entry), !isInMissingBook(cost.resource.entry) {
                 report("\(path).resource", "no resource '\(cost.resource.string)'")
             }
         }
@@ -332,6 +344,7 @@ struct ContentValidator {
 
     private mutating func check(
         source: ChoiceSource,
+        choice: PartID,
         isOptional: Bool,
         entry: Entry,
         partIDs: inout Set<PartID>,
@@ -355,8 +368,12 @@ struct ContentValidator {
             if filter.castingCosts != nil, filter.kind != .spell {
                 report("\(path).castingCosts", "only works for spells")
             }
-            for (index, id) in filter.pickedFor.enumerated() where !hasChoice(id, in: entry) {
-                report("\(path).pickedFor[\(index)]", "no choice '\(id.string)'")
+            for (index, id) in filter.pickedFor.enumerated() {
+                if id == choice {
+                    report("\(path).pickedFor[\(index)]", "can't be the choice itself")
+                } else if !hasChoice(id, in: entry) {
+                    report("\(path).pickedFor[\(index)]", "no choice '\(id.string)'")
+                }
             }
             if !isOptional, !entries.values.contains(where: { filter.matches($0) }) {
                 report(path, "matches no entries")
@@ -463,7 +480,7 @@ struct ContentValidator {
                     report(path, "can't refer to another scaling value")
                 } else if let scaling = scaling(reference, from: entry) {
                     if !use.allowsDice, hasDice(scaling) { report(path, "can't contain dice") }
-                } else {
+                } else if !isInMissingBook(reference.entry) {
                     report(path, "no scaling value '\(reference.string)'")
                 }
             case .sum, .negative, .product, .maximum, .half:
@@ -499,6 +516,7 @@ struct ContentValidator {
 
     private mutating func check(reference: EntryID, kind: Details.Kind?, path: String) {
         guard let target = entries[reference] else {
+            if isInMissingBook(reference) { return }
             report(path, "no entry '\(reference.string)'")
             return
         }
@@ -511,13 +529,27 @@ struct ContentValidator {
     private mutating func check(links text: String, path: String) {
         for link in text.matches(of: #/\]\(([^()]*)\)/#) {
             let target = String(link.output.1)
-            if (try? EntryID(string: target)).flatMap({ entries[$0] }) == nil {
+            let id = try? EntryID(string: target)
+            if id.flatMap({ entries[$0] }) == nil, !isInMissingBook(id) {
                 report(path, "link to unknown entry '\(target)'")
             }
         }
     }
 
     // MARK: - Lookups
+
+    /// Nil for homebrew.
+    private static func book(id: EntryID) -> Substring? {
+        let parts = id.string.split(separator: ":", maxSplits: 1)
+        return parts.count == 2 ? parts[0] : nil
+    }
+
+    /// Books can refer to others that the player doesn't have. The sheet says
+    /// so if it matters.
+    private func isInMissingBook(_ id: EntryID?) -> Bool {
+        guard let id, let book = Self.book(id: id) else { return false }
+        return !books.contains(book)
+    }
 
     private func hasResource(_ reference: PartReference, from entry: Entry) -> Bool {
         let target = reference.entry.map { entries[$0] } ?? entry

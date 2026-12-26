@@ -30,6 +30,11 @@ struct EntryID: StringCodable {
 struct PartID: StringCodable {
     let string: String
 
+    /// For IDs in code, which are known to be valid.
+    init(trusted string: String) {
+        self.string = string
+    }
+
     init(string: String) throws {
         guard isIdentifier(string, punctuation: "-") else {
             throw ParseError("invalid part ID '\(string)'")

@@ -152,6 +152,15 @@ struct Spellcasting: Codable, Equatable, Sendable {
 
     var ability: Ability
     var slots: Slots
+    /// Whether spells known or prepared for the class can be cast as rituals.
+    var canCastRituals: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        ability = try container.decode(Ability.self, forKey: .ability)
+        slots = try container.decode(Slots.self, forKey: .slots)
+        canCastRituals = try container.decodeFlag(.canCastRituals)
+    }
 }
 
 /// One line of a class's or background's starting equipment, such as "(a) a

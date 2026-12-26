@@ -5,7 +5,7 @@ import Testing
 /// Checks the other books in `content/`, which aren't in the repo, if they're
 /// there.
 struct ContentDirectoryTests {
-    private static let content: Content = {
+    private static let books: [Pack] = {
         let directory = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -14,11 +14,12 @@ struct ContentDirectoryTests {
             at: directory,
             includingPropertiesForKeys: nil,
         )) ?? []
-        let books = files
+        return files
             .filter { $0.pathExtension == "json" && $0.lastPathComponent != "srd.json" }
             .compactMap { try? StrictJSON.read(Pack.self, data: Data(contentsOf: $0)) }
-        return Content(srd: ContentStore.srd, books: books)
     }()
+
+    private static let content = Content(srd: ContentStore.srd, books: books)
 
     private let content = Self.content
 
@@ -26,6 +27,17 @@ struct ContentDirectoryTests {
     func booksAreValid() {
         for problem in content.problems {
             Issue.record("\(problem.source): \(problem.issues.map { "\($0.path): \($0.message)" })")
+        }
+    }
+
+    /// Books refer to each other, but work without the others.
+    @Test
+    func eachBookIsValidAlone() {
+        for book in Self.books {
+            let content = Content(srd: ContentStore.srd, books: [book])
+            for problem in content.problems {
+                Issue.record("\(problem.source): \(problem.issues.map { "\($0.path): \($0.message)" })")
+            }
         }
     }
 

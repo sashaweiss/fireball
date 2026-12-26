@@ -463,9 +463,6 @@ enum CharacterChange: Sendable {
         let triggers: Set<Resource.Recovery.Trigger>
         switch change.kind {
         case .short:
-            guard sheet.hitPoints.current > 0 else {
-                throw Rejection("you need at least 1 hit point to rest")
-            }
             for (id, count) in change.hitDice ?? [:] {
                 guard let summary = sheet.classes.first(where: { $0.id == id }) else {
                     throw Rejection("no such class")
