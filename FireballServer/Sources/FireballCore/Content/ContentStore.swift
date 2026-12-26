@@ -1,6 +1,7 @@
 import Foundation
 
-/// Loads the bundled SRD, homebrew packs from `packs/`, and `edits.json`.
+/// Loads the bundled SRD, homebrew from `packs/`, and changes to the SRD from
+/// `edits/`.
 actor ContentStore {
     static let srd: Pack = {
         do {
@@ -10,8 +11,14 @@ actor ContentStore {
         }
     }()
 
+    /// Tells whether a file has changed.
+    private struct FileState: Equatable {
+        let modified: Date?
+        let size: Int?
+    }
+
     private struct Snapshot {
-        let files: [URL: Date]
+        let files: [URL: FileState]
         let content: Content
     }
 
@@ -23,30 +30,35 @@ actor ContentStore {
     }
 
     private var packsDirectory: URL { directory.appendingPathComponent("packs") }
-    private var editsFile: URL { directory.appendingPathComponent("edits.json") }
+    private var editsDirectory: URL { directory.appendingPathComponent("edits") }
 
     /// The current content. Reads the files again if any have changed.
     func content() -> Content {
-        let files = currentFiles()
+        let packFiles = files(directory: packsDirectory)
+        let editFiles = files(directory: editsDirectory)
+        let files = packFiles.merging(editFiles) { first, _ in first }
         if let snapshot, snapshot.files == files { return snapshot.content }
 
         var problems: [ContentProblem] = []
-        var homebrew: [Pack] = []
-        var edits: [ContentEdit] = []
-        for file in files.keys.sorted(by: { $0.path < $1.path }) {
-            do {
-                let data = try Data(contentsOf: file)
-                if file == editsFile {
-                    edits = try StrictJSON.read(ContentEdits.self, data: data).edits
-                } else {
-                    homebrew.append(try StrictJSON.read(Pack.self, data: data))
+        var isComplete = true
+        func read<T: VersionedFile>(_ type: T.Type, files: [URL: FileState]) -> [T] {
+            files.keys.sorted { $0.path < $1.path }.compactMap { file in
+                do {
+                    return try StrictJSON.read(type, data: Data(contentsOf: file))
+                } catch {
+                    let issues = (error as? ContentError)?.issues
+                    // It might be readable next time, without having changed.
+                    if issues == nil { isComplete = false }
+                    problems.append(ContentProblem(
+                        source: file.lastPathComponent,
+                        issues: issues ?? [ContentIssue(path: "", message: "\(error)")],
+                    ))
+                    return nil
                 }
-            } catch {
-                let issues = (error as? ContentError)?.issues
-                    ?? [ContentIssue(path: "", message: "\(error)")]
-                problems.append(ContentProblem(source: file.lastPathComponent, issues: issues))
             }
         }
+        let homebrew = read(Pack.self, files: packFiles)
+        let edits = read(ContentEdit.self, files: editFiles)
         let content = Content(
             srd: Self.srd,
             homebrew: homebrew,
@@ -56,21 +68,23 @@ actor ContentStore {
         for problem in content.problems {
             for issue in problem.issues { Logger.warn("\(problem.source): \(issue)") }
         }
-        snapshot = Snapshot(files: files, content: content)
+        snapshot = isComplete ? Snapshot(files: files, content: content) : nil
         return content
     }
 
-    /// Modification dates of the files that exist.
-    private func currentFiles() -> [URL: Date] {
-        let packs = (try? FileManager.default.contentsOfDirectory(
-            at: packsDirectory,
+    private func files(directory: URL) -> [URL: FileState] {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: directory,
             includingPropertiesForKeys: nil,
         )) ?? []
-        var files: [URL: Date] = [:]
-        for file in packs.filter({ $0.pathExtension == "json" }) + [editsFile] {
-            let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
-            files[file] = attributes?[.modificationDate] as? Date
+        let states = files.filter { $0.pathExtension == "json" }.map { file in
+            let attributes = try? FileManager.default
+                .attributesOfItem(atPath: file.resolvingSymlinksInPath().path)
+            return (file, FileState(
+                modified: attributes?[.modificationDate] as? Date,
+                size: attributes?[.size] as? Int,
+            ))
         }
-        return files
+        return Dictionary(uniqueKeysWithValues: states)
     }
 }

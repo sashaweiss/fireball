@@ -4,6 +4,9 @@ import Foundation
 /// numbers are in range.
 struct ContentValidator {
     private let entries: [EntryID: Entry]
+    /// In feet.
+    private let distances = 0...1_000_000
+    private let bonuses = -100...100
     private var issues: [ContentIssue] = []
 
     static func issues(pack: Pack, otherEntries: [EntryID: Entry]) -> [ContentIssue] {
@@ -19,6 +22,10 @@ struct ContentValidator {
         }
         var validator = ContentValidator(entries: entries)
         for (index, entry) in pack.entries.enumerated() {
+            let isReserved = entry.id.string.hasPrefix("srd:") || entry.id == ActiveGrants.ownID
+            if isReserved, pack.id != "srd" {
+                validator.report("entries[\(index)].id", "'\(entry.id.string)' is reserved")
+            }
             validator.check(entry: entry, path: "entries[\(index)]")
         }
         return duplicates + validator.issues
@@ -32,6 +39,16 @@ struct ContentValidator {
         validator.check(entry: entry, path: "")
         return validator.issues.map {
             ContentIssue(path: String($0.path.drop { $0 == "." }), message: $0.message)
+        }
+    }
+
+    /// Issues with entries that only refer to each other.
+    static func issues(entries: [EntryID: Entry]) -> [EntryID: [ContentIssue]] {
+        var validator = ContentValidator(entries: entries)
+        return entries.compactMapValues { entry in
+            validator.issues = []
+            validator.check(entry: entry, path: "entry")
+            return validator.issues.isEmpty ? nil : validator.issues
         }
     }
 
@@ -54,9 +71,12 @@ struct ContentValidator {
             if scaling.values.isEmpty { report("\(path).values", "must not be empty") }
             for (level, value) in scaling.values.sorted(by: { $0.key < $1.key }) {
                 check(level: level, path: "\(path).values.\(level)")
-                if !value.scalings.isEmpty {
-                    report("\(path).values.\(level)", "can't refer to another scaling value")
-                }
+                check(
+                    formula: value,
+                    use: .scaling,
+                    entry: entry,
+                    path: "\(path).values.\(level)",
+                )
             }
         }
         check(grants: entry.grants, entry: entry, partIDs: &partIDs, path: "\(path).grants")
@@ -66,7 +86,7 @@ struct ContentValidator {
     private mutating func check(details: Details, entry: Entry, path: String) {
         switch details {
         case .characterClass(let characterClass):
-            if characterClass.hitDie < 1 { report("\(path).hitDie", "must be positive") }
+            check(characterClass.hitDie, 1...100, path: "\(path).hitDie")
         case .subclass(let subclass):
             check(
                 reference: subclass.characterClass,
@@ -75,16 +95,41 @@ struct ContentValidator {
             )
         case .species(let species):
             if species.sizes.isEmpty { report("\(path).sizes", "must not be empty") }
+            check(species.speed, distances, path: "\(path).speed")
         case .weapon(let weapon):
             if let mastery = weapon.mastery {
                 check(reference: mastery, kind: .rule, path: "\(path).mastery")
             }
-            check(formula: weapon.damage.amount, entry: entry, path: "\(path).damage.amount")
-            check(formula: weapon.versatileDamage, entry: entry, path: "\(path).versatileDamage")
+            check(
+                formula: weapon.damage.amount,
+                use: .roll,
+                entry: entry,
+                path: "\(path).damage.amount",
+            )
+            check(
+                formula: weapon.versatileDamage,
+                use: .roll,
+                entry: entry,
+                path: "\(path).versatileDamage",
+            )
+            check(weapon.distance?.normal, distances, path: "\(path).distance.normal")
+            check(weapon.distance?.long, distances, path: "\(path).distance.long")
+            check(weapon.magicBonus, bonuses, path: "\(path).magicBonus")
+        case .armor(let armor):
+            check(armor.armorClass, 0...100, path: "\(path).armorClass")
+            check(armor.strengthRequirement, 1...30, path: "\(path).strengthRequirement")
+            check(armor.magicBonus, bonuses, path: "\(path).magicBonus")
         case .spell(let spell):
-            if !(0...9).contains(spell.level) { report("\(path).level", "must be 0 to 9") }
-        case .background, .feat, .feature, .armor, .gear, .rule:
+            check(spell.level, 0...9, path: "\(path).level")
+        case .background, .feat, .feature, .gear, .rule:
             break
+        }
+        if let item = details.item {
+            let path = details.kind == .gear ? path : "\(path).item"
+            if let weight = item.weight, !(0...1_000_000).contains(weight) {
+                report("\(path).weight", "must be 0 to 1000000")
+            }
+            check(item.costInCopper, 0...1_000_000_000, path: "\(path).costInCopper")
         }
     }
 
@@ -103,14 +148,20 @@ struct ContentValidator {
             case .proficiency, .expertise, .resistance:
                 break
             case .modifier(let modifier):
-                check(formula: modifier.amount, entry: entry, path: "\(path).amount")
+                check(formula: modifier.amount, use: .number, entry: entry, path: "\(path).amount")
             case .resource(let resource):
                 check(id: resource.id, seen: &partIDs, path: path)
                 check(name: resource.name, path: path)
-                check(formula: resource.maximum, entry: entry, path: "\(path).maximum")
+                check(
+                    formula: resource.maximum,
+                    use: .numberWithDC,
+                    entry: entry,
+                    path: "\(path).maximum",
+                )
                 for (index, recovery) in resource.recovery.enumerated() {
                     check(
                         formula: recovery.amount,
+                        use: .rollWithDC,
                         entry: entry,
                         path: "\(path).recovery[\(index)].amount",
                     )
@@ -124,7 +175,7 @@ struct ContentValidator {
             case .choice(let choice):
                 check(id: choice.id, seen: &partIDs, path: path)
                 check(name: choice.name, path: path)
-                check(formula: choice.count, entry: entry, path: "\(path).count")
+                check(formula: choice.count, use: .number, entry: entry, path: "\(path).count")
                 check(source: choice.from, entry: entry, partIDs: &partIDs, path: "\(path).from")
             }
         }
@@ -133,20 +184,34 @@ struct ContentValidator {
     private mutating func check(action: Action, entry: Entry, path: String) {
         for (index, cost) in action.costs.enumerated() {
             let path = "\(path).costs[\(index)]"
-            check(formula: cost.amount, entry: entry, path: "\(path).amount")
+            check(formula: cost.amount, use: .numberWithDC, entry: entry, path: "\(path).amount")
+            if action.costs[..<index].contains(where: { $0.resource == cost.resource }) {
+                report("\(path).resource", "listed twice")
+            }
             if !hasResource(cost.resource, from: entry) {
                 report("\(path).resource", "no resource '\(cost.resource.string)'")
             }
         }
-        check(formula: action.save?.dc, entry: entry, path: "\(path).save.dc")
+        check(formula: action.save?.dc, use: .numberWithDC, entry: entry, path: "\(path).save.dc")
         for (index, damage) in action.damage.enumerated() {
             let path = "\(path).damage[\(index)]"
-            check(formula: damage.amount, entry: entry, path: "\(path).amount")
-            check(formula: damage.perSlotLevel, entry: entry, path: "\(path).perSlotLevel")
+            check(formula: damage.amount, use: .rollWithDC, entry: entry, path: "\(path).amount")
+            check(
+                formula: damage.perSlotLevel,
+                use: .rollWithDC,
+                entry: entry,
+                path: "\(path).perSlotLevel",
+            )
         }
-        check(formula: action.healing?.amount, entry: entry, path: "\(path).healing.amount")
+        check(
+            formula: action.healing?.amount,
+            use: .rollWithDC,
+            entry: entry,
+            path: "\(path).healing.amount",
+        )
         check(
             formula: action.healing?.perSlotLevel,
+            use: .rollWithDC,
             entry: entry,
             path: "\(path).healing.perSlotLevel",
         )
@@ -165,7 +230,8 @@ struct ContentValidator {
             if proficiencies.isEmpty { report("\(path).proficiencies", "must not be empty") }
         case .abilityScores(let scores):
             if scores.abilities.isEmpty { report("\(path).abilities", "must not be empty") }
-            if scores.maximumEach < 1 { report("\(path).maximumEach", "must be positive") }
+            check(scores.maximumEach, 1...30, path: "\(path).maximumEach")
+            check(scores.maximumScore, 1...30, path: "\(path).maximumScore")
         case .weaponMasteries(let filter):
             if filter.categories.isEmpty { report("\(path).categories", "must not be empty") }
         case .options(let options):
@@ -200,12 +266,89 @@ struct ContentValidator {
         }
     }
 
-    private mutating func check(formula: Formula?, entry: Entry, path: String) {
-        if formula?.hasDiceInMaximum == true { report(path, "max() can't contain dice") }
-        for reference in formula?.scalings ?? [] {
-            let target = reference.entry.map { entries[$0] } ?? entry
-            if target?.scaling.contains(where: { $0.id == reference.part }) != true {
-                report(path, "no scaling value '\(reference.string)'")
+    private mutating func check(_ number: Int?, _ range: ClosedRange<Int>, path: String) {
+        if let number, !range.contains(number) {
+            report(path, "must be \(range.lowerBound) to \(range.upperBound)")
+        }
+    }
+
+    /// What a formula is for, which decides what it can contain.
+    private enum FormulaUse {
+        /// A number the sheet needs to know, so it can't have dice.
+        case number
+        case numberWithDC
+        case roll
+        case rollWithDC
+        /// Read by other formulas, so it can only have dice, or levels.
+        case scaling
+
+        var allowsDice: Bool {
+            switch self {
+            case .roll, .rollWithDC, .scaling: true
+            case .number, .numberWithDC: false
+            }
+        }
+
+        var allowsSaveDC: Bool {
+            switch self {
+            case .numberWithDC, .rollWithDC: true
+            case .number, .roll, .scaling: false
+            }
+        }
+    }
+
+    private mutating func check(
+        formula: Formula?,
+        use: FormulaUse,
+        entry: Entry,
+        path: String,
+    ) {
+        guard let formula else { return }
+        for leaf in formula.leaves {
+            switch leaf {
+            case .constant, .variable(.prof), .variable(.level), .variable(.classLevel):
+                break
+            case .dice:
+                if !use.allowsDice { report(path, "can't contain dice") }
+            case .variable(.spellDC):
+                if !use.allowsSaveDC { report(path, "can't use spellDC") }
+            case .variable(.spellMod), .abilityModifier:
+                if use == .scaling { report(path, "can't use ability modifiers") }
+            case .scaling(let reference):
+                if use == .scaling {
+                    report(path, "can't refer to another scaling value")
+                } else if let scaling = scaling(reference, from: entry) {
+                    if !use.allowsDice, hasDice(scaling) { report(path, "can't contain dice") }
+                } else {
+                    report(path, "no scaling value '\(reference.string)'")
+                }
+            case .sum, .negative, .product, .maximum:
+                break // Made of leaves.
+            }
+        }
+        // Which of two rolls is larger isn't known until they're rolled.
+        let hasDiceInMaximum = formula.leavesInMaximum.contains { leaf in
+            switch leaf {
+            case .dice: true
+            case .scaling(let reference): scaling(reference, from: entry).map { hasDice($0) } == true
+            default: false
+            }
+        }
+        if hasDiceInMaximum { report(path, "max() can't contain dice") }
+    }
+
+    private func scaling(_ reference: PartReference, from entry: Entry) -> Scaling? {
+        let target = reference.entry.map { entries[$0] } ?? entry
+        return target?.scaling.first { $0.id == reference.part }
+    }
+
+    private func hasDice(_ scaling: Scaling) -> Bool {
+        scaling.values.values.contains { formula in
+            formula.leaves.contains {
+                switch $0 {
+                case .dice: true
+                default: false
+                }
             }
         }
     }
@@ -222,7 +365,7 @@ struct ContentValidator {
 
     /// Links must lead to entries, so packs can't send anyone to a website.
     private mutating func check(links text: String, path: String) {
-        for link in text.matches(of: #/\]\(([^)]*)\)/#) {
+        for link in text.matches(of: #/\]\(([^()]*)\)/#) {
             let target = String(link.output.1)
             if (try? EntryID(string: target)).flatMap({ entries[$0] }) == nil {
                 report(path, "link to unknown entry '\(target)'")
@@ -259,15 +402,20 @@ struct ContentValidator {
         }
     }
 
+    /// Looks as far as `ActiveGrants` follows.
     private func grantsItself(_ id: EntryID) -> Bool {
         var visited: Set<EntryID> = []
-        var pending = [id]
-        while let next = pending.popLast() {
-            for grant in allGrants(entries[next]?.grants ?? []) {
-                guard case .entry(let granted) = grant else { continue }
-                if granted == id { return true }
-                if visited.insert(granted).inserted { pending.append(granted) }
-            }
+        var current: Set<EntryID> = [id]
+        for _ in 0..<ActiveGrants.maximumDepth where !current.isEmpty {
+            let next = Set(current.flatMap { allGrants(entries[$0]?.grants ?? []) }.compactMap {
+                switch $0 {
+                case .entry(let granted): granted
+                default: nil
+                }
+            })
+            if next.contains(id) { return true }
+            current = next.subtracting(visited)
+            visited.formUnion(next)
         }
         return false
     }

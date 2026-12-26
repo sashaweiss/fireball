@@ -167,7 +167,7 @@
           "id": "cast",
           "name": "Fireball",
           "activation": "action",
-          "save": { "ability": "dex", "dc": "spellDC", "damageOnSuccess": "half" },
+          "save": { "ability": "dex", "dc": "spellDC", "isHalfOnSuccess": true },
           "damage": [{ "amount": "8d6", "type": "fire", "perSlotLevel": "1d6" }]
         }
       ],

@@ -38,31 +38,30 @@ struct Formula: StringCodable {
         expression = try parser.parse()
     }
 
-    /// Which of two rolls is larger isn't known until they're rolled.
-    var hasDiceInMaximum: Bool {
-        func check(_ expression: Expression, isInMaximum: Bool) -> Bool {
-            switch expression {
-            case .constant, .variable, .abilityModifier, .scaling: false
-            case .dice: isInMaximum
-            case .sum(let parts): parts.contains { check($0, isInMaximum: isInMaximum) }
-            case .maximum(let parts): parts.contains { check($0, isInMaximum: true) }
-            case .negative(let part), .product(_, let part): check(part, isInMaximum: isInMaximum)
-            }
-        }
-        return check(expression, isInMaximum: false)
+    /// The parts that aren't made of other parts.
+    var leaves: [Expression] {
+        Self.leaves(expression, isInMaximum: false).map { $0.leaf }
     }
 
-    /// The scaling values this refers to.
-    var scalings: [PartReference] {
-        func collect(_ expression: Expression) -> [PartReference] {
-            switch expression {
-            case .constant, .dice, .variable, .abilityModifier: []
-            case .scaling(let reference): [reference]
-            case .sum(let parts), .maximum(let parts): parts.flatMap { collect($0) }
-            case .negative(let part), .product(_, let part): collect(part)
-            }
+    /// The parts inside `max()`.
+    var leavesInMaximum: [Expression] {
+        Self.leaves(expression, isInMaximum: false).filter { $0.isInMaximum }.map { $0.leaf }
+    }
+
+    private static func leaves(
+        _ expression: Expression,
+        isInMaximum: Bool,
+    ) -> [(leaf: Expression, isInMaximum: Bool)] {
+        switch expression {
+        case .constant, .dice, .variable, .abilityModifier, .scaling:
+            [(expression, isInMaximum)]
+        case .sum(let parts):
+            parts.flatMap { leaves($0, isInMaximum: isInMaximum) }
+        case .maximum(let parts):
+            parts.flatMap { leaves($0, isInMaximum: true) }
+        case .negative(let part), .product(_, let part):
+            leaves(part, isInMaximum: isInMaximum)
         }
-        return collect(expression)
     }
 }
 
@@ -70,6 +69,7 @@ struct Formula: StringCodable {
 private struct FormulaParser {
     private let source: String
     private var rest: Substring
+    private var depth = 0
 
     init(_ source: String) {
         self.source = source
@@ -106,7 +106,10 @@ private struct FormulaParser {
 
     private mutating func value() throws -> Formula.Expression {
         let word = take { $0.isASCII && ($0.isLetter || $0.isNumber) }
-        if let constant = Int(word) { return .constant(constant) }
+        if let constant = Int(word) {
+            guard constant <= 1_000_000 else { throw error("\(word) is too large") }
+            return .constant(constant)
+        }
         if let variable = Formula.Variable(rawValue: word) { return .variable(variable) }
         if let dice = dice(word) { return dice }
         switch word {
@@ -120,9 +123,12 @@ private struct FormulaParser {
             return .scaling(try PartReference(string: argument()))
         case "max":
             guard skip("(") else { throw error("expected '(' after 'max'") }
+            depth += 1
+            guard depth <= 10 else { throw error("too many nested parentheses") }
             var parts = [try sum()]
             while skip(",") { parts.append(try sum()) }
             guard skip(")") else { throw error("missing ')'") }
+            depth -= 1
             return .maximum(parts)
         case "":
             throw error(rest.isEmpty ? "unexpected end" : "unexpected '\(rest)'")
@@ -136,9 +142,9 @@ private struct FormulaParser {
         guard
             parts.count == 2,
             let count = Int(parts[0]),
-            count > 0,
+            (1...1000).contains(count),
             let sides = Int(parts[1]),
-            sides > 0
+            (1...1000).contains(sides)
         else {
             return nil
         }

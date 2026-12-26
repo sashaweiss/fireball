@@ -61,6 +61,13 @@ enum ArmorCategory: String, Codable, CaseIterable, Sendable {
     case medium
     case heavy
     case shield
+
+    var isShield: Bool {
+        switch self {
+        case .shield: true
+        case .light, .medium, .heavy: false
+        }
+    }
 }
 
 /// When a modifier applies.

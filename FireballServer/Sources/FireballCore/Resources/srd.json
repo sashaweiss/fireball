@@ -366,7 +366,8 @@
               "dex",
               "con"
             ],
-            "maximumEach": 2
+            "maximumEach": 2,
+            "maximumScore": 20
           }
         },
         {

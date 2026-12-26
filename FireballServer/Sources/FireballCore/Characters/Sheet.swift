@@ -116,7 +116,7 @@ struct Sheet: Encodable, Sendable {
         struct Recovery: Encodable, Sendable {
             let on: FireballCore.Resource.Recovery.Trigger
             /// Nil restores all uses.
-            let amount: Int?
+            let amount: Amount?
         }
 
         let id: PartReference

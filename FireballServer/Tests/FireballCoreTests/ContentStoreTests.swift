@@ -57,8 +57,9 @@ struct ContentStoreTests {
     }
 
     private func write(edits: [ContentEdit], directory: TemporaryDirectory) throws {
-        let file = ContentEdits(schemaVersion: 1, edits: edits)
-        try directory.write(JSONEncoder().encode(file), path: "edits.json")
+        for (index, edit) in edits.enumerated() {
+            try directory.write(StrictJSON.write(edit), path: "edits/\(index).json")
+        }
     }
 
     @Test
@@ -122,7 +123,7 @@ struct ContentStoreTests {
         #expect(!content.isEditOutdated(id: longsword))
 
         try FileManager.default.removeItem(
-            at: directory.url.appendingPathComponent("edits.json"),
+            at: directory.url.appendingPathComponent("edits/0.json"),
         )
         content = await store.content()
         #expect(content.entries[longsword] == original && content.edits.isEmpty)
@@ -144,6 +145,6 @@ struct ContentStoreTests {
         let content = Content(srd: ContentStore.srd, edits: [edit])
         #expect(content.edits.isEmpty)
         #expect(content.entries[longsword] == edit.original)
-        #expect(content.problems.first?.issues.first?.path == "details.damage.amount")
+        #expect(content.problems.first?.issues.first?.path == "entry.details.damage.amount")
     }
 }

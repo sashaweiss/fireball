@@ -212,7 +212,7 @@ enum CharacterChange: Sendable {
             for other in character.inventory where other.isEquipped && other.id != change.item {
                 guard
                     let worn = self.armor(other.item, content: content),
-                    (worn.category == .shield) == (armor.category == .shield)
+                    worn.category.isShield == armor.category.isShield
                 else { continue }
                 let name = content.entries[other.item]?.name ?? "the other one"
                 throw Rejection("take off \(name) first")
@@ -327,10 +327,20 @@ enum CharacterChange: Sendable {
         case .dawn:
             triggers = [.dawn]
         }
-        for resource in sheet.resources {
+        // Items recover even when they're put away.
+        var equipped = character
+        for index in equipped.inventory.indices {
+            equipped.inventory[index].isEquipped = true
+            equipped.inventory[index].isAttuned = true
+        }
+        for resource in Sheet.derive(character: equipped, content: content).resources {
             var used = resource.used
             for recovery in resource.recovery where triggers.contains(recovery.on) {
-                used = recovery.amount.map { max(0, used - max(0, $0)) } ?? 0
+                guard let amount = recovery.amount else {
+                    used = 0
+                    continue
+                }
+                used = max(0, used - max(0, amount.roll()))
             }
             character.resourcesUsed[resource.id] = used == 0 ? nil : used
         }

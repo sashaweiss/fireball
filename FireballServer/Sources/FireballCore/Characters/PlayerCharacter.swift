@@ -59,6 +59,47 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     }
 
     var level: Int { classes.reduce(0) { $0 + $1.level } }
+
+    static func read(data: Data) throws -> PlayerCharacter {
+        let character = try StrictJSON.read(PlayerCharacter.self, data: data)
+        let issues = character.issues
+        guard issues.isEmpty else { throw ContentError(issues: issues) }
+        return character
+    }
+
+    /// Numbers that are out of range.
+    private var issues: [ContentIssue] {
+        var issues: [ContentIssue] = []
+        func check(_ number: Int, _ range: ClosedRange<Int>, path: String) {
+            guard !range.contains(number) else { return }
+            issues.append(ContentIssue(
+                path: path,
+                message: "must be \(range.lowerBound) to \(range.upperBound)",
+            ))
+        }
+        let amounts = 0...1_000_000_000
+        for (index, characterClass) in classes.enumerated() {
+            check(characterClass.level, 1...20, path: "classes[\(index)].level")
+            if classes[..<index].contains(where: { $0.id == characterClass.id }) {
+                issues.append(ContentIssue(path: "classes[\(index)].id", message: "listed twice"))
+            }
+        }
+        if issues.isEmpty { check(level, 0...20, path: "classes") }
+        for (ability, score) in baseAbilities {
+            check(score, 1...30, path: "baseAbilities.\(ability.rawValue)")
+        }
+        for (index, item) in inventory.enumerated() {
+            check(item.quantity, 1...1_000_000, path: "inventory[\(index)].quantity")
+        }
+        check(copper, amounts, path: "copper")
+        check(damageTaken, amounts, path: "damageTaken")
+        check(temporaryHitPoints, amounts, path: "temporaryHitPoints")
+        for (id, used) in hitDiceUsed { check(used, amounts, path: "hitDiceUsed.\(id.string)") }
+        for (id, used) in resourcesUsed {
+            check(used, amounts, path: "resourcesUsed.\(id.string)")
+        }
+        return issues
+    }
 }
 
 /// Identifies one occurrence of a choice. An entry can be gained more than

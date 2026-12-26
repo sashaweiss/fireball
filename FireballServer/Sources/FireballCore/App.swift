@@ -44,7 +44,7 @@ public enum App {
     public static func importCharacter(path: String) async throws {
         do {
             let data = try Data(contentsOf: URL(fileURLWithPath: path))
-            let character = try StrictJSON.read(PlayerCharacter.self, data: data)
+            let character = try PlayerCharacter.read(data: data)
             try await CharacterStore(directory: directory).add(character)
             say("imported \(character.name)")
         } catch {

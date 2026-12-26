@@ -1,0 +1,201 @@
+import Foundation
+import Testing
+@testable import FireballCore
+
+/// Rules the example Fighter doesn't reach, using small made-up entries.
+struct SheetRuleTests {
+    private func content(_ entries: String...) throws -> Content {
+        let json = #"{"schemaVersion": 1, "id": "test", "name": "Test", "entries": [\#(entries.joined(separator: ","))]}"#
+        let content = Content(
+            srd: ContentStore.srd,
+            homebrew: [try StrictJSON.read(Pack.self, data: Data(json.utf8))],
+        )
+        try #require(content.problems.isEmpty, "\(content.problems)")
+        return content
+    }
+
+    private func entry(_ id: String, _ details: String, grants: String = "") -> String {
+        """
+        {"id": "\(id)", "name": "\(id)", "text": "", "details": \(details), "grants": [\(grants)],
+         "isFullyAutomated": true}
+        """
+    }
+
+    private func grant(_ json: String) throws -> LeveledGrant {
+        try StrictJSON.decode(LeveledGrant.self, data: Data(json.utf8))
+    }
+
+    private func item(_ id: String, isAttuned: Bool = false) -> PlayerCharacter.InventoryItem {
+        .init(
+            id: UUID(),
+            item: EntryID(trusted: id),
+            quantity: 1,
+            isEquipped: true,
+            isAttuned: isAttuned,
+        )
+    }
+
+    private func armor(_ id: String, _ category: String, _ armorClass: Int, magic: Int = 0) -> String {
+        entry(id, """
+        {"kind": "armor", "item": {"requiresAttunement": \(magic > 1)}, "category": "\(category)",
+         "armorClass": \(armorClass), "magicBonus": \(magic)}
+        """)
+    }
+
+    @Test
+    func increasesStopAtTheirMaximum() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        fighter.baseAbilities[.str] = 19
+        #expect(Sheet.derive(character: fighter, content: content).abilities[0].score.total == 20)
+        // A higher score isn't lowered.
+        fighter.baseAbilities[.str] = 22
+        #expect(Sheet.derive(character: fighter, content: content).abilities[0].score.total == 22)
+        fighter.grants = [try grant("""
+        {"type": "modifier", "stat": "abilityScore.str", "operation": "add", "amount": "4", "maximum": 25}
+        """)]
+        #expect(Sheet.derive(character: fighter, content: content).abilities[0].score.total == 25)
+    }
+
+    @Test
+    func magicArmorNeedsAttunement() throws {
+        let content = try content(armor("plate", "heavy", 18, magic: 2), armor("shield", "shield", 2, magic: 3))
+        var fighter = try exampleFighter()
+        fighter.answers = [:]
+        fighter.inventory = [item("plate"), item("shield")]
+        #expect(Sheet.derive(character: fighter, content: content).armorClass.total == 20)
+        fighter.inventory = [item("plate", isAttuned: true), item("shield", isAttuned: true)]
+        #expect(Sheet.derive(character: fighter, content: content).armorClass.total == 25)
+    }
+
+    @Test
+    func theBestShieldCounts() throws {
+        let content = try content(armor("better", "shield", 2, magic: 1))
+        var fighter = try exampleFighter()
+        fighter.answers = [:]
+        fighter.inventory = [item("srd:armor/shield"), item("better")]
+        let sheet = Sheet.derive(character: fighter, content: content)
+        #expect(sheet.armorClass.total == 15)
+        #expect(sheet.warnings == ["You can only use one shield at a time"])
+    }
+
+    @Test
+    func cantripsGoByCharacterLevel() throws {
+        let content = try content(
+            entry(
+                "wizard",
+                #"{"kind": "class", "hitDie": 6, "primaryAbilities": ["int"], "spellcastingAbility": "int"}"#,
+                grants: #"{"type": "entry", "entry": "bolt"}"#,
+            ),
+            """
+            {"id": "bolt", "name": "Bolt", "text": "", "isFullyAutomated": true,
+             "details": {"kind": "spell", "level": 0, "school": "evocation", "castingTime": "", "range": "", "duration": ""},
+             "scaling": [{"id": "dice", "name": "Dice", "values": {"1": "1d10", "5": "2d10"}}],
+             "grants": [{"type": "action", "id": "a", "name": "Bolt", "activation": "action",
+                         "attack": {"kind": "spell", "range": "ranged"},
+                         "damage": [{"amount": "scale(dice)", "type": "fire"}]}]}
+            """,
+        )
+        var character = try exampleFighter()
+        character.classes = [
+            .init(id: EntryID(trusted: "srd:class/fighter"), level: 2),
+            .init(id: EntryID(trusted: "wizard"), level: 3),
+        ]
+        character.baseAbilities[.int] = 16
+        let action = try #require(Sheet.derive(character: character, content: content)
+            .actions.first { $0.name == "Bolt" })
+        #expect(action.damage[0].amount.string == "2d10")
+        #expect(action.toHit?.total == 6)
+    }
+
+    @Test
+    func featsCountOnce() throws {
+        let content = try content(
+            entry(
+                "extra",
+                #"{"kind": "species", "sizes": ["medium"], "speed": 30}"#,
+                grants: #"{"type": "entry", "entry": "srd:feat/defense"}"#,
+            ),
+            entry(
+                "again",
+                #"{"kind": "feat", "isRepeatable": true}"#,
+                grants: #"{"type": "modifier", "stat": "speed", "operation": "add", "amount": "5"}"#,
+            ),
+            entry("picks", #"{"kind": "feature"}"#, grants: ["a", "b"].map {
+                #"{"type": "choice", "id": "\#($0)", "name": "\#($0)", "count": "1", "from": {"type": "entries", "kind": "feat"}}"#
+            }.joined(separator: ",")),
+        )
+        var fighter = try exampleFighter()
+        fighter.species = EntryID(trusted: "extra")
+        let sheet = Sheet.derive(character: fighter, content: content)
+        #expect(sheet.armorClass.total == 19)
+        #expect(sheet.warnings == ["Fighting Style: you already have Defense"])
+
+        fighter = try exampleFighter()
+        fighter.grants = [try grant(#"{"type": "entry", "entry": "picks"}"#)]
+        for choice in ["a", "b"] {
+            fighter.answers[try ChoiceKey(string: "picks#\(choice)")] = ["again"]
+        }
+        #expect(Sheet.derive(character: fighter, content: content).speed.total == 40)
+    }
+
+    @Test
+    func sharedFeaturesGoByTheHighestLevel() throws {
+        let shared = #"{"type": "entry", "entry": "shared"}"#
+        let details = #"{"kind": "class", "hitDie": 6, "primaryAbilities": []}"#
+        let content = try content(
+            entry("a", details, grants: shared),
+            entry("b", details, grants: shared),
+            entry("shared", #"{"kind": "feature"}"#, grants: """
+            {"type": "modifier", "stat": "speed", "operation": "add", "amount": "10", "level": 3}
+            """),
+        )
+        var character = PlayerCharacter(name: "Test")
+        character.classes = [
+            .init(id: EntryID(trusted: "a"), level: 1),
+            .init(id: EntryID(trusted: "b"), level: 5),
+        ]
+        #expect(Sheet.derive(character: character, content: content).speed.total == 40)
+    }
+
+    @Test
+    func everyLevelGivesAHitPoint() throws {
+        var character = try exampleFighter()
+        character.species = nil
+        character.background = nil
+        character.classes[0].level = 5
+        character.baseAbilities[.con] = 1
+        // 10 - 5, then 6 - 5 for four levels.
+        #expect(Sheet.derive(character: character, content: try content()).hitPoints.maximum.total == 9)
+    }
+
+    @Test
+    func darkvisionBonusesStackOnTheBest() throws {
+        var fighter = try exampleFighter()
+        fighter.grants = [try grant(
+            #"{"type": "modifier", "stat": "darkvision", "operation": "add", "amount": "60"}"#,
+        )]
+        #expect(Sheet.derive(character: fighter, content: try content()).darkvision == 180)
+    }
+
+    /// Items recharge while put away, by the amount rolled.
+    @Test
+    func restsRecoverRandomAmounts() throws {
+        let content = try content(entry("wand", #"{"kind": "gear"}"#, grants: """
+        {"type": "resource", "id": "charges", "name": "Charges", "maximum": "7",
+         "recovery": [{"on": "dawn", "amount": "1d6 + 1"}]}
+        """))
+        let charges = PartReference(entry: EntryID(trusted: "wand"), part: try PartID(string: "charges"))
+        var fighter = try exampleFighter()
+        fighter.inventory = [item("wand")]
+        fighter.resourcesUsed[charges] = 7
+        let sheet = Sheet.derive(character: fighter, content: content)
+        #expect(sheet.resources.first { $0.id == charges }?.recovery[0].amount?.string == "1d6 + 1")
+        fighter.inventory[0].isEquipped = false
+        let change = try #require(try CharacterChange(name: "rest", data: Data("""
+        {"kind": "dawn"}
+        """.utf8)))
+        try change.apply(to: &fighter, content: content)
+        #expect((0...5).contains(fighter.resourcesUsed[charges] ?? 0))
+    }
+}

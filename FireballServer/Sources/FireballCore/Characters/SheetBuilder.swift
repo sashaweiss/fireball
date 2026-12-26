@@ -4,6 +4,10 @@ struct SheetBuilder {
     private struct EquippedArmor {
         let name: String
         let armor: Armor
+        /// None if it needs attunement and doesn't have it.
+        let magicBonus: Int
+
+        var armorClass: Int { armor.armorClass + magicBonus }
     }
 
     private let character: PlayerCharacter
@@ -27,7 +31,13 @@ struct SheetBuilder {
         equippedArmor = character.inventory.filter { $0.isEquipped }.compactMap {
             guard let entry = content.entries[$0.item] else { return nil }
             switch entry.details {
-            case .armor(let armor): return EquippedArmor(name: entry.name, armor: armor)
+            case .armor(let armor):
+                let isActive = !armor.item.requiresAttunement || $0.isAttuned
+                return EquippedArmor(
+                    name: entry.name,
+                    armor: armor,
+                    magicBonus: isActive ? armor.magicBonus ?? 0 : 0,
+                )
             default: return nil
             }
         }
@@ -48,7 +58,7 @@ struct SheetBuilder {
             var value = Sheet.Value()
             value.add("Base", character.baseAbilities[ability] ?? 10)
             for increase in active.abilityIncreases where increase.ability == ability {
-                value.add(increase.label, 1)
+                if value.total < increase.maximum { value.add(increase.label, 1) }
             }
             scores[ability] = value
         }
@@ -84,7 +94,7 @@ struct SheetBuilder {
             armorClass: armorClass,
             initiative: modified(abilityValue(.dex), stat: .initiative),
             speed: speed(),
-            darkvision: modified(Sheet.Value(), stat: .darkvision).total,
+            darkvision: modified(Sheet.Value(), stat: .darkvision, order: [.atLeast, .add]).total,
             hitPoints: hitPoints(),
             resistances: resistances(),
             proficiencies: proficiencySummary(),
@@ -147,7 +157,7 @@ struct SheetBuilder {
     }
 
     private func applies(_ condition: Condition?) -> Bool {
-        let wearsArmor = equippedArmor.contains { $0.armor.category != .shield }
+        let wearsArmor = equippedArmor.contains { !$0.armor.category.isShield }
         return switch condition {
         case nil: true
         case .wearingArmor: wearsArmor
@@ -155,7 +165,7 @@ struct SheetBuilder {
         }
     }
 
-    /// The modifiers to a stat that apply now, except those in `operation`.
+    /// The modifiers to a stat that apply now.
     private func modifiers(stat: Stat) -> [(modifier: Modifier, label: String, amount: Int)] {
         active.grants.compactMap { grant, owner in
             guard
@@ -168,21 +178,24 @@ struct SheetBuilder {
         }
     }
 
-    /// Adds bonuses, then raises the total to the highest minimum.
-    private func modified(_ value: Sheet.Value, stat: Stat) -> Sheet.Value {
+    /// Adds bonuses, then raises the total to the highest minimum, unless
+    /// `order` says otherwise.
+    private func modified(
+        _ value: Sheet.Value,
+        stat: Stat,
+        order: [Modifier.Operation] = [.add, .atLeast],
+    ) -> Sheet.Value {
         var value = value
         let modifiers = modifiers(stat: stat)
-        for (modifier, label, amount) in modifiers {
-            switch modifier.operation {
-            case .add: value.add(label, amount)
-            case .atLeast: break
-            }
-        }
-        for (modifier, label, amount) in modifiers {
-            switch modifier.operation {
-            case .add: break
-            case .atLeast:
-                if amount > value.total { value = Sheet.Value(label, amount) }
+        for operation in order {
+            for (modifier, label, amount) in modifiers where modifier.operation == operation {
+                switch operation {
+                case .add:
+                    let room = modifier.maximum.map { max(0, $0 - value.total) } ?? amount
+                    value.add(label, min(amount, room))
+                case .atLeast:
+                    if amount > value.total { value = Sheet.Value(label, amount) }
+                }
             }
         }
         return value
@@ -249,15 +262,20 @@ struct SheetBuilder {
     private func hitPoints() -> Sheet.HitPoints {
         let constitution = modifiers[.con] ?? 0
         var maximum = Sheet.Value()
+        var fromConstitution = 0
         for (index, characterClass) in character.classes.enumerated() {
             let die = hitDie(id: characterClass.id)
             let name = content.entries[characterClass.id]?.name ?? characterClass.id.string
             // The first level gives the most the die can roll, and others
             // the average, rounded up.
             let levels = index == 0 ? characterClass.level - 1 : characterClass.level
-            maximum.add(name, (index == 0 ? die : 0) + levels * (die / 2 + 1))
+            let average = die / 2 + 1
+            maximum.add(name, (index == 0 ? die : 0) + levels * average)
+            // Each level gives at least 1.
+            fromConstitution += levels * max(1 - average, constitution)
+            if index == 0 { fromConstitution += max(1 - die, constitution) }
         }
-        maximum.add("Constitution", constitution * character.level)
+        maximum.add("Constitution", fromConstitution)
         maximum = modified(maximum, stat: .hitPointMaximum)
         if maximum.total < 1 { maximum = Sheet.Value("Minimum", 1) }
         return Sheet.HitPoints(
@@ -314,21 +332,23 @@ struct SheetBuilder {
         let dexterity = modifiers[.dex] ?? 0
         var best = Sheet.Value("Unarmored", 10)
         best.add("Dexterity", dexterity)
+        for isShield in [false, true]
+            where equippedArmor.count(where: { $0.armor.category.isShield == isShield }) > 1
+        {
+            warnings.append("You can only use one \(isShield ? "shield" : "suit of armor") at a time")
+        }
 
         for (name, armor) in equippedArmor.map({ ($0.name, $0.armor) }) {
             if !proficiencies.contains(.armor(armor.category)) {
-                warnings.append(armor.category == .shield
+                warnings.append(armor.category.isShield
                     ? "\(name) gives no AC, because you aren't trained with shields"
                     : "You aren't trained with \(name): Disadvantage on Strength and"
                     + " Dexterity rolls, and you can't cast spells")
             }
         }
         // Worn armor replaces the unarmored calculation, even if it's worse.
-        let worn = equippedArmor.filter { $0.armor.category != .shield }.map { equipped in
-            var value = Sheet.Value(
-                equipped.name,
-                equipped.armor.armorClass + (equipped.armor.magicBonus ?? 0),
-            )
+        let worn = equippedArmor.filter { !$0.armor.category.isShield }.map { equipped in
+            var value = Sheet.Value(equipped.name, equipped.armorClass)
             switch equipped.armor.category {
             case .light: value.add("Dexterity", dexterity)
             case .medium: value.add("Dexterity", min(2, dexterity))
@@ -341,10 +361,10 @@ struct SheetBuilder {
 
         if
             proficiencies.contains(.armor(.shield)),
-            let shield = equippedArmor.filter({ $0.armor.category == .shield })
-                .max(by: { $0.armor.armorClass < $1.armor.armorClass })
+            let shield = equippedArmor.filter({ $0.armor.category.isShield })
+                .max(by: { $0.armorClass < $1.armorClass })
         {
-            best.add(shield.name, shield.armor.armorClass + (shield.armor.magicBonus ?? 0))
+            best.add(shield.name, shield.armorClass)
         }
         return modified(best, stat: .armorClass)
     }
@@ -360,8 +380,10 @@ struct SheetBuilder {
         }
         speed = modified(speed, stat: .speed)
         let strength = scores[.str]?.total ?? 0
-        for equipped in equippedArmor where strength < equipped.armor.strengthRequirement ?? 0 {
-            speed.add("\(equipped.name) (needs Strength)", -10)
+        if let armor = equippedArmor.first(where: {
+            strength < $0.armor.strengthRequirement ?? 0
+        }) {
+            speed.add("\(armor.name) (needs Strength)", -10)
         }
         return speed
     }
@@ -369,10 +391,14 @@ struct SheetBuilder {
     // MARK: - Attacks and actions
 
     private func attacks() -> [Sheet.Attack] {
-        let hasShield = equippedArmor.contains { $0.armor.category == .shield }
+        let hasShield = equippedArmor.contains { $0.armor.category.isShield }
         var attacks: [Sheet.Attack] = []
         var seen: Set<EntryID> = []
-        for item in character.inventory where item.isEquipped && seen.insert(item.item).inserted {
+        // Of two copies, the attuned one counts.
+        let equipped = character.inventory.filter { $0.isEquipped }
+        for item in equipped.filter({ $0.isAttuned }) + equipped.filter({ !$0.isAttuned })
+            where seen.insert(item.item).inserted
+        {
             guard
                 let entry = content.entries[item.item],
                 case .weapon(let weapon) = entry.details
@@ -384,6 +410,7 @@ struct SheetBuilder {
                     choice: nil,
                     characterClass: nil,
                     level: character.level,
+                    depth: 0,
                 )
             let isTwoHanded = weapon.properties.contains(.twoHanded)
             attacks.append(attack(
@@ -439,7 +466,10 @@ struct SheetBuilder {
         bonus = modified(bonus, stat: .weaponDamage(weapon.range))
 
         let reach = weapon.properties.contains(.reach) ? 10 : 5
-        let distance = weapon.distance.map { "\($0.normal)/\($0.long) ft." }
+        // Versatile weapons are only thrown with one hand.
+        let isThrowable = !isTwoHanded || weapon.properties.contains(.twoHanded)
+        let distance = isThrowable
+            ? weapon.distance.map { "\($0.normal)/\($0.long) ft." } : nil
         let range = switch weapon.range {
         case .melee: ["\(reach) ft.", distance].compactMap { $0 }.joined(separator: " or ")
         case .ranged: distance ?? ""
@@ -498,7 +528,7 @@ struct SheetBuilder {
                 recovery: resource.recovery.map {
                     Sheet.Resource.Recovery(
                         on: $0.on,
-                        amount: $0.amount.map { $0.evaluate(context: context).bonus },
+                        amount: $0.amount?.evaluate(context: context),
                     )
                 },
             )
@@ -535,7 +565,7 @@ struct SheetBuilder {
                     Sheet.Action.Save(
                         ability: $0.ability,
                         dc: $0.dc.evaluate(context: context).bonus,
-                        isHalfOnSuccess: $0.damageOnSuccess == .half,
+                        isHalfOnSuccess: $0.isHalfOnSuccess,
                     )
                 },
                 damage: action.damage.map {
@@ -577,7 +607,10 @@ struct SheetBuilder {
     // MARK: - Inventory
 
     private mutating func inventory() -> [Sheet.Item] {
-        character.inventory.map { item in
+        if character.inventory.count(where: { $0.isAttuned }) > 3 {
+            warnings.append("You can only attune to 3 items")
+        }
+        return character.inventory.map { item in
             let entry = content.entries[item.item]
             if entry == nil {
                 warnings.append("Your inventory has missing content: \(item.item.string)")

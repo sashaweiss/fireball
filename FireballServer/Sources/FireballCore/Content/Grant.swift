@@ -56,6 +56,14 @@ enum Grant: Codable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        // Choices' options have grants too, which could otherwise overflow the
+        // stack.
+        guard decoder.codingPath.count < 40 else {
+            throw DecodingError.dataCorrupted(DecodingError.Context(
+                codingPath: decoder.codingPath,
+                debugDescription: "too many nested choices",
+            ))
+        }
         switch try container.decode(Kind.self, forKey: .type) {
         case .modifier:
             self = .modifier(try Modifier(from: decoder))
@@ -119,6 +127,8 @@ struct Modifier: Codable, Equatable, Sendable {
     var stat: Stat
     var operation: Operation
     var amount: Formula
+    /// Adding stops at this total, such as 25 for an ability score.
+    var maximum: Int?
     var condition: Condition?
 }
 
@@ -132,7 +142,7 @@ struct Resource: Codable, Equatable, Sendable {
         }
 
         var on: Trigger
-        /// Nil restores all uses.
+        /// Nil restores all uses. Can have dice.
         var amount: Formula?
     }
 
@@ -171,14 +181,17 @@ struct Action: Codable, Equatable, Sendable {
     }
 
     struct Save: Codable, Equatable, Sendable {
-        enum SuccessEffect: String, Codable, Sendable {
-            case none
-            case half
-        }
-
         var ability: Ability
         var dc: Formula
-        var damageOnSuccess: SuccessEffect
+        /// Whether a success halves the damage, rather than avoiding it.
+        var isHalfOnSuccess: Bool
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            ability = try container.decode(Ability.self, forKey: .ability)
+            dc = try container.decode(Formula.self, forKey: .dc)
+            isHalfOnSuccess = try container.decodeFlag(.isHalfOnSuccess)
+        }
     }
 
     struct Damage: Codable, Equatable, Sendable {
@@ -251,6 +264,8 @@ enum ChoiceSource: Codable, Equatable, Sendable {
     struct AbilityScores: Codable, Equatable, Sendable {
         var abilities: [Ability]
         var maximumEach: Int
+        /// Increases stop at this score: 20, except for Epic Boons.
+        var maximumScore: Int
     }
 
     struct WeaponFilter: Codable, Equatable, Sendable {

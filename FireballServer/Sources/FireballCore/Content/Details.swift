@@ -7,7 +7,7 @@ enum Details: Codable, Equatable, Sendable {
     case subclass(Subclass)
     case species(Species)
     case background
-    case feat
+    case feat(Feat)
     case feature
     case weapon(Weapon)
     case armor(Armor)
@@ -66,7 +66,7 @@ enum Details: Codable, Equatable, Sendable {
         case .subclass: self = .subclass(try Subclass(from: decoder))
         case .species: self = .species(try Species(from: decoder))
         case .background: self = .background
-        case .feat: self = .feat
+        case .feat: self = .feat(try Feat(from: decoder))
         case .feature: self = .feature
         case .weapon: self = .weapon(try Weapon(from: decoder))
         case .armor: self = .armor(try Armor(from: decoder))
@@ -87,7 +87,8 @@ enum Details: Codable, Equatable, Sendable {
         case .armor(let value): try value.encode(to: encoder)
         case .gear(let value): try value.encode(to: encoder)
         case .spell(let value): try value.encode(to: encoder)
-        case .background, .feat, .feature, .rule: break
+        case .feat(let value): try value.encode(to: encoder)
+        case .background, .feature, .rule: break
         }
     }
 }
@@ -120,6 +121,16 @@ struct Species: Codable, Equatable, Sendable {
     var sizes: [Size]
     /// In feet.
     var speed: Int
+}
+
+struct Feat: Codable, Equatable, Sendable {
+    /// Whether it can be taken more than once.
+    var isRepeatable: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        isRepeatable = try container.decodeFlag(.isRepeatable)
+    }
 }
 
 // MARK: - Items

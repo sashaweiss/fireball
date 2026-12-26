@@ -11,6 +11,8 @@ struct ActiveEntry: Sendable {
     let characterClass: EntryID?
     /// The level its grants and scaling go by.
     let level: Int
+    /// How many entries led to this one.
+    let depth: Int
 }
 
 /// Follows grants from the character's species, background, classes, and items
@@ -18,6 +20,8 @@ struct ActiveEntry: Sendable {
 struct ActiveGrants {
     /// Stands for the character's own grants.
     static let ownID = EntryID(trusted: "character")
+    /// How long a chain of entries that grant each other can be.
+    static let maximumDepth = 30
 
     private let character: PlayerCharacter
     private let content: Content
@@ -30,21 +34,24 @@ struct ActiveGrants {
     private(set) var choices: [Sheet.Choice] = []
     /// Weapons whose mastery the character can use.
     private(set) var masteredWeapons: Set<EntryID> = []
-    private(set) var abilityIncreases: [(ability: Ability, label: String)] = []
+    /// Increases of 1.
+    private(set) var abilityIncreases: [(ability: Ability, label: String, maximum: Int)] = []
     private(set) var warnings: [String] = []
 
     init(character: PlayerCharacter, content: Content) {
         self.character = character
         self.content = content
         for id in [character.species, character.background].compactMap({ $0 }) {
-            follow(id: id, source: character.name, choice: nil, characterClass: nil)
+            follow(id: id, source: character.name, choice: nil, characterClass: nil, depth: 0)
         }
-        for characterClass in character.classes {
+        // A feature that several classes give goes by the highest level.
+        for characterClass in character.classes.sorted(by: { $0.level > $1.level }) {
             follow(
                 id: characterClass.id,
                 source: character.name,
                 choice: nil,
                 characterClass: characterClass.id,
+                depth: 0,
             )
         }
         for item in character.inventory where item.isEquipped {
@@ -52,7 +59,7 @@ struct ActiveGrants {
                 continue // Reported with the inventory.
             }
             if entry.details.item?.requiresAttunement == true, !item.isAttuned { continue }
-            follow(id: item.item, source: "Inventory", choice: nil, characterClass: nil)
+            follow(id: item.item, source: "Inventory", choice: nil, characterClass: nil, depth: 0)
         }
         let own = ActiveEntry(
             entry: Entry(id: Self.ownID, name: "Your adjustments", grants: character.grants),
@@ -60,6 +67,7 @@ struct ActiveGrants {
             choice: nil,
             characterClass: nil,
             level: character.level,
+            depth: 0,
         )
         entries.append(own)
         apply(grants: character.grants, owner: own)
@@ -70,19 +78,41 @@ struct ActiveGrants {
         source: String,
         choice: ChoiceKey?,
         characterClass: EntryID?,
+        depth: Int,
     ) {
-        guard visited.insert("\(choice?.string ?? "")>\(id.string)").inserted else { return }
         guard let entry = content.entries[id] else {
             warnings.append("\(source) refers to missing content: \(id.string)")
             return
         }
-        let classLevel = character.classes.first { $0.id == characterClass }?.level
+        // Having something twice does nothing, except for some feats.
+        var occurrence = id.string
+        var isFeat = false
+        var classLevel = character.classes.first { $0.id == characterClass }?.level
+        switch entry.details {
+        case .feat(let feat):
+            isFeat = true
+            if feat.isRepeatable, let choice { occurrence = "\(choice.string)>\(id.string)" }
+        case .spell:
+            // Cantrips go by the character's level.
+            classLevel = nil
+        default:
+            break
+        }
+        guard visited.insert(occurrence).inserted else {
+            if isFeat { warnings.append("\(source): you already have \(entry.name)") }
+            return
+        }
+        guard depth < Self.maximumDepth else {
+            warnings.append("\(entry.name) is granted by too long a chain of entries")
+            return
+        }
         let active = ActiveEntry(
             entry: entry,
             source: source,
             choice: choice,
             characterClass: characterClass,
             level: classLevel ?? character.level,
+            depth: depth,
         )
         entries.append(active)
         apply(grants: entry.grants, owner: active)
@@ -99,6 +129,7 @@ struct ActiveGrants {
                     source: owner.entry.name,
                     choice: owner.choice,
                     characterClass: owner.characterClass,
+                    depth: owner.depth + 1,
                 )
             case .choice(let choice):
                 resolve(choice: choice, owner: owner)
@@ -170,13 +201,14 @@ struct ActiveGrants {
                     source: owner.entry.name,
                     choice: key,
                     characterClass: owner.characterClass,
+                    depth: owner.depth + 1,
                 )
             case .proficiencies:
                 guard let proficiency = try? Proficiency(string: value) else { continue }
                 grants.append((.proficiency(proficiency), owner))
-            case .abilityScores:
+            case .abilityScores(let scores):
                 guard let ability = Ability(rawValue: value) else { continue }
-                abilityIncreases.append((ability, owner.entry.name))
+                abilityIncreases.append((ability, owner.entry.name, scores.maximumScore))
             case .weaponMasteries:
                 guard let id = try? EntryID(string: value) else { continue }
                 masteredWeapons.insert(id)

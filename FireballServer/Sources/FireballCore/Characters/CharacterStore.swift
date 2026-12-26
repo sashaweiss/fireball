@@ -74,7 +74,12 @@ actor CharacterStore {
     }
 
     private func read(file: URL) throws -> PlayerCharacter {
-        try StrictJSON.read(PlayerCharacter.self, data: Data(contentsOf: file))
+        let character = try PlayerCharacter.read(data: Data(contentsOf: file))
+        // Otherwise, a copied file's changes would go to the original.
+        guard file.lastPathComponent == self.file(id: character.id).lastPathComponent else {
+            throw ParseError("the ID inside doesn't match the file's name")
+        }
+        return character
     }
 
     private func write(_ character: PlayerCharacter) throws {

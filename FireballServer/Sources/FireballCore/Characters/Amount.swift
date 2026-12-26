@@ -9,15 +9,22 @@ struct Amount: Encodable, Equatable, Sendable {
         let sides: Int
     }
 
+    /// Keeps extreme homebrew from overflowing.
+    private static let limits = -1_000_000_000...1_000_000_000
+
     var dice: [Dice] = []
     var bonus = 0
 
+    private static func clamp(_ number: Int) -> Int {
+        min(max(number, limits.lowerBound), limits.upperBound)
+    }
+
     static func +(left: Amount, right: Amount) -> Amount {
         var sum = left
-        sum.bonus += right.bonus
+        sum.bonus = clamp(left.bonus + right.bonus)
         for dice in right.dice {
             if let index = sum.dice.firstIndex(where: { $0.sides == dice.sides }) {
-                sum.dice[index].count += dice.count
+                sum.dice[index].count = clamp(sum.dice[index].count + dice.count)
             } else {
                 sum.dice.append(dice)
             }
@@ -29,9 +36,18 @@ struct Amount: Encodable, Equatable, Sendable {
     static func *(factor: Int, amount: Amount) -> Amount {
         guard factor != 0 else { return Amount() }
         return Amount(
-            dice: amount.dice.map { Dice(count: factor * $0.count, sides: $0.sides) },
-            bonus: factor * amount.bonus,
+            dice: amount.dice.map { Dice(count: clamp(factor * $0.count), sides: $0.sides) },
+            bonus: clamp(factor * amount.bonus),
         )
+    }
+
+    func roll() -> Int {
+        dice.reduce(bonus) { total, dice in
+            // Far more dice than the rules ever use.
+            let count = min(abs(dice.count), 1000)
+            let sum = (0..<count).reduce(0) { sum, _ in sum + Int.random(in: 1...dice.sides) }
+            return total + (dice.count < 0 ? -sum : sum)
+        }
     }
 
     var string: String {

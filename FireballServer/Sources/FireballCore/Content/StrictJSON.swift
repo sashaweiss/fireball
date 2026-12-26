@@ -20,8 +20,8 @@ protocol VersionedFile: Codable {
     var schemaVersion: Int { get }
 }
 
-/// Reads JSON without ignoring anything in it, so that a typo is an error and
-/// saving a file again never loses data. Throws `ContentError`s.
+/// Reads JSON without ignoring any fields, so that a typo is an error and saving
+/// a file again never loses data. Throws `ContentError`s.
 enum StrictJSON {
     private struct Version: Decodable {
         let schemaVersion: Int
@@ -112,6 +112,13 @@ enum StrictJSON {
             return zip(written, kept).enumerated().flatMap { index, pair in
                 unknownFields(written: pair.0, kept: pair.1, path: "\(path)[\(index)]")
             }
+        }
+        // UUIDs are saved in uppercase.
+        if
+            let written = (written as? String).flatMap({ UUID(uuidString: $0) }),
+            written == (kept as? String).flatMap({ UUID(uuidString: $0) })
+        {
+            return []
         }
         guard (written as? NSObject) == (kept as? NSObject) else {
             return [ContentIssue(path: path, message: "can't be saved as written")]

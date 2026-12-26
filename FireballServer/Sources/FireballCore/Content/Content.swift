@@ -2,7 +2,7 @@ import Foundation
 
 /// All loaded rules content.
 struct Content: Sendable {
-    /// The SRD, then homebrew by name. Doesn't include edits.
+    /// The SRD, then homebrew. Doesn't include edits.
     let packs: [Pack]
     /// Every pack's entries, with edits applied.
     let entries: [EntryID: Entry]
@@ -19,68 +19,67 @@ struct Content: Sendable {
     ) {
         var problems = problems
         var packs = [srd]
-        var pending = homebrew.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+        var pending = homebrew
 
         // Packs can refer to each other, so check each against all the others,
         // until those left are all valid.
         while true {
-            var rejected: [ContentProblem] = []
-            var accepted: [Pack] = []
-            var seen: Set<String> = [srd.id]
-            for (index, pack) in pending.enumerated() {
-                guard seen.insert(pack.id).inserted else {
-                    rejected.append(ContentProblem(source: pack.name, issues: [
-                        ContentIssue(path: "id", message: "another pack has the same ID"),
-                    ]))
-                    continue
-                }
-                // Earlier packs win when IDs collide.
-                let others = [srd] + pending.enumerated()
-                    .filter { $0.offset != index }
-                    .map { $0.element }
-                let earlier = [srd] + pending[..<index]
-                let taken = Set(earlier.flatMap { $0.entries.map { $0.id } })
-                var known = Self.index(packs: others)
-                for entry in pack.entries where !taken.contains(entry.id) {
-                    known[entry.id] = nil
-                }
-                let issues = ContentValidator.issues(pack: pack, otherEntries: known)
-                if issues.isEmpty {
-                    accepted.append(pack)
-                } else {
-                    rejected.append(ContentProblem(source: pack.name, issues: issues))
-                }
+            let rejected = Self.invalid(packs: pending, srd: srd)
+                ?? Self.firstClash(packs: pending).map { [$0] }
+            guard let rejected else { break }
+            for (index, issues) in rejected {
+                problems.append(ContentProblem(source: pending[index].name, issues: issues))
             }
-            problems += rejected
-            pending = accepted
-            if rejected.isEmpty { break }
+            let indices = Set(rejected.map { $0.index })
+            pending = pending.enumerated().filter { !indices.contains($0.offset) }
+                .map { $0.element }
         }
         packs += pending
-        var entries = Self.index(packs: packs)
 
+        let unedited = Self.index(packs: packs)
         var applied: [EntryID: ContentEdit] = [:]
         for edit in edits {
-            guard let current = entries[edit.id], applied[edit.id] == nil else {
-                problems.append(ContentProblem(source: "Edit to \(edit.entry.name)", issues: [
-                    ContentIssue(path: "id", message: "nothing to edit, or edited twice"),
-                ]))
-                continue
+            var issues: [ContentIssue] = []
+            if unedited[edit.id]?.details.kind != edit.entry.details.kind {
+                issues.append(ContentIssue(path: "original.id", message: "nothing to edit"))
             }
-            var others = entries
-            others[edit.id] = nil
-            var issues = ContentValidator.issues(entry: edit.entry, otherEntries: others)
-            if edit.entry.details.kind != current.details.kind {
-                issues.append(ContentIssue(path: "details.kind", message: "can't change"))
+            if edit.entry.id != edit.id {
+                issues.append(ContentIssue(path: "entry.id", message: "can't change"))
             }
-            guard issues.isEmpty else {
-                problems.append(
-                    ContentProblem(source: "Edit to \(edit.entry.name)", issues: issues),
-                )
-                continue
+            if issues.isEmpty {
+                applied[edit.id] = edit
+            } else {
+                problems.append(ContentProblem(edit: edit, issues: issues))
             }
-            entries[edit.id] = edit.entry
-            applied[edit.id] = edit
         }
+        // Edits can refer to each other too, and break entries that aren't
+        // edited.
+        while !applied.isEmpty {
+            let issues = Self.issues(entries: unedited, edits: applied)
+            guard !issues.isEmpty else { break }
+            let culprits = applied.keys.filter { issues[$0] != nil }
+            let rejected = culprits.isEmpty
+                ? applied.keys.filter { id in
+                    var others = applied
+                    others[id] = nil
+                    return Self.issues(entries: unedited, edits: others).count < issues.count
+                }
+                : culprits
+            // None is to blame alone, so none can be trusted.
+            for id in rejected.isEmpty ? Array(applied.keys) : rejected {
+                guard let edit = applied.removeValue(forKey: id) else { continue }
+                problems.append(ContentProblem(
+                    edit: edit,
+                    issues: issues[id] ?? issues.sorted { $0.key.string < $1.key.string }
+                        .flatMap { id, issues in
+                            issues.map {
+                                ContentIssue(path: "\(id.string) \($0.path)", message: $0.message)
+                            }
+                        },
+                ))
+            }
+        }
+        let entries = unedited.merging(applied.mapValues { $0.entry }) { _, edited in edited }
 
         self.packs = packs
         self.entries = entries
@@ -101,6 +100,59 @@ struct Content: Sendable {
         edits[id].map { $0.original != original(id: id) } ?? false
     }
 
+    // MARK: - Checks
+
+    private typealias Rejection = (index: Int, issues: [ContentIssue])
+
+    /// Packs with issues of their own, or nil if there are none.
+    private static func invalid(packs: [Pack], srd: Pack) -> [Rejection]? {
+        let bundled = index(packs: [srd])
+        let rejected = packs.enumerated().compactMap { index, pack -> Rejection? in
+            var others = Self.index(packs: packs.enumerated()
+                .filter { $0.offset != index }
+                .map { $0.element })
+            for entry in pack.entries { others[entry.id] = nil }
+            let known = others.merging(bundled) { _, bundled in bundled }
+            var issues = ContentValidator.issues(pack: pack, otherEntries: known)
+            if pack.id == srd.id {
+                issues.append(ContentIssue(path: "id", message: "'\(pack.id)' is reserved"))
+            }
+            return issues.isEmpty ? nil : (index, issues)
+        }
+        return rejected.isEmpty ? nil : rejected
+    }
+
+    /// The first pack that reuses an ID from an earlier one.
+    private static func firstClash(packs: [Pack]) -> Rejection? {
+        var packNames: [String: String] = [:]
+        var entryPacks: [EntryID: String] = [:]
+        for (index, pack) in packs.enumerated() {
+            var issues: [ContentIssue] = []
+            if let other = packNames.updateValue(pack.name, forKey: pack.id) {
+                issues.append(ContentIssue(path: "id", message: "'\(other)' has the same ID"))
+            }
+            for (index, entry) in pack.entries.enumerated() {
+                if let other = entryPacks.updateValue(pack.name, forKey: entry.id) {
+                    issues.append(ContentIssue(
+                        path: "entries[\(index)].id",
+                        message: "'\(entry.id.string)' is already used by '\(other)'",
+                    ))
+                }
+            }
+            if !issues.isEmpty { return (index, issues) }
+        }
+        return nil
+    }
+
+    private static func issues(
+        entries: [EntryID: Entry],
+        edits: [EntryID: ContentEdit],
+    ) -> [EntryID: [ContentIssue]] {
+        ContentValidator.issues(
+            entries: entries.merging(edits.mapValues { $0.entry }) { _, edited in edited },
+        )
+    }
+
     private static func index(packs: [Pack]) -> [EntryID: Entry] {
         Dictionary(
             packs.flatMap { $0.entries }.map { ($0.id, $0) },
@@ -113,20 +165,32 @@ struct Content: Sendable {
 struct ContentProblem: Codable, Equatable, Sendable {
     let source: String
     let issues: [ContentIssue]
+
+    init(source: String, issues: [ContentIssue]) {
+        self.source = source
+        self.issues = issues
+    }
+
+    init(edit: ContentEdit, issues: [ContentIssue]) {
+        self.init(source: "Edit to \(edit.original.name)", issues: issues)
+    }
 }
 
-/// A replacement for a bundled entry.
-struct ContentEdit: Codable, Equatable, Sendable {
+/// A replacement for a bundled entry. Kept in its own file, so reverting one is
+/// deleting it.
+struct ContentEdit: VersionedFile, Equatable, Sendable {
+    static let currentSchemaVersion = 1
+
+    let schemaVersion: Int
     /// The entry as it was when edited, to notice when an update changes it.
     let original: Entry
     var entry: Entry
 
+    init(original: Entry, entry: Entry) {
+        schemaVersion = Self.currentSchemaVersion
+        self.original = original
+        self.entry = entry
+    }
+
     var id: EntryID { original.id }
-}
-
-struct ContentEdits: VersionedFile, Sendable {
-    static let currentSchemaVersion = 1
-
-    let schemaVersion: Int
-    var edits: [ContentEdit]
 }
