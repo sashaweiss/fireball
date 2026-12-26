@@ -23,6 +23,22 @@ struct EntryID: StringCodable {
         }
         self.string = string
     }
+
+    /// Nil for homebrew.
+    var pack: String? {
+        string.contains(":") ? string.split(separator: ":").first.map { String($0) } : nil
+    }
+
+    /// For content that's missing: "Staff of Flowers" for
+    /// `xge:magic-item/staff-of-flowers`.
+    var nameFromID: String {
+        guard pack != nil, let slug = string.split(separator: "/").last else {
+            return "Missing homebrew"
+        }
+        return slug.split(separator: "-").enumerated().map { index, word in
+            index > 0 && ["and", "of", "the"].contains(word) ? String(word) : word.capitalized
+        }.joined(separator: " ")
+    }
 }
 
 /// Identifies a part of an entry: a resource, action, choice, option, or

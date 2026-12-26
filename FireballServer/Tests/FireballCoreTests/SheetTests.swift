@@ -162,7 +162,7 @@ struct SheetTests {
         let sheet = try sheet {
             $0.answers = [
                 try! ChoiceKey(string: "srd:background/acolyte#languages"): ["language.Elvish", "x"],
-                try! ChoiceKey(string: "srd:feature/fighter-fighting-style#picks"): ["srd:feature/gone"],
+                try! ChoiceKey(string: "srd:feature/fighter-fighting-style#picks"): ["srd:feature/second-wind"],
                 try! ChoiceKey(string: "srd:class/fighter#skills"): [
                     "skill.history",
                     "skill.athletics",
@@ -200,8 +200,35 @@ struct SheetTests {
                 isAttuned: false,
             )
         }
-        #expect(sheet.race?.name == "gone")
-        #expect(sheet.warnings.count == 2)
+        #expect(sheet.race?.name == "Missing homebrew")
+        #expect(sheet.isMissingContent && sheet.warnings.count == 1)
+        #expect(sheet.warnings[0].contains("2 homebrew entries"))
+    }
+
+    @Test
+    func keepsPicksOfMissingContent() throws {
+        let key = try ChoiceKey(string: "srd:feature/wizard-spellcasting#spellbook")
+        let saved = [
+            "xge:spell/wall-of-light",
+            "srd:spell/shield",
+            // Doesn't fit, but maybe because of what's missing.
+            "srd:spell/cure-wounds",
+        ]
+        let wizard = try sheet {
+            $0.classes = [.init(id: id("srd:class/wizard"), level: 3)]
+            $0.race = id("mpmm:race/bugbear")
+            $0.answers = [key: saved]
+        }
+        let choice = try #require(wizard.choices.first { $0.id == key })
+        #expect(choice.answer == Array(saved.prefix(2)))
+        #expect(choice.unusedPicks == ["srd:spell/cure-wounds"])
+        #expect(choice.options.contains {
+            $0 == .init(value: saved[0], name: "Wall of Light (missing)")
+        })
+        #expect(wizard.race?.name == "Bugbear")
+        #expect(wizard.warnings.count { $0.contains("content you don't have") } == 1)
+        #expect(wizard.warnings[0].contains("Bugbear (MPMM), Wall of Light (XGE)."))
+        #expect(!wizard.warnings.contains { $0.contains("isn't an option") })
     }
 
     // MARK: - Homebrew

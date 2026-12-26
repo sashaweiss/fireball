@@ -193,6 +193,7 @@ struct SheetBuilder {
             copper: character.copper,
             choices: active.choices,
             notes: character.notes,
+            isMissingContent: !active.missing.isEmpty,
             warnings: warnings,
             notices: notices,
         )
@@ -381,14 +382,14 @@ struct SheetBuilder {
     // MARK: - Character
 
     private func reference(id: EntryID?) -> Sheet.Reference? {
-        id.map { Sheet.Reference(id: $0, name: content.entries[$0]?.name ?? $0.string) }
+        id.map { Sheet.Reference(id: $0, name: content.entries[$0]?.name ?? $0.nameFromID) }
     }
 
     private func classes() -> [Sheet.ClassSummary] {
         character.classes.map {
             Sheet.ClassSummary(
                 id: $0.id,
-                name: content.entries[$0.id]?.name ?? $0.id.string,
+                name: content.entries[$0.id]?.name ?? $0.id.nameFromID,
                 level: $0.level,
                 hitDie: hitDie(id: $0.id),
                 hitDiceUsed: min($0.level, character.hitDiceUsed[$0.id] ?? 0),
@@ -474,7 +475,7 @@ struct SheetBuilder {
         var fromConstitution = 0
         for (index, characterClass) in character.classes.enumerated() {
             let die = hitDie(id: characterClass.id)
-            let name = content.entries[characterClass.id]?.name ?? characterClass.id.string
+            let name = content.entries[characterClass.id]?.name ?? characterClass.id.nameFromID
             // The first level gives the most the die can roll, and others
             // the average, rounded up.
             let levels = index == 0 ? characterClass.level - 1 : characterClass.level
@@ -1199,15 +1200,12 @@ struct SheetBuilder {
         return character.inventory.map { item in
             let carried = CarriedItem(item: item, content: content)
             let entry = carried?.entry
-            if entry == nil {
-                warnings.append("Your inventory has missing content: \(item.item.string)")
-            }
             let details = carried?.details.item
             return Sheet.Item(
                 id: item.id,
                 entry: item.item,
                 base: item.base,
-                name: carried?.name ?? item.item.string,
+                name: carried?.name ?? item.item.nameFromID,
                 text: entry?.text ?? "",
                 kind: carried?.details.kind,
                 quantity: item.quantity,

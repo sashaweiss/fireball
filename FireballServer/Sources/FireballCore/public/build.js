@@ -71,8 +71,8 @@ export async function buildPage(id) {
   // MARK: Basics
 
   // A button that shows an entry's name, and picks another.
-  function entryButton(label, value, kind, onPick) {
-    const name = value ? catalog.name(value) : "Choose…";
+  function entryButton(label, entry, kind, onPick) {
+    const name = entry?.name ?? "Choose…";
     return h("button", {
       type: "button", class: "picker", "data-key": label, "aria-label": `${label}: ${name}`,
       onclick: () => pick(label, { choices: catalog.choices({ source: "entries", kinds: [kind] }), onPick: (x) => onPick(x.value) }),
@@ -91,8 +91,8 @@ export async function buildPage(id) {
     return panel("Basics", h("div", { class: "form" },
       h("div", { class: "fields" },
         h("div", { class: "field" }, h("label", { for: "build-name" }, "Name"), name),
-        field("Race", entryButton("Race", character.race, "race", (race) => changeProfile({ race })), character.race),
-        field("Background", entryButton("Background", character.background, "background", (background) => changeProfile({ background })), character.background)),
+        field("Race", entryButton("Race", sheet.race, "race", (race) => changeProfile({ race })), character.race),
+        field("Background", entryButton("Background", sheet.background, "background", (background) => changeProfile({ background })), character.background)),
       h("h3", {}, "Classes"),
       h("ul", { class: "plain-list" }, character.classes.map((x, index) => classRow(x, index))),
       h("button", { type: "button", "data-key": "add-class", onclick: addClass }, character.classes.length ? "Add another class" : "Choose a class")));
@@ -101,7 +101,7 @@ export async function buildPage(id) {
   const setClasses = (update) => changeProfile(() => ({ classes: update(character.classes) }));
 
   function classRow(characterClass, index) {
-    const name = catalog.name(characterClass.id);
+    const { name } = sheet.classes.find((x) => x.id === characterClass.id);
     const setLevel = (level) => setClasses((classes) => classes.map((x) => (x.id === characterClass.id ? { ...x, level } : x)));
     return h("li", { class: "row" },
       h("span", { class: "grow" }, name, " ", info(characterClass.id), index === 0 && character.classes.length > 1 && h("span", { class: "muted small" }, " started here")),
@@ -184,10 +184,13 @@ export async function buildPage(id) {
 
   // MARK: Choices
 
+  // Picks can seem not to fit because of missing content, so those are kept.
+  const hasOldPicks = (item) => item.unusedPicks.length > 0 && !sheet.isMissingContent;
+
   function choices() {
     const all = sheet.choices.filter((x) => x.count > 0 && !x.increase);
     const unplaced = sheet.choices.some((x) => x.increase && !x.answer.length);
-    const isOpen = (x) => x.hasOldPicks || (!x.isOptional && x.answer.length < x.count);
+    const isOpen = (x) => hasOldPicks(x) || (!x.isOptional && x.answer.length < x.count);
     const open = all.filter((x) => isOpen(x));
     const optional = all.filter((x) => x.isOptional && !isOpen(x));
     const done = all.filter((x) => !x.isOptional && !isOpen(x));
@@ -201,14 +204,17 @@ export async function buildPage(id) {
   }
 
   function choice(item) {
-    const answer = (update) => change("answer", () => ({
-      choice: item.id, answer: update(sheet.choices.find((x) => x.id === item.id)?.answer ?? []),
-    }));
+    const answer = (update) => change("answer", () => {
+      const current = sheet.choices.find((x) => x.id === item.id);
+      const picked = update(current?.answer ?? []);
+      const kept = sheet.isMissingContent && item.count > 1 ? current?.unusedPicks ?? [] : [];
+      return { choice: item.id, answer: [...picked, ...kept.filter((x) => item.maximumEach > 1 || !picked.includes(x))] };
+    });
     const progress = h("span", { class: "muted small" }, item.isOptional ? ` ${item.answer.length} picked` : ` ${item.answer.length} of ${item.count}`);
     const element = (control) => h("fieldset", { class: "choice" },
       h("legend", {}, item.name, progress),
       item.source.name !== item.name && h("p", { class: "muted small" }, item.source.name), control,
-      item.hasOldPicks && h("button", {
+      hasOldPicks(item) && h("button", {
         type: "button", "data-key": `old ${item.id}`, "aria-label": `Remove picks that no longer fit ${item.name}`, onclick: () => answer((picked) => picked),
       }, "Remove picks that no longer fit"));
     if (!item.options.length) return element(h("p", { class: "muted small" }, "There's nothing to pick yet."));

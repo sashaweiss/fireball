@@ -61,6 +61,9 @@ struct ActiveGrants {
     /// For races that come in several.
     private(set) var size: Race.Size?
     private(set) var warnings: [String] = []
+    /// Content the character uses that isn't installed, each once.
+    private(set) var missing: [EntryID] = []
+    private var pickWarnings: [String] = []
 
     init(character: PlayerCharacter, content: Content, preliminaries: Preliminaries) {
         self.character = character
@@ -79,9 +82,10 @@ struct ActiveGrants {
             )
         }
         for item in character.inventory {
-            guard let entry = content.entries[item.item] else {
-                continue // Reported with the inventory.
+            for id in [item.item, item.base].compactMap({ $0 }) where content.entries[id] == nil {
+                addMissing(id: id)
             }
+            guard let entry = content.entries[item.item] else { continue }
             let isActive = entry.details.item?.requiresAttunement != true || item.isAttuned
             if item.isEquipped, isActive {
                 follow(id: item.item, source: "Inventory")
@@ -104,6 +108,26 @@ struct ActiveGrants {
         if Set(moved).count < moved.count {
             warnings.append("Each of your race's increases has to go to a different ability")
         }
+        if missing.isEmpty {
+            warnings += pickWarnings
+        } else {
+            // Picks may only seem not to fit because of what's missing.
+            warnings.insert(missingWarning, at: 0)
+        }
+    }
+
+    private mutating func addMissing(id: EntryID) {
+        if !missing.contains(id) { missing.append(id) }
+    }
+
+    private var missingWarning: String {
+        let names = missing.filter { $0.pack != nil }
+            .map { "\($0.nameFromID) (\($0.pack!.uppercased()))" }
+        let homebrew = missing.count - names.count
+        let others = homebrew == 0 ? [] : ["\(homebrew) homebrew \(homebrew == 1 ? "entry" : "entries")"]
+        return "This character uses content you don't have: "
+            + (names + others).joined(separator: ", ")
+            + ". Some numbers and options will be off until it's back. Your picks are kept."
     }
 
     /// Items to drink, read, or throw work without being equipped.
@@ -135,7 +159,7 @@ struct ActiveGrants {
         spellcastingAbility: Ability? = nil,
     ) {
         guard let entry = content.entries[id] else {
-            warnings.append("\(source) refers to missing content: \(id.string)")
+            addMissing(id: id)
             return
         }
         // Having something twice does nothing, except for some feats.
@@ -277,7 +301,7 @@ struct ActiveGrants {
             maximumEach: 1,
             isOptional: false,
             answer: size.map { [$0.rawValue] } ?? [],
-            hasOldPicks: false,
+            unusedPicks: [],
             options: race.sizes.map {
                 Sheet.Choice.Option(value: $0.rawValue, name: $0.rawValue.capitalized)
             },
@@ -297,7 +321,7 @@ struct ActiveGrants {
             maximumEach: 1,
             isOptional: false,
             answer: ability.map { [$0.rawValue] } ?? [],
-            hasOldPicks: false,
+            unusedPicks: [],
             options: Ability.allCases.map {
                 Sheet.Choice.Option(value: $0.rawValue, name: $0.name)
             },
@@ -320,7 +344,12 @@ struct ActiveGrants {
         case .entries, .proficiencies, .expertise, .spellcastingAbility, .options:
             maximumEach = 1
         }
-        let options = options(source: choice.from, owner: owner)
+        let saved = character.answers[key] ?? []
+        let missingPicks = missingPicks(saved: saved, source: choice.from)
+        for id in missingPicks { addMissing(id: id) }
+        let options = options(source: choice.from, owner: owner) + missingPicks.map {
+            Sheet.Choice.Option(value: $0.string, name: "\($0.nameFromID) (missing)")
+        }
         if choice.isOptional, options.isEmpty { return [] }
         let names = Dictionary(
             options.map { ($0.value, $0.name) },
@@ -329,8 +358,9 @@ struct ActiveGrants {
 
         // Answers that no longer fit are kept in the file, but not used.
         var answer: [String] = []
+        var unused: [String] = []
         var problems: [String] = []
-        for value in character.answers[key] ?? [] {
+        for value in saved {
             if names[value] == nil {
                 let name = (try? EntryID(string: value)).flatMap { content.entries[$0]?.name }
                 problems.append("\(name ?? value) isn't an option for \(choice.name)")
@@ -338,13 +368,14 @@ struct ActiveGrants {
                 problems.append("\(names[value] ?? value) is picked too often for \(choice.name)")
             } else if answer.count == count {
                 problems.append("\(choice.name) has more than \(count) \(count == 1 ? "pick" : "picks")")
-                break
             } else {
                 answer.append(value)
+                continue
             }
+            unused.append(value)
         }
         if let problem = problems.first {
-            warnings.append("\(owner.entry.name): " + (problems.count == 1
+            pickWarnings.append("\(owner.entry.name): " + (problems.count == 1
                     ? problem
                     : "some picks for \(choice.name) no longer fit"))
         }
@@ -357,12 +388,26 @@ struct ActiveGrants {
             maximumEach: maximumEach,
             isOptional: choice.isOptional,
             answer: answer,
-            hasOldPicks: !problems.isEmpty,
+            unusedPicks: unused,
             options: options,
             increase: nil,
         ))
-        apply(answer: answer, choice: choice, key: key, owner: owner)
+        let missingValues = Set(missingPicks.map { $0.string })
+        apply(
+            answer: answer.filter { !missingValues.contains($0) },
+            choice: choice,
+            key: key,
+            owner: owner,
+        )
         return answer
+    }
+
+    private func missingPicks(saved: [String], source: ChoiceSource) -> [EntryID] {
+        switch source {
+        case .entries:
+            saved.compactMap { try? EntryID(string: $0) }.filter { content.entries[$0] == nil }
+        case .proficiencies, .expertise, .abilityScores, .spellcastingAbility, .options: []
+        }
     }
 
     private mutating func apply(

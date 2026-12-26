@@ -242,8 +242,8 @@ struct Sheet: Encodable, Sendable {
         /// Whether the player can pick fewer.
         let isOptional: Bool
         let answer: [String]
-        /// Whether there are saved picks that no longer fit.
-        let hasOldPicks: Bool
+        /// Saved picks that don't fit.
+        let unusedPicks: [String]
         let options: [Option]
         /// For where a race's ability score increase goes.
         let increase: Increase?
@@ -298,6 +298,8 @@ struct Sheet: Encodable, Sendable {
     let copper: Int
     let choices: [Choice]
     let notes: String
+    /// Whether the character uses content that isn't installed.
+    let isMissingContent: Bool
     /// Things that need the player's attention.
     let warnings: [String]
     /// Less pressing than warnings, such as a proficiency from two sources.
