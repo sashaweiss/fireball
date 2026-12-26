@@ -78,6 +78,12 @@ enum CharacterChange: Sendable {
         let quantity: Int
     }
 
+    /// Adds items and money together, such as a class's starting equipment.
+    struct AddEquipment: Codable, Sendable {
+        let items: [AddItem]
+        let copper: Int
+    }
+
     struct SetQuantity: Codable, Sendable {
         let item: UUID
         /// Zero removes the item.
@@ -114,6 +120,7 @@ enum CharacterChange: Sendable {
     case setResource(SetResource)
     case rest(Rest)
     case addItem(AddItem)
+    case addEquipment(AddEquipment)
     case setQuantity(SetQuantity)
     case answer(Answer)
     case setGrants(SetGrants)
@@ -133,6 +140,8 @@ enum CharacterChange: Sendable {
         case "resource": self = .setResource(try StrictJSON.decode(SetResource.self, data: data))
         case "rest": self = .rest(try StrictJSON.decode(Rest.self, data: data))
         case "add-item": self = .addItem(try StrictJSON.decode(AddItem.self, data: data))
+        case "add-equipment":
+            self = .addEquipment(try StrictJSON.decode(AddEquipment.self, data: data))
         case "quantity": self = .setQuantity(try StrictJSON.decode(SetQuantity.self, data: data))
         case "answer": self = .answer(try StrictJSON.decode(Answer.self, data: data))
         case "grants": self = .setGrants(try StrictJSON.decode(SetGrants.self, data: data))
@@ -223,6 +232,12 @@ enum CharacterChange: Sendable {
                 isEquipped: false,
                 isAttuned: false,
             ))
+        case .addEquipment(let change):
+            try Self.check(change.copper)
+            for item in change.items {
+                try CharacterChange.addItem(item).apply(to: &character, content: content)
+            }
+            character.copper += change.copper
         case .setQuantity(let change):
             try Self.check(change.quantity)
             let index = try Self.index(item: change.item, character: character)
@@ -239,7 +254,12 @@ enum CharacterChange: Sendable {
                 name: "Your adjustments",
                 grants: change.grants,
             )
+            // Those the character already has might refer to deleted content.
+            let known = change.grants.indices
+                .filter { character.grants.contains(change.grants[$0]) }
+                .map { "grants[\($0)]" }
             let issues = ContentValidator.issues(entry: entry, otherEntries: content.entries)
+                .filter { issue in !known.contains { issue.path.hasPrefix($0) } }
             guard issues.isEmpty else { throw ContentError(issues: issues) }
             character.grants = change.grants
         case .profile(let change):

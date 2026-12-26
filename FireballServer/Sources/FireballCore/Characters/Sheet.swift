@@ -224,6 +224,8 @@ struct Sheet: Encodable, Sendable {
         let isEquipped: Bool
         let requiresAttunement: Bool
         let isAttuned: Bool
+        /// Whether equipping it does anything.
+        let canEquip: Bool
     }
 
     struct Choice: Encodable, Sendable {

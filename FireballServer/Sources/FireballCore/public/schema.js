@@ -1,6 +1,6 @@
 // Describes the content format, for `form.js` to build forms from. Each field
 // has a `key` in the JSON, a `label`, and a type. A field is hidden if `when`
-// says so, unless it already has a value.
+// says so, unless it already has a value. False and empty lists don't count.
 
 export const capitalize = (text) => text && text[0].toUpperCase() + text.slice(1);
 // "bonusAction" to "Bonus action".
@@ -357,7 +357,7 @@ const details = {
   ],
   subclass: [field("class", "Class", entry("class")), spellcasting],
   species: [
-    field("sizes", "Sizes", checks(options("small", "medium")), { initial: ["medium"], hint: "The player picks if there are several" }),
+    field("sizes", "Sizes", checks(options("small", "medium")), { initial: ["medium"], hint: "For reference: the sheet doesn't use it yet" }),
     field("speed", "Speed in feet", integer, { initial: 30 }),
   ],
   background: [startingEquipment],

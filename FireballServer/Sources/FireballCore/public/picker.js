@@ -95,7 +95,7 @@ export function pick(title, { from, choices, onPick }) {
     };
     search.addEventListener("input", render);
     search.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && shown.length) choose(shown[0]);
+      if (event.key === "Enter" && search.value.trim() && shown.length) choose(shown[0]);
     });
     render();
     return [search, results, count];

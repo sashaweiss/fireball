@@ -469,7 +469,6 @@ export async function sheetPage(id) {
   // MARK: Inventory, features, and notes
 
   function inventory() {
-    const canEquip = (item) => item.kind === "weapon" || item.kind === "armor" || item.requiresAttunement || item.isEquipped;
     return section("Inventory", "inventory",
       sheet.inventory.length
         ? h("ul", {}, sheet.inventory.map((item) => h("li", { class: "row" },
@@ -481,7 +480,7 @@ export async function sheetPage(id) {
             type: "checkbox", checked: item.isAttuned, "data-key": `attune-${item.id}`, "aria-label": `Attune ${item.name}`,
             onchange: (event) => toggle(event, "attune", { item: item.id, isAttuned: event.target.checked }),
           }), "Attuned"),
-          (canEquip(item)) && h("label", {}, h("input", {
+          item.canEquip && h("label", {}, h("input", {
             type: "checkbox", checked: item.isEquipped, "data-key": `equip-${item.id}`, "aria-label": `Equip ${item.name}`,
             onchange: (event) => toggle(event, "equip", { item: item.id, isEquipped: event.target.checked }),
           }), "Equipped"))))

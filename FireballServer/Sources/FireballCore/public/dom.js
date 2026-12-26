@@ -34,21 +34,47 @@ export function showDialog(title, build) {
   return dialog;
 }
 
+// Buttons replaced between a press and its release would miss the click.
+let isPressed = false;
+let waiting;
+export function watchPresses() {
+  document.addEventListener("pointerdown", () => { isPressed = true; }, true);
+  for (const name of ["pointerup", "pointercancel"]) {
+    document.addEventListener(name, () => setTimeout(() => {
+      isPressed = false;
+      waiting?.();
+    }), true);
+  }
+}
+
 // Draws a page again, keeping the keyboard's place and what's open. Elements
-// say which they are with `data-key`.
+// say which they are with `data-key`, and what's next if they go away with
+// `data-next`.
 export function redraw(page, children) {
+  waiting = isPressed ? () => redraw(page, children) : undefined;
+  if (isPressed) return;
   const active = document.activeElement;
   const focused = active?.getAttribute?.("data-key");
   const typed = "defaultValue" in (active ?? {}) && active.value !== active.defaultValue ? active.value : undefined;
+  // Number fields don't say what's selected.
+  const selection = active?.type === "text" ? [active.selectionStart, active.selectionEnd] : undefined;
   const open = new Set([...page.querySelectorAll("details[open][data-key]")].map((x) => x.dataset.key));
   page.replaceChildren(...children.filter(Boolean));
   for (const details of page.querySelectorAll("details")) {
     if (open.has(details.dataset.key)) details.open = true;
   }
-  const replacement = focused && page.querySelector(`[data-key="${CSS.escape(focused)}"]`);
+  // Forms are moved instead of being replaced.
+  if (page.contains(active)) {
+    active.focus({ preventScroll: true });
+    return;
+  }
+  const find = (key) => key && page.querySelector(`[data-key="${CSS.escape(key)}"]`);
+  const replacement = find(focused) ?? find(active?.dataset?.next);
   if (!replacement) return;
   replacement.focus();
   if (typed !== undefined && typed !== replacement.value) keepTyping(replacement, typed);
+  if (selection && replacement.type === "text") replacement.setSelectionRange(...selection);
+  else if (typed === undefined && replacement.type === "number") replacement.select();
 }
 
 // Puts back what was being typed. The browser doesn't know that it changed, so

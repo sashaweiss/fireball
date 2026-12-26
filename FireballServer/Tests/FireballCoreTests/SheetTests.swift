@@ -215,7 +215,7 @@ struct SheetTests {
             isAttuned: true,
         )]
         var sheet = Sheet.derive(character: character, content: content)
-        #expect(sheet.warnings.isEmpty)
+        #expect(sheet.warnings == ["Expertise in Athletics needs proficiency in it"])
         // 8 + 4 * 5, plus 1 a level.
         #expect(sheet.hitPoints.maximum.total == 33)
         #expect(parts(sheet.armorClass) == ["Tidal Reserve 15"])

@@ -58,12 +58,32 @@ struct SheetBuilder {
         }
         self.proficiencies = proficiencies
         self.expertise = expertise
+        for proficiency in expertise.subtracting(proficiencies).sorted(by: { $0.name < $1.name }) {
+            warnings.append("Expertise in \(proficiency.name) needs proficiency in it")
+        }
+        for (proficiency, source) in active.chosenProficiencies {
+            let count = active.grants.count {
+                switch $0.grant {
+                case .proficiency(let other): other == proficiency
+                default: false
+                }
+            }
+            if count > 1 {
+                warnings.append("\(source): you already have proficiency in \(proficiency.name)")
+            }
+        }
 
         for ability in Ability.allCases {
             var value = Sheet.Value()
             value.add("Base", character.baseAbilities[ability] ?? 10)
             for increase in active.abilityIncreases where increase.ability == ability {
-                if value.total < increase.maximum { value.add(increase.label, 1) }
+                if value.total < increase.maximum {
+                    value.add(increase.label, 1)
+                } else {
+                    warnings.append(
+                        "\(increase.label): \(ability.name) can't go above \(increase.maximum)",
+                    )
+                }
             }
             scores[ability] = value
         }
@@ -762,7 +782,8 @@ struct SheetBuilder {
                 case .unarmedStrike(let strike) = grant,
                 strike.conditions.allSatisfy({ applies($0) })
             else { continue }
-            damage = strike.damage.evaluate(context: context(owner: owner))
+            let option = strike.damage.evaluate(context: context(owner: owner))
+            if option.average > damage.average { damage = option }
             for option in strike.abilities where modifiers[option] ?? 0 > modifiers[ability] ?? 0 {
                 ability = option
             }
@@ -1121,6 +1142,7 @@ struct SheetBuilder {
                 isEquipped: item.isEquipped,
                 requiresAttunement: details?.requiresAttunement ?? false,
                 isAttuned: item.isAttuned,
+                canEquip: item.isEquipped || carried?.worksWhenEquipped == true,
             )
         }
     }

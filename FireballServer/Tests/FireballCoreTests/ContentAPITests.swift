@@ -174,4 +174,63 @@ struct ContentAPITests {
         #expect(proficiencies.contains { $0["value"] == "tool.Dice" })
         #expect(proficiencies.contains { $0["value"] == "language.Dwarvish" })
     }
+
+    private func change(_ file: String, _ change: (inout [String: Any]) -> Void) throws {
+        let url = directory.url.appendingPathComponent(file)
+        let data = try Data(contentsOf: url)
+        var json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        change(&json)
+        try directory.write(JSONSerialization.data(withJSONObject: json), path: file)
+    }
+
+    @Test
+    func opensAndFixesBrokenEntries() async throws {
+        let missing: [[String: Any]] = [["type": "entry", "entry": "gone"]]
+        let ids = (0..<3).map { _ in UUID().uuidString }
+        for id in ids { _ = try await send("POST", "entries", feature(id: id, grants: [])) }
+        try change("packs/homebrew.json") { pack in
+            pack["entries"] = ids.enumerated().map { index, id in
+                feature(id: id, grants: index < 2 ? missing : [])
+            }
+        }
+        let broken = try await send("GET", "content").body["broken"] as? [[String: Any]]
+        #expect(broken?.compactMap { $0["id"] as? String } == Array(ids[0..<2]))
+        let opened = try await send("GET", "entries/\(ids[0])")
+        #expect(opened.status == 200 && (opened.body["issues"] as? [Any])?.count == 1)
+        #expect(try await send("GET", "entries/\(ids[2])").body["issues"] as? [String] == [])
+        // One at a time.
+        for id in ids[0..<2] {
+            #expect(try await send("PUT", "entries/\(id)", feature(id: id, grants: [])).status == 200)
+        }
+        #expect(try await send("GET", "entries/\(ids[2])").body["issues"] == nil)
+    }
+
+    @Test
+    func opensBrokenEdits() async throws {
+        let id = "srd:feature/second-wind"
+        var edited = try await entry(id)
+        edited["name"] = "Mine"
+        _ = try await send("PUT", "entries/\(id)", edited)
+        let name = try #require(names("edits").first)
+        try change("edits/\(name)") { edit in
+            edited["grants"] = [["type": "entry", "entry": "gone"]]
+            edit["entry"] = edited
+        }
+        let opened = try await send("GET", "entries/\(id)").body
+        #expect((opened["entry"] as? [String: Any])?["name"] as? String == "Mine")
+        #expect((opened["original"] as? [String: Any])?["name"] as? String == "Second Wind")
+        #expect((opened["issues"] as? [Any])?.count == 1)
+    }
+
+    @Test
+    func savesThroughLinks() async throws {
+        _ = try await send("POST", "entries", feature(grants: []))
+        let file = directory.url.appendingPathComponent("packs/homebrew.json")
+        let target = directory.url.appendingPathComponent("elsewhere.json")
+        try FileManager.default.moveItem(at: file, to: target)
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: target)
+        #expect(try await send("POST", "entries", feature(grants: [])).status == 201)
+        let path = try FileManager.default.destinationOfSymbolicLink(atPath: file.path)
+        #expect(path == target.path)
+    }
 }

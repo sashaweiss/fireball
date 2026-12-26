@@ -47,6 +47,7 @@ struct ActiveGrants {
     private(set) var masteredWeapons: Set<EntryID> = []
     /// Increases of 1.
     private(set) var abilityIncreases: [(ability: Ability, label: String, maximum: Int)] = []
+    private(set) var chosenProficiencies: [(proficiency: Proficiency, source: String)] = []
     private(set) var warnings: [String] = []
 
     init(character: PlayerCharacter, content: Content) {
@@ -313,6 +314,7 @@ struct ActiveGrants {
             case .proficiencies:
                 guard let proficiency = try? Proficiency(string: value) else { continue }
                 grants.append((.proficiency(proficiency), owner))
+                chosenProficiencies.append((proficiency, owner.entry.name))
             case .abilityScores(let scores):
                 guard let ability = Ability(rawValue: value) else { continue }
                 abilityIncreases.append((ability, owner.entry.name, scores.maximumScore))

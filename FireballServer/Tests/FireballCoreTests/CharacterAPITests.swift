@@ -220,4 +220,39 @@ struct CharacterAPITests {
         ))
         #expect(String(decoding: response.body, as: UTF8.self).contains(#""current":10"#))
     }
+
+    @Test
+    func addsEquipmentTogether() async throws {
+        let body = #"{"items": [{"item": "srd:weapon/dagger", "quantity": 2}], "copper": 500}"#
+        let before = try await change("profile", #"{"copper": 100}"#)["inventory"] as? [Any]
+        let sheet = try await change("add-equipment", body)
+        #expect(sheet["copper"] as? Int == 600)
+        #expect((sheet["inventory"] as? [Any])?.count == (before?.count ?? 0) + 1)
+        let partly = #"{"items": [{"item": "srd:weapon/dagger", "quantity": 1},"#
+            + #" {"item": "nope", "quantity": 1}], "copper": 5}"#
+        #expect(await rejects("add-equipment", partly))
+    }
+
+    @Test
+    func keepsGrantsThatReferToDeletedContent() async throws {
+        let id = UUID().uuidString
+        let feat = #"{"id": "\#(id)", "name": "Lucky", "text": "", "isFullyAutomated": true,"#
+            + #" "details": {"kind": "feature"}, "grants": []}"#
+        #expect(await send("POST", "entries", feat).status == 201)
+        let grant = #"{"type": "entry", "entry": "\#(id)"}"#
+        _ = try await change("grants", #"{"grants": [\#(grant)]}"#)
+        #expect(await send("DELETE", "entries/\(id)").status == 200)
+        let language = #"{"type": "proficiency", "proficiency": "language.elvish"}"#
+        _ = try await change("grants", #"{"grants": [\#(grant), \#(language)]}"#)
+        #expect(await rejects("grants", #"{"grants": [{"type": "entry", "entry": "other"}]}"#))
+    }
+
+    @Test
+    func gearWithBenefitsCanBeEquipped() async throws {
+        for (item, canEquip) in [("goggles-of-night", true), ("potion-of-healing", false)] {
+            let sheet = try await change("add-item", #"{"item": "srd:magic-item/\#(item)", "quantity": 1}"#)
+            let added = (sheet["inventory"] as? [[String: Any]])?.last
+            #expect(added?["canEquip"] as? Bool == canEquip)
+        }
+    }
 }

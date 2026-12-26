@@ -19,9 +19,19 @@ export async function buildPage(id) {
   const page = h("main", { class: "medium" });
   let [sheet, character, catalog] = await Promise.all([get(`characters/${id}`), get(`characters/${id}/file`), Catalog.load()]);
   let equipment = await startingEquipment();
+  let hasUnsaved = false;
   let adjustments = newAdjustments();
+  window.addEventListener("beforeunload", (event) => { if (hasUnsaved) event.preventDefault(); });
 
-  async function change(name, body) {
+  // One at a time. `body` can be a function, to go by the results of the
+  // changes before it.
+  let queue = Promise.resolve();
+  function change(name, body) {
+    queue = queue.then(() => send(name, typeof body === "function" ? body() : body));
+    return queue;
+  }
+
+  async function send(name, body) {
     try {
       sheet = await post(`characters/${id}/${name}`, body);
       character = await get(`characters/${id}/file`);
@@ -87,11 +97,11 @@ export async function buildPage(id) {
       h("button", { type: "button", "data-key": "add-class", onclick: addClass }, character.classes.length ? "Add another class" : "Choose a class")));
   }
 
-  const setClasses = (classes) => changeProfile({ classes });
+  const setClasses = (update) => changeProfile(() => ({ classes: update(character.classes) }));
 
   function classRow(characterClass, index) {
     const name = catalog.name(characterClass.id);
-    const setLevel = (level) => setClasses(character.classes.map((x, i) => (i === index ? { ...x, level } : x)));
+    const setLevel = (level) => setClasses((classes) => classes.map((x) => (x.id === characterClass.id ? { ...x, level } : x)));
     return h("li", { class: "row" },
       h("span", { class: "grow" }, name, " ", info(characterClass.id), index === 0 && character.classes.length > 1 && h("span", { class: "muted small" }, " started here")),
       h("button", {
@@ -103,14 +113,15 @@ export async function buildPage(id) {
         type: "button", disabled: sheet.level >= 20, "aria-label": `Raise ${name} level`, "data-key": `raise-${characterClass.id}`,
         onclick: () => setLevel(characterClass.level + 1),
       }, "+"),
-      h("button", { type: "button", "aria-label": `Remove ${name}`, onclick: () => setClasses(character.classes.filter((_, i) => i !== index)) }, "Remove"));
+      h("button", { type: "button", "aria-label": `Remove ${name}`, "data-key": `remove-${characterClass.id}`, "data-next": "add-class",
+        onclick: () => setClasses((classes) => classes.filter((x) => x.id !== characterClass.id)) }, "Remove"));
   }
 
   function addClass() {
     const taken = new Set(character.classes.map((x) => x.id));
     pick("Class", {
       choices: catalog.choices({ source: "entries", kinds: ["class"] }).filter((x) => !taken.has(x.value)),
-      onPick: (x) => setClasses([...character.classes, { id: x.value, level: 1 }]),
+      onPick: (x) => setClasses((classes) => [...classes, { id: x.value, level: 1 }]),
     });
   }
 
@@ -120,7 +131,7 @@ export async function buildPage(id) {
     const base = character.baseAbilities;
     const costs = abilities.map((x) => pointCosts[base[x.value]]);
     const cost = costs.includes(undefined) ? undefined : costs.reduce((a, b) => a + b);
-    const set = (value, score) => changeProfile({ baseAbilities: { ...character.baseAbilities, [value]: score } });
+    const set = (value, score) => changeProfile(() => ({ baseAbilities: { ...character.baseAbilities, [value]: score } }));
     return panel("Ability scores",
       h("p", { class: "muted small" }, "Before any increases. The standard array is 15, 14, 13, 12, 10, and 8. ",
         cost === undefined ? "" : `As a point buy, these cost ${cost} of 27.`),
@@ -161,36 +172,43 @@ export async function buildPage(id) {
   }
 
   function choice(item) {
-    const answer = (values) => change("answer", { choice: item.id, answer: values });
+    const answer = (update) => change("answer", () => ({
+      choice: item.id, answer: update(sheet.choices.find((x) => x.id === item.id)?.answer ?? []),
+    }));
     const progress = h("span", { class: "muted small" }, ` ${item.answer.length} of ${item.count}`);
     const element = (control) => h("fieldset", { class: "choice" },
       h("legend", {}, item.name, progress),
       item.source.name !== item.name && h("p", { class: "muted small" }, item.source.name), control);
+    if (!item.options.length) return element(h("p", { class: "muted small" }, "There's nothing to pick yet. You can make something in Content."));
     if (item.maximumEach > 1) return element(counters(item, answer));
     if (item.options.length > listLimit) return element(searchable(item, answer));
+    const clear = item.count === 1 && item.answer.length > 0 && h("button", {
+      type: "button", class: "plain", "aria-label": `Clear ${item.name}`, "data-key": `clear ${item.id}`,
+      "data-next": `${item.id} ${item.answer[0]}`, onclick: () => answer(() => []),
+    }, "Clear");
     return element(h("div", { class: "checks" }, item.options.map(({ value, name }) => {
       const isPicked = item.answer.includes(value);
       return h("span", {}, h("label", {}, h("input", {
         type: item.count === 1 ? "radio" : "checkbox", name: item.id, checked: isPicked, "data-key": `${item.id} ${value}`,
         disabled: !isPicked && item.count > 1 && item.answer.length >= item.count,
-        onchange: () => answer(item.count === 1 ? [value] : isPicked ? item.answer.filter((x) => x !== value) : [...item.answer, value]),
+        onchange: () => answer((picked) => (item.count === 1 ? [value] : isPicked ? picked.filter((x) => x !== value) : [...picked, value])),
       }), name), info(value));
-    })));
+    }), clear));
   }
 
   // For picking the same thing several times.
   function counters(item, answer) {
     return h("div", { class: "checks" }, item.options.map(({ value, name }) => {
       const count = item.answer.filter((x) => x === value).length;
-      const without = () => { const values = [...item.answer]; values.splice(values.indexOf(value), 1); return values; };
+      const without = (picked) => picked.filter((_, index) => index !== picked.indexOf(value));
       return h("span", { class: "row" }, name,
         h("button", {
-          type: "button", disabled: !count, "aria-label": `Less ${name}`, "data-key": `less ${item.id} ${value}`, onclick: () => answer(without()),
+          type: "button", disabled: !count, "aria-label": `Less ${name}`, "data-key": `less ${item.id} ${value}`, onclick: () => answer(without),
         }, "−"),
         `+${count}`,
         h("button", {
           type: "button", disabled: count >= item.maximumEach || item.answer.length >= item.count, "aria-label": `More ${name}`,
-          "data-key": `more ${item.id} ${value}`, onclick: () => answer([...item.answer, value]),
+          "data-key": `more ${item.id} ${value}`, onclick: () => answer((picked) => [...picked, value]),
         }, "+"));
     }));
   }
@@ -203,23 +221,18 @@ export async function buildPage(id) {
       item.answer.map((value) => {
         const name = item.options.find((x) => x.value === value).name;
         return h("span", { class: "chip" }, name, info(value),
-          h("button", { type: "button", class: "plain", "aria-label": `Remove ${name}`, onclick: () => answer(item.answer.filter((x) => x !== value)) }, "✕"));
+          h("button", { type: "button", class: "plain", "aria-label": `Remove ${name}`, "data-key": `remove ${item.id} ${value}`, "data-next": `add ${item.id}`,
+            onclick: () => answer((picked) => picked.filter((x) => x !== value)) }, "✕"));
       }),
       item.answer.length < item.count && h("button", {
         type: "button", "data-key": `add ${item.id}`, "aria-label": `Add to ${item.name}`,
-        onclick: () => pick(item.name, { choices: free, onPick: (x) => answer([...item.answer, x.value]) }),
+        onclick: () => pick(item.name, { choices: free, onPick: (x) => answer((picked) => [...picked, x.value]) }),
       }, "Add…"));
   }
 
   // MARK: Languages and adjustments
 
-  async function setGrants(grants) {
-    const isChanged = await change("grants", { grants });
-    if (isChanged) {
-      adjustments = newAdjustments();
-      render();
-    }
-  }
+  const setGrants = (update) => change("grants", () => ({ grants: update(character.grants) }));
 
   function languages() {
     const known = character.grants.map((x) => languageOf(x)).filter(Boolean);
@@ -229,14 +242,14 @@ export async function buildPage(id) {
       h("p", { class: "muted small" }, "Common and two more, besides any that features give."),
       h("div", { class: "row" },
         known.map((value) => h("span", { class: "chip" }, catalog.name(value), h("button", {
-          type: "button", class: "plain", "aria-label": `Remove ${catalog.name(value)}`,
-          onclick: () => setGrants(character.grants.filter((x) => languageOf(x) !== value)),
+          type: "button", class: "plain", "aria-label": `Remove ${catalog.name(value)}`, "data-key": `remove-${value}`, "data-next": "add-language",
+          onclick: () => setGrants((grants) => grants.filter((x) => languageOf(x) !== value)),
         }, "✕"))),
         h("button", {
           type: "button", "data-key": "add-language", "aria-label": "Add a language",
           onclick: () => pick("Language", {
             from: { source: "languages" }, choices: options,
-            onPick: (x) => setGrants([...character.grants, { type: "proficiency", proficiency: x.value }]),
+            onPick: (x) => setGrants((grants) => [...grants, { type: "proficiency", proficiency: x.value }]),
           }),
         }, "Add…")));
   }
@@ -248,17 +261,24 @@ export async function buildPage(id) {
     const save = h("button", { type: "button", class: "primary", hidden: true, onclick: () => saveAdjustments(value, form) }, "Save adjustments");
     const form = new Form({
       type: adjustmentsType, value, catalog, context: { kind: "character" },
-      onChange: () => { assignIDs(value, { onlyNamed: true }); save.hidden = false; },
+      onChange: ({ isTyping }) => {
+        if (!isTyping) assignIDs(value, { onlyNamed: true });
+        save.hidden = false;
+        hasUnsaved = true;
+      },
     });
     return h("div", {}, form.element, save);
   }
 
   async function saveAdjustments(value, form) {
+    if (!form.checkValidity()) return;
+    await queue;
     assignIDs(value);
     form.showIssues([]);
     try {
       sheet = await post(`characters/${id}/grants`, { grants: [...value.grants, ...character.grants.filter((x) => languageOf(x))] });
       character = await get(`characters/${id}/file`);
+      hasUnsaved = false;
       adjustments = newAdjustments();
       render();
       toast("Saved");
@@ -293,16 +313,17 @@ export async function buildPage(id) {
         h("h3", {}, source.name),
         h("ul", { class: "plain-list" }, source.options.map((x, index) => h("li", { class: "row" },
           h("span", { class: "grow" }, describeOption(x)),
-          h("button", { type: "button", "aria-label": `Take option ${index + 1} from ${source.name}`, onclick: () => take(x) }, "Take this")))),
+          h("button", { type: "button", "aria-label": `Take option ${index + 1} from ${source.name}`, "data-key": `take ${source.name} ${index}`, onclick: () => take(x) }, "Take this")))),
       ]));
   }
 
+  let isTaking = false;
   async function take({ items, copper, note }) {
-    for (const { item, quantity } of items) {
-      if (!await change("add-item", { item, quantity })) return;
-    }
-    if (copper && !await change("profile", { copper: character.copper + copper })) return;
-    toast(note ? `Added. Still to add: ${note}` : "Added to the inventory");
+    if (isTaking) return;
+    isTaking = true;
+    const isTaken = await change("add-equipment", { items, copper });
+    isTaking = false;
+    if (isTaken) toast(note ? `Added. Still to add: ${note}` : "Added to the inventory");
   }
 
   function confirmDelete() {
@@ -311,6 +332,7 @@ export async function buildPage(id) {
       h("button", { type: "button", class: "primary", onclick: async () => {
         try {
           await remove(`characters/${id}`);
+          hasUnsaved = false;
           location.href = "/";
         } catch (error) {
           toast(error.message);

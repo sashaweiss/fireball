@@ -15,12 +15,12 @@ export class Form {
     // List items stay open when the list is drawn again.
     this.opened = new WeakSet();
     this.element = h("div", { class: "form" }, this.object(type, value, ""));
-    this.element.addEventListener("input", () => this.changed());
+    this.element.addEventListener("input", () => this.changed({ isTyping: true }));
     this.element.addEventListener("change", () => this.changed());
   }
 
-  changed() {
-    this.onChange();
+  changed({ isTyping = false } = {}) {
+    this.onChange({ isTyping });
     for (const card of this.element.querySelectorAll("details.card")) card.updateTitle();
   }
 
@@ -53,6 +53,15 @@ export class Form {
     return unplaced;
   }
 
+  // Shows the first field the browser considers wrong, if there is one.
+  checkValidity() {
+    const input = this.element.querySelector(":is(input, select, textarea):invalid");
+    if (!input) return true;
+    for (let parent = input.closest("details"); parent; parent = parent.parentElement.closest("details")) parent.open = true;
+    input.reportValidity();
+    return false;
+  }
+
   // MARK: Objects
 
   object(type, value, path) {
@@ -61,8 +70,9 @@ export class Form {
 
   fields(getFields, value, path) {
     const element = h("div", { class: "fields" });
+    const isSet = (x) => x !== undefined && x !== false && !(Array.isArray(x) && !x.length);
     const render = () => element.replaceChildren(...getFields()
-      .filter((x) => value[x.key] !== undefined || !x.when || x.when(this.context, value))
+      .filter((x) => isSet(value[x.key]) || !x.when || x.when(this.context, value))
       .filter((x) => x.type.is !== "partID")
       .map((x) => this.field(x, value, path ? `${path}.${x.key}` : x.key, () => {
         render();
@@ -360,21 +370,32 @@ export class Form {
     const element = h("div", { class: "items" });
     const save = () => {
       parent[key] = Object.fromEntries(rows.filter((x) => x.level && x.formula).map((x) => [x.level, x.formula]));
+      check();
     };
+    // Rows with problems would be lost.
+    const check = () => [...element.children].forEach((element, index) => {
+      const [level, formula] = element.querySelectorAll("input");
+      const isRepeated = rows.findIndex((x) => Number(x.level) === Number(rows[index].level)) !== index;
+      level.setCustomValidity(!rows[index].level ? "Enter a level" : isRepeated ? "There's already a value for this level" : "");
+      formula.setCustomValidity(rows[index].formula ? "" : "Enter a value, or remove this level");
+    });
     const input = (row, name, properties) => h("input", {
       "aria-label": name, value: row[properties.field], class: properties.class, type: properties.type, min: properties.min, max: properties.max,
       oninput: ({ target }) => { row[properties.field] = target.value.trim(); save(); },
     });
-    const render = () => element.replaceChildren(...rows.map((row) => h("div", { class: "row" },
+    const render = () => {
+      element.replaceChildren(...rows.map((row) => h("div", { class: "row" },
       "From level", input(row, "Level", { field: "level", type: "number", min: 1, max: 20 }),
       input(row, "Value", { field: "formula", type: "text", class: "formula" }),
       h("button", { type: "button", "aria-label": `Remove level ${row.level}`, onclick: () => {
         rows.splice(rows.indexOf(row), 1);
-        save();
         render();
+        save();
         this.changed();
         add.focus();
       } }, "✕"))));
+      check();
+    };
     const add = h("button", { type: "button", onclick: () => {
       const highest = Math.max(0, ...rows.map((x) => Number(x.level)));
       rows.push({ level: String(Math.min(highest + 1, 20)), formula: "" });

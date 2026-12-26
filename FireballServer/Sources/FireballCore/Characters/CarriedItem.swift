@@ -47,4 +47,20 @@ struct CarriedItem {
             details = entry.details
         }
     }
+
+    /// Whether equipping it does anything.
+    var worksWhenEquipped: Bool {
+        switch details {
+        case .weapon, .armor: return true
+        default: break
+        }
+        return entry.details.item?.requiresAttunement == true || entry.grants.contains {
+            // These work from the pack.
+            switch $0.grant {
+            case .action(let action): !action.consumesItem
+            case .effect: false
+            default: true
+            }
+        }
+    }
 }

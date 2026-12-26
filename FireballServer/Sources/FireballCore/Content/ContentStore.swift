@@ -1,5 +1,15 @@
 import Foundation
 
+/// An entry that was read, but can't be used.
+struct RejectedEntry: Sendable {
+    let entry: Entry
+    let pack: String
+    /// What's used instead, if this is an edit.
+    let original: Entry?
+    /// Empty if the problem is elsewhere in its pack.
+    let issues: [ContentIssue]
+}
+
 /// Loads and saves rules content: the bundled SRD, homebrew in `packs/`, and
 /// changes to the SRD in `edits/`.
 actor ContentStore {
@@ -29,6 +39,12 @@ actor ContentStore {
         func pack(entry: EntryID) -> (file: URL, pack: Pack)? {
             packs.first { $0.pack.entries.contains { $0.id == entry } }
         }
+
+        /// Including those in packs that can't be used.
+        var allEntries: [EntryID: Entry] {
+            let read = packs.flatMap { $0.pack.entries }.map { ($0.id, $0) }
+            return content.entries.merging(read) { used, _ in used }
+        }
     }
 
     private let directory: URL
@@ -43,6 +59,34 @@ actor ContentStore {
 
     /// The current content. Reads the files again if any have changed.
     func content() -> Content { load().content }
+
+    func rejected() -> [RejectedEntry] {
+        let loaded = load()
+        guard !loaded.content.problems.isEmpty else { return [] }
+        let all = loaded.allEntries
+        let issues = { (entry: Entry) in
+            ContentValidator.issues(entry: entry, otherEntries: all)
+        }
+        let edits = loaded.edits.map { $0.edit }.compactMap { edit -> RejectedEntry? in
+            guard
+                loaded.content.edits[edit.id] == nil,
+                edit.entry.id == edit.id,
+                let original = loaded.content.original(id: edit.id)
+            else { return nil }
+            return RejectedEntry(
+                entry: edit.entry,
+                pack: Self.srd.name,
+                original: original,
+                issues: issues(edit.entry),
+            )
+        }
+        let homebrew = loaded.packs.flatMap { _, pack in
+            pack.entries.filter { loaded.content.entries[$0.id] == nil }.map {
+                RejectedEntry(entry: $0, pack: pack.name, original: nil, issues: issues($0))
+            }
+        }
+        return edits + homebrew
+    }
 
     private func load() -> Snapshot {
         let packFiles = files(directory: packsDirectory)
@@ -113,7 +157,11 @@ actor ContentStore {
         guard loaded.content.entries[entry.id] == nil else {
             throw ContentError("'\(entry.id.string)' is already used")
         }
-        let file = packsDirectory.appendingPathComponent("homebrew.json")
+        // Some disks ignore case.
+        let file = loaded.files.keys.first {
+            $0.deletingLastPathComponent().lastPathComponent == "packs"
+                && $0.lastPathComponent.lowercased() == "homebrew.json"
+        } ?? packsDirectory.appendingPathComponent("homebrew.json")
         var pack = loaded.packs.first { $0.file == file }?.pack
             ?? Pack(id: UUID().uuidString, name: "Homebrew")
         pack.entries.append(entry)
@@ -124,7 +172,10 @@ actor ContentStore {
     /// bundled.
     func update(_ entry: Entry) throws {
         let loaded = load()
-        guard let current = loaded.content.original(id: entry.id) else { throw Self.notFound }
+        let homebrew = loaded.pack(entry: entry.id)?.pack.entries.first { $0.id == entry.id }
+        guard let current = loaded.content.original(id: entry.id) ?? homebrew else {
+            throw Self.notFound
+        }
         guard current.details.kind == entry.details.kind else {
             throw ContentError("an entry's kind can't change")
         }
@@ -192,10 +243,14 @@ actor ContentStore {
         edits: [ContentEdit],
         loaded: Snapshot,
     ) throws {
+        // Its pack might need several entries fixed, one at a time.
+        let isRepair = entry.map {
+            loaded.content.entries[$0.id] == nil && loaded.allEntries[$0.id] != nil
+        } ?? false
         if let entry {
             let issues = ContentValidator.issues(
                 entry: entry,
-                otherEntries: loaded.content.entries,
+                otherEntries: isRepair ? loaded.allEntries : loaded.content.entries,
             )
             guard issues.isEmpty else { throw ContentError(issues: issues) }
         }
@@ -205,16 +260,17 @@ actor ContentStore {
             edits: edits,
             problems: loaded.problems,
         )
-        let broken = content.problems.filter { !loaded.content.problems.contains($0) }
-        guard broken.isEmpty else {
-            throw ContentError(issues: broken.flatMap { problem in
-                problem.issues.map {
-                    ContentIssue(path: "", message: "this would break \(problem.source): \($0)")
-                }
-            })
+        let known = Set(loaded.content.problems.flatMap { problem in
+            problem.issues.map { "\(problem.source) \($0.message)" }
+        })
+        let broken = content.problems.flatMap { problem in
+            problem.issues.filter { !known.contains("\(problem.source) \($0.message)") }.map {
+                ContentIssue(path: "", message: "this would break \(problem.source): \($0)")
+            }
         }
+        guard broken.isEmpty else { throw ContentError(issues: broken) }
         // The rest of its pack might have problems.
-        guard entry.map({ content.entries[$0.id] == $0 }) ?? true else {
+        guard isRepair || entry.map({ content.entries[$0.id] == $0 }) ?? true else {
             throw ContentError("the pack this belongs to has problems; fix those first")
         }
     }
@@ -230,7 +286,8 @@ actor ContentStore {
             at: file.deletingLastPathComponent(),
             withIntermediateDirectories: true,
         )
-        try StrictJSON.write(value).write(to: file, options: .atomic)
+        // Writing to a link would replace it.
+        try StrictJSON.write(value).write(to: file.resolvingSymlinksInPath(), options: .atomic)
         snapshot = nil
     }
 }

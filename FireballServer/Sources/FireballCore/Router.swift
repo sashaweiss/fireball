@@ -50,6 +50,8 @@ struct EntryResponse: Encodable {
     let isEditOutdated: Bool
     /// What a variant can be a version of.
     let bases: [Sheet.Reference]?
+    /// Set if the entry can't be used, because of these or others in its pack.
+    let issues: [ContentIssue]?
 }
 
 /// What a form needs to show next to the fields that are wrong.
@@ -158,7 +160,10 @@ public struct Router: Sendable {
             }
             return .json(Sheet.derive(character: character, content: content))
         case ("GET", "content", 1):
-            return .json(ContentSummary(content: await content.content()))
+            return .json(ContentSummary(
+                content: await content.content(),
+                rejected: await content.rejected(),
+            ))
         case ("GET", "vocabulary", 1):
             return .json(VocabularySummary(content: await content.content()))
         case ("POST", "entries", 1):
@@ -215,7 +220,22 @@ public struct Router: Sendable {
     }
 
     private func entry(id: String, status: Int = 200) async -> Response {
+        let rejected = await content.rejected().first { $0.entry.id.string == id }
         let content = await content.content()
+        if let rejected {
+            return .json(
+                EntryResponse(
+                    entry: rejected.entry,
+                    pack: rejected.pack,
+                    isHomebrew: rejected.original == nil,
+                    original: rejected.original,
+                    isEditOutdated: false,
+                    bases: nil,
+                    issues: rejected.issues,
+                ),
+                status: status,
+            )
+        }
         guard
             let id = try? EntryID(string: id),
             let entry = content.entries[id],
@@ -237,6 +257,7 @@ public struct Router: Sendable {
                 original: content.edits[id] == nil ? nil : content.original(id: id),
                 isEditOutdated: content.isEditOutdated(id: id),
                 bases: bases,
+                issues: nil,
             ),
             status: status,
         )

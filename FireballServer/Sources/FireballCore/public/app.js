@@ -1,7 +1,7 @@
 import { buildPage } from "./build.js";
 import { charactersPage } from "./characters.js";
 import { contentPage, editPage, newPage } from "./content.js";
-import { h } from "./dom.js";
+import { h, watchPresses } from "./dom.js";
 import { sheetPage } from "./sheet.js";
 import { createTray } from "./tray.js";
 
@@ -30,4 +30,10 @@ async function start() {
   }
 }
 
+// A page the browser kept might be out of date.
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted && location.pathname.startsWith("/characters/")) location.reload();
+});
+
+watchPresses();
 start();

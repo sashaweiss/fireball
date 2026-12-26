@@ -28,8 +28,10 @@ struct ContentSummary: Encodable {
     let attributions: [String]
     let entries: [EntrySummary]
     let problems: [ContentProblem]
+    /// Entries that have problems, which can be opened and fixed.
+    let broken: [Sheet.Reference]
 
-    init(content: Content) {
+    init(content: Content, rejected: [RejectedEntry]) {
         var sources: [EntryID: Set<String>] = [:]
         for entry in content.entries.values {
             switch entry.details {
@@ -75,6 +77,8 @@ struct ContentSummary: Encodable {
         }
         attributions = content.packs.compactMap { $0.attribution }
         problems = content.problems
+        broken = rejected.filter { !$0.issues.isEmpty }
+            .map { Sheet.Reference(id: $0.entry.id, name: $0.entry.name) }
     }
 }
 

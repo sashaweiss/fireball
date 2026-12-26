@@ -10,7 +10,7 @@ const limit = 200;
 
 export async function contentPage() {
   document.title = "Content · Fireball";
-  const { entries, problems, attributions } = await get("content");
+  const { entries, problems, broken, attributions } = await get("content");
   const all = entries.map((x) => ({ ...x, note: describe(x) })).sort((a, b) => a.name.localeCompare(b.name));
   // Kept in the address, so that going back shows the same list.
   const saved = new URLSearchParams(location.search);
@@ -48,7 +48,8 @@ export async function contentPage() {
     h("div", { class: "row" }, h("h1", { class: "grow" }, "Content"), create),
     problems.length > 0 && h("div", { class: "warnings", role: "alert" },
       h("strong", {}, "Some content couldn't be used"),
-      h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, x.issues.map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; "))))),
+      h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, x.issues.map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; ")))),
+      broken.length > 0 && h("p", {}, "To fix: ", broken.map((x, index) => [index > 0 && ", ", h("a", { href: `/content/edit/${x.id}` }, x.name)]))),
     h("div", { class: "row filters" }, search, kind, source),
     h("section", { class: "panel", "aria-label": "Entries" }, count, list),
     attributions.map((x) => h("p", { class: "muted small" }, `${x} Adapted for Fireball.`)));
@@ -85,16 +86,18 @@ function uuid() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
-async function editor({ entry, isNew = false, isHomebrew = true, original, isEditOutdated = false }) {
+async function editor({ entry, isNew = false, isHomebrew = true, original, isEditOutdated = false, issues }) {
   const catalog = await Catalog.load();
   const { kind } = entry.details;
   let saved = JSON.stringify(entry);
+  const loaded = saved;
   document.title = `${entry.name || `New ${kindName(kind).toLowerCase()}`} · Fireball`;
 
   const problems = h("div", { class: "issues" });
   const save = h("button", { type: "submit", class: "primary" }, "Save");
   const form = new Form({
-    type: entryType(kind), value: entry, catalog, context: { kind }, onChange: () => assignIDs(entry, { onlyNamed: true }),
+    type: entryType(kind), value: entry, catalog, context: { kind }, 
+    onChange: ({ isTyping }) => { if (!isTyping) assignIDs(entry, { onlyNamed: true }); },
   });
   const isChanged = () => JSON.stringify(entry) !== saved;
   const warn = (event) => { if (isChanged()) event.preventDefault(); };
@@ -110,6 +113,20 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
 
   const submit = async (event) => {
     event.preventDefault();
+    if (!form.checkValidity()) return;
+    if (!isNew) {
+      // Another tab might have changed it.
+      const current = await get(`entries/${entry.id}`).catch(() => undefined);
+      if (current && JSON.stringify(current.entry) !== loaded) {
+        confirm("Replace the other changes?", `${entry.name} changed after you opened it here. Saving replaces those changes.`, "Replace them", send);
+        return;
+      }
+    }
+    await send();
+  };
+
+  const send = async () => {
+    document.querySelector("dialog[open]")?.close();
     assignIDs(entry);
     problems.replaceChildren();
     form.showIssues([]);
@@ -146,10 +163,19 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
     leave("/content");
   });
 
+  if (issues) {
+    const unplaced = form.showIssues(issues);
+    problems.replaceChildren(...unplaced.map((x) => h("p", { class: "issue" }, [x.path, x.message].filter(Boolean).join(": "))));
+  }
+
   return h("main", { class: "medium" },
     h("h1", {}, isNew ? `New ${kindName(kind).toLowerCase()}` : entry.name),
     h("p", { class: "muted" }, isNew || isHomebrew ? `${kindName(kind)}, homebrew`
       : `${kindName(kind)} from the SRD. Your edits are kept separately, so you can always bring back the original.`),
+    issues && h("p", { class: "warnings", role: "alert" }, original ? "This edit isn't in use, so the original is used instead. " : "This isn't in use. ",
+      issues.length ? "Fix what's marked below." : "Something else in its pack has a problem."),
+    isNew && kind === "class" && entry.name && h("p", { class: "warnings" },
+      "Subclasses belong to one class, so this copy has none yet. Copy those you want too, and change their class to this one."),
     isEditOutdated && h("p", { class: "warnings" }, "An update changed the original after you edited it. Yours is still in use."),
     h("form", { onsubmit: submit, novalidate: true },
       form.element, problems,
