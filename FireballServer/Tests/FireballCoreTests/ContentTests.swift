@@ -30,8 +30,7 @@ struct ContentTests {
         (#""schemaVersion": 1"#, #""schemaVersion": 2"#, "schemaVersion"),
         (#""name": "Defense""#, #""name": " ""#, "entries[4].name"),
         (#""name": "Defense","#, "", "entries[4].name"),
-        (#""id": "srd:rule/sap""#, #""id": "srd:feat/defense""#, "entries[6].id"),
-        (#""mastery": "srd:rule/sap""#, #""mastery": "srd:feat/defense""#, "entries[5].details.mastery"),
+        (#""id": "srd:rule/versatile""#, #""id": "srd:feat/defense""#, "entries[6].id"),
         (#""versatileDamage""#, #""versatileDamgae""#, "entries[5].details.versatileDamgae"),
         (#""hitDie": 10"#, #""hitDie": 0"#, "entries[0].details.hitDie"),
         (#""level": 3"#, #""level": 10"#, "entries[7].details.level"),
@@ -46,7 +45,7 @@ struct ContentTests {
         ("(srd:feat/defense)", "(https://example.com)", "entries[1].text"),
         (
             #""details": { "kind": "rule" },"#,
-            #""details": { "kind": "rule" }, "grants": [{ "type": "entry", "entry": "srd:rule/sap" }],"#,
+            #""details": { "kind": "rule" }, "grants": [{ "type": "entry", "entry": "srd:rule/versatile" }],"#,
             "entries[6].grants",
         ),
     ])

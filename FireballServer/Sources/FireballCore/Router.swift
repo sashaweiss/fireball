@@ -190,14 +190,14 @@ public struct Router: Sendable {
     }
 
     private func summary(character: PlayerCharacter, content: Content) -> CharacterSummary {
-        let species = character.species.flatMap { content.entries[$0]?.name }
+        let race = character.race.flatMap { content.entries[$0]?.name }
         let classes = character.classes.map {
             "\(content.entries[$0.id]?.name ?? $0.id.string) \($0.level)"
         }
         return CharacterSummary(
             id: character.id,
             name: character.name,
-            description: ([species].compactMap { $0 } + [classes.joined(separator: " / ")])
+            description: ([race].compactMap { $0 } + [classes.joined(separator: " / ")])
                 .joined(separator: " "),
         )
     }
@@ -253,7 +253,7 @@ public struct Router: Sendable {
             EntryResponse(
                 entry: entry,
                 pack: pack.name,
-                isHomebrew: pack.id != "srd",
+                isHomebrew: !content.bookIDs.contains(pack.id),
                 original: content.edits[id] == nil ? nil : content.original(id: id),
                 isEditOutdated: content.isEditOutdated(id: id),
                 bases: bases,

@@ -123,7 +123,7 @@ struct CharacterAPITests {
         let gone = try await change("quantity", #"{"item": "\#(item(2))", "quantity": 0}"#)
         #expect((gone["inventory"] as? [Any])?.count == 2)
         #expect(await rejects("quantity", #"{"item": "\#(item(0))", "quantity": -1}"#))
-        #expect(await rejects("add-item", #"{"item": "srd:feat/defense", "quantity": 1}"#))
+        #expect(await rejects("add-item", #"{"item": "srd:feature/defense", "quantity": 1}"#))
         #expect(await rejects("add-item", #"{"item": "srd:armor/shield", "quantity": 0}"#))
     }
 
@@ -131,9 +131,9 @@ struct CharacterAPITests {
 
     @Test
     func damageUsesTemporaryHitPointsFirst() async throws {
-        #expect(hitPoints(try await change("hit-points", #"{"kind": "temporary", "amount": 5}"#)) == [13, 5])
-        #expect(hitPoints(try await change("hit-points", #"{"kind": "damage", "amount": 8}"#)) == [10, 0])
-        #expect(hitPoints(try await change("hit-points", #"{"kind": "healing", "amount": 99}"#)) == [13, 0])
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "temporary", "amount": 5}"#)) == [14, 5])
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "damage", "amount": 8}"#)) == [11, 0])
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "healing", "amount": 99}"#)) == [14, 0])
         #expect(hitPoints(try await change("hit-points", #"{"kind": "damage", "amount": 99}"#)) == [0, 0])
         #expect(hitPoints(try await change("hit-points", #"{"kind": "healing", "amount": 1}"#)) == [1, 0])
         #expect(await rejects("hit-points", #"{"kind": "damage", "amount": -1}"#))
@@ -144,21 +144,20 @@ struct CharacterAPITests {
     func secondWindAndRests() async throws {
         let use = #"{"action": "srd:feature/second-wind#heal", "healing": 4}"#
         _ = try await change("hit-points", #"{"kind": "damage", "amount": 10}"#)
-        #expect(hitPoints(try await change("use", use)) == [7, 0])
-        #expect(used(try await change("use", use), "Second Wind") == 2)
+        #expect(hitPoints(try await change("use", use)) == [8, 0])
         #expect(await rejects("use", use))
 
-        // A Short Rest restores one, and spends Hit Point Dice.
+        // A short rest restores it, and spends Hit Dice.
         let rest = #"{"kind": "short", "hitDice": {"srd:class/fighter": 1}, "healing": 1}"#
         let rested = try await change("rest", rest)
-        #expect(used(rested, "Second Wind") == 1)
-        #expect(hitPoints(rested) == [12, 0])
+        #expect(used(rested, "Second Wind") == 0)
+        #expect(hitPoints(rested) == [9, 0])
         #expect(await rejects("rest", rest))
 
-        // A Long Rest restores everything.
+        // A long rest restores everything.
         let slept = try await change("rest", #"{"kind": "long"}"#)
         #expect(used(slept, "Second Wind") == 0)
-        #expect(hitPoints(slept) == [13, 0])
+        #expect(hitPoints(slept) == [14, 0])
         let classes = slept["classes"] as? [[String: Any]]
         #expect(classes?.first?["hitDiceUsed"] as? Int == 0)
 
@@ -168,12 +167,12 @@ struct CharacterAPITests {
 
     @Test
     func setsResources() async throws {
-        let id = "srd:feature/stonecunning#uses"
-        let sheet = try await change("resource", #"{"resource": "\#(id)", "used": 2}"#)
-        #expect(used(sheet, "Stonecunning") == 2)
-        #expect(await rejects("resource", #"{"resource": "\#(id)", "used": 3}"#))
+        let id = "srd:feature/second-wind#second-wind"
+        let sheet = try await change("resource", #"{"resource": "\#(id)", "used": 1}"#)
+        #expect(used(sheet, "Second Wind") == 1)
+        #expect(await rejects("resource", #"{"resource": "\#(id)", "used": 2}"#))
         #expect(await rejects("resource", #"{"resource": "srd:x#y", "used": 1}"#))
-        #expect(await rejects("use", #"{"action": "srd:feature/stonecunning#sense"}"#))
+        #expect(await rejects("use", #"{"action": "srd:feature/second-wind#heal"}"#))
     }
 
     // MARK: - Choices and profile
@@ -185,7 +184,7 @@ struct CharacterAPITests {
         #expect(sheet["name"] as? String == "Bo" && sheet["level"] as? Int == 4)
         for body in [
             #"{"name": ""}"#,
-            #"{"species": "srd:class/fighter"}"#,
+            #"{"race": "srd:class/fighter"}"#,
             #"{"copper": -1}"#,
             #"{"classes": [{"id": "srd:class/fighter", "level": 21}]}"#,
             #"{"nmae": "x"}"#,
@@ -196,7 +195,7 @@ struct CharacterAPITests {
 
         let cleared = try await change(
             "answer",
-            #"{"choice": "srd:feature/fighter-fighting-style#style", "answer": []}"#,
+            #"{"choice": "srd:feature/fighter-fighting-style#picks", "answer": []}"#,
         )
         #expect(total(cleared, "armorClass") == 18)
     }
@@ -204,7 +203,7 @@ struct CharacterAPITests {
     @Test
     func setsOwnGrants() async throws {
         let grant = #"{"type": "modifier", "stat": "speed.walk", "operation": "add", "amount": "10"}"#
-        #expect(total(try await change("grants", #"{"grants": [\#(grant)]}"#), "speed") == 40)
+        #expect(total(try await change("grants", #"{"grants": [\#(grant)]}"#), "speed") == 35)
         let broken = grant.replacingOccurrences(of: "10", with: "scale(x)")
         #expect(await rejects("grants", #"{"grants": [\#(broken)]}"#))
     }
@@ -218,7 +217,7 @@ struct CharacterAPITests {
             uri: "/api/characters/\(fighter.id)",
             headers: ["host": "localhost"],
         ))
-        #expect(String(decoding: response.body, as: UTF8.self).contains(#""current":10"#))
+        #expect(String(decoding: response.body, as: UTF8.self).contains(#""current":11"#))
     }
 
     @Test

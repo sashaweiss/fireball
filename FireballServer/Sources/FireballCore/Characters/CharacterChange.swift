@@ -102,7 +102,7 @@ enum CharacterChange: Sendable {
     /// Replaces the fields that are present.
     struct Profile: Codable, Sendable {
         let name: String?
-        let species: EntryID?
+        let race: EntryID?
         let background: EntryID?
         let classes: [PlayerCharacter.ClassLevel]?
         let baseAbilities: [Ability: Int]?
@@ -486,7 +486,7 @@ enum CharacterChange: Sendable {
             }
             character.damageTaken = 0
             character.temporaryHitPoints = 0
-            character.hitDiceUsed = [:]
+            recoverHitDice(classes: sheet.classes, character: &character)
             character.spellSlotsUsed = [:]
             character.pactSlotsUsed = 0
             character.activeEffects = []
@@ -515,6 +515,21 @@ enum CharacterChange: Sendable {
         }
     }
 
+    /// Gives back half of the character's Hit Dice, at least one, starting with
+    /// the largest.
+    private static func recoverHitDice(
+        classes: [Sheet.ClassSummary],
+        character: inout PlayerCharacter,
+    ) {
+        var recovered = max(1, character.level / 2)
+        for summary in classes.sorted(by: { $0.hitDie > $1.hitDie }) {
+            let amount = min(recovered, summary.hitDiceUsed)
+            recovered -= amount
+            let used = summary.hitDiceUsed - amount
+            character.hitDiceUsed[summary.id] = used == 0 ? nil : used
+        }
+    }
+
     // MARK: - Profile
 
     private static func update(
@@ -533,9 +548,9 @@ enum CharacterChange: Sendable {
             }
             character.name = name
         }
-        if let species = profile.species {
-            try check(species, kind: .species)
-            character.species = species
+        if let race = profile.race {
+            try check(race, kind: .race)
+            character.race = race
         }
         if let background = profile.background {
             try check(background, kind: .background)

@@ -41,16 +41,16 @@ export class Catalog {
   }
 
   // The choices for a type's `from`. `parts` are those of the entry in a form.
-  choices(from, parts = { resources: [], effects: [] }) {
+  choices(from, parts = { resources: [], effects: [], choices: [] }) {
     switch (from.source) {
       case "entries":
         return this.entries
-          .filter((x) => from.kinds.includes(x.kind) && (!from.tag || x.tags.includes(from.tag)))
+          .filter((x) => from.kinds.includes(x.kind) && (!from.tags?.length || from.tags.some((tag) => x.tags.includes(tag))))
           .map((x) => ({ value: x.id, name: x.name, note: describe(x) }));
       case "parts":
         return [
           ...parts[from.kind].map((x) => ({ value: x.id, name: x.name || "Unnamed", note: "This entry" })),
-          ...this.entries.flatMap((entry) => entry[from.kind].map((x) => ({
+          ...this.entries.flatMap((entry) => (entry[from.kind] ?? []).map((x) => ({
             value: `${entry.id}#${x.id}`, name: x.name, note: entry.name,
           }))),
         ];

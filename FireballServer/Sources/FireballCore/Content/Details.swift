@@ -5,7 +5,8 @@ import Foundation
 enum Details: Codable, Equatable, Sendable {
     case characterClass(CharacterClass)
     case subclass(Subclass)
-    case species(Species)
+    case race(Race)
+    case subrace(Subrace)
     case background(Background)
     case feat(Feat)
     case feature
@@ -19,7 +20,8 @@ enum Details: Codable, Equatable, Sendable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         case characterClass = "class"
         case subclass
-        case species
+        case race
+        case subrace
         case background
         case feat
         case feature
@@ -35,7 +37,8 @@ enum Details: Codable, Equatable, Sendable {
         switch self {
         case .characterClass: .characterClass
         case .subclass: .subclass
-        case .species: .species
+        case .race: .race
+        case .subrace: .subrace
         case .background: .background
         case .feat: .feat
         case .feature: .feature
@@ -55,7 +58,9 @@ enum Details: Codable, Equatable, Sendable {
         case .armor(let armor): armor.item
         case .gear(let item): item
         case .variant(let variant): variant.item
-        case .characterClass, .subclass, .species, .background, .feat, .feature, .spell, .rule: nil
+        case .characterClass, .subclass, .race, .subrace, .background, .feat, .feature, .spell,
+             .rule:
+            nil
         }
     }
 
@@ -75,7 +80,8 @@ enum Details: Codable, Equatable, Sendable {
         switch try container.decode(Kind.self, forKey: .kind) {
         case .characterClass: self = .characterClass(try CharacterClass(from: decoder))
         case .subclass: self = .subclass(try Subclass(from: decoder))
-        case .species: self = .species(try Species(from: decoder))
+        case .race: self = .race(try Race(from: decoder))
+        case .subrace: self = .subrace(try Subrace(from: decoder))
         case .background: self = .background(try Background(from: decoder))
         case .feat: self = .feat(try Feat(from: decoder))
         case .feature: self = .feature
@@ -94,7 +100,8 @@ enum Details: Codable, Equatable, Sendable {
         switch self {
         case .characterClass(let value): try value.encode(to: encoder)
         case .subclass(let value): try value.encode(to: encoder)
-        case .species(let value): try value.encode(to: encoder)
+        case .race(let value): try value.encode(to: encoder)
+        case .subrace(let value): try value.encode(to: encoder)
         case .weapon(let value): try value.encode(to: encoder)
         case .armor(let value): try value.encode(to: encoder)
         case .gear(let value): try value.encode(to: encoder)
@@ -117,8 +124,7 @@ struct CharacterClass: Codable, Equatable, Sendable {
     /// Whether multiclassing needs all of the primary abilities, not just one.
     var needsAllPrimaryAbilities: Bool
     var spellcasting: Spellcasting?
-    /// The player picks one.
-    var startingEquipment: [Equipment]
+    var startingEquipment: [EquipmentChoice]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -135,7 +141,10 @@ struct Spellcasting: Codable, Equatable, Sendable {
     /// How fast spell slots grow with level.
     enum Slots: String, Codable, CaseIterable, Sendable {
         case full
+        /// From level 2.
         case half
+        /// From level 1, as for an Artificer.
+        case halfRoundedUp
         case third
         /// Pact Magic: few slots, all of the highest level.
         case pact
@@ -145,17 +154,39 @@ struct Spellcasting: Codable, Equatable, Sendable {
     var slots: Slots
 }
 
+/// One line of a class's or background's starting equipment, such as "(a) a
+/// rapier or (b) a longsword". The player picks one of the options.
+struct EquipmentChoice: Codable, Equatable, Sendable {
+    var options: [Equipment]
+}
+
 /// Items and money that a character can start with.
 struct Equipment: Codable, Equatable, Sendable {
+    /// Something the player picks, such as "any simple weapon".
+    struct Pick: Codable, Equatable, Sendable {
+        var name: String
+        var quantity: Int
+        var from: ChoiceSource.EntryFilter
+    }
+
     struct Quantity: Codable, Equatable, Sendable {
         var item: EntryID
         var quantity: Int
     }
 
     var items: [Quantity]
+    var picks: [Pick]
     var copper: Int
-    /// Anything the lists can't say, such as "an instrument of your choice".
+    /// Anything the lists can't say.
     var note: String?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        items = try container.decodeList(.items)
+        picks = try container.decodeList(.picks)
+        copper = try container.decodeIfPresent(Int.self, forKey: .copper) ?? 0
+        note = try container.decodeIfPresent(String.self, forKey: .note)
+    }
 }
 
 struct Subclass: Codable, Equatable, Sendable {
@@ -169,8 +200,7 @@ struct Subclass: Codable, Equatable, Sendable {
 }
 
 struct Background: Codable, Equatable, Sendable {
-    /// The player picks one.
-    var startingEquipment: [Equipment]
+    var startingEquipment: [EquipmentChoice]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -178,7 +208,7 @@ struct Background: Codable, Equatable, Sendable {
     }
 }
 
-struct Species: Codable, Equatable, Sendable {
+struct Race: Codable, Equatable, Sendable {
     enum Size: String, Codable, Sendable {
         case small
         case medium
@@ -188,6 +218,11 @@ struct Species: Codable, Equatable, Sendable {
     var sizes: [Size]
     /// In feet.
     var speed: Int
+}
+
+/// Races that have these offer them with a choice.
+struct Subrace: Codable, Equatable, Sendable {
+    let race: EntryID
 }
 
 struct Feat: Codable, Equatable, Sendable {
@@ -261,8 +296,9 @@ struct Weapon: Codable, Equatable, Sendable {
     var properties: [Property]
     /// For ranged and thrown weapons.
     var distance: Distance?
-    /// The rule for this weapon's mastery property.
-    var mastery: EntryID?
+    /// The kind of weapon this is, for proficiency with it by name. Nil if it's
+    /// the same as the entry's name.
+    var baseWeapon: String?
     /// Added to attack and damage rolls with this weapon.
     var magicBonus: Int?
 
@@ -275,7 +311,7 @@ struct Weapon: Codable, Equatable, Sendable {
         versatileDamage = try container.decodeIfPresent(Formula.self, forKey: .versatileDamage)
         properties = try container.decodeList(.properties)
         distance = try container.decodeIfPresent(Distance.self, forKey: .distance)
-        mastery = try container.decodeIfPresent(EntryID.self, forKey: .mastery)
+        baseWeapon = try container.decodeIfPresent(String.self, forKey: .baseWeapon)
         magicBonus = try container.decodeIfPresent(Int.self, forKey: .magicBonus)
     }
 }

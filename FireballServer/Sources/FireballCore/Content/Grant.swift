@@ -39,6 +39,8 @@ struct LeveledGrant: Codable, Equatable, Sendable {
 /// Written as an object with a `type`, alongside the value's own fields.
 enum Grant: Codable, Equatable, Sendable {
     case modifier(Modifier)
+    case abilityIncrease(AbilityIncrease)
+    case spellList(SpellList)
     case proficiency(Proficiency)
     case expertise(Proficiency)
     case resistance(DamageType)
@@ -60,6 +62,8 @@ enum Grant: Codable, Equatable, Sendable {
 
     private enum Kind: String, Codable {
         case modifier
+        case abilityIncrease
+        case spellList
         case proficiency
         case expertise
         case resistance
@@ -99,6 +103,10 @@ enum Grant: Codable, Equatable, Sendable {
         switch try container.decode(Kind.self, forKey: .type) {
         case .modifier:
             self = .modifier(try Modifier(from: decoder))
+        case .abilityIncrease:
+            self = .abilityIncrease(try AbilityIncrease(from: decoder))
+        case .spellList:
+            self = .spellList(try SpellList(from: decoder))
         case .proficiency:
             self = .proficiency(try container.decode(Proficiency.self, forKey: .proficiency))
         case .expertise:
@@ -142,6 +150,12 @@ enum Grant: Codable, Equatable, Sendable {
         case .modifier(let modifier):
             try container.encode(Kind.modifier, forKey: .type)
             try modifier.encode(to: encoder)
+        case .abilityIncrease(let increase):
+            try container.encode(Kind.abilityIncrease, forKey: .type)
+            try increase.encode(to: encoder)
+        case .spellList(let list):
+            try container.encode(Kind.spellList, forKey: .type)
+            try list.encode(to: encoder)
         case .proficiency(let proficiency):
             try container.encode(Kind.proficiency, forKey: .type)
             try container.encode(proficiency, forKey: .proficiency)
@@ -219,6 +233,23 @@ struct Modifier: Codable, Equatable, Sendable {
         maximum = try container.decodeIfPresent(Int.self, forKey: .maximum)
         conditions = try container.decodeList(.conditions)
     }
+}
+
+/// A race's ability score increase. The player can move it to another ability,
+/// as long as each increase goes to a different one. Answered like a choice.
+struct AbilityIncrease: Codable, Equatable, Sendable {
+    let id: PartID
+    var amount: Int
+    /// Where it usually goes. Nil if the player always picks.
+    var ability: Ability?
+}
+
+/// Adds spells to a class's list for this character, as a Warlock's patron
+/// does. Choices offer them as if they had the tag.
+struct SpellList: Codable, Equatable, Sendable {
+    /// Such as `warlock-spell`.
+    var tag: String
+    var spells: [EntryID]
 }
 
 struct RollModeGrant: Codable, Equatable, Sendable {
@@ -491,6 +522,17 @@ struct Choice: Codable, Equatable, Sendable {
     var name: String
     var count: Formula
     var from: ChoiceSource
+    /// Whether the player can pick fewer. Hidden while there's nothing to pick.
+    var isOptional: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(PartID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        count = try container.decode(Formula.self, forKey: .count)
+        from = try container.decode(ChoiceSource.self, forKey: .from)
+        isOptional = try container.decodeFlag(.isOptional)
+    }
 }
 
 enum ChoiceSource: Codable, Equatable, Sendable {
@@ -504,8 +546,6 @@ enum ChoiceSource: Codable, Equatable, Sendable {
     case spellcastingAbility([Ability])
     /// Adds 1 per pick, so an ability can repeat. Answered with abilities.
     case abilityScores(AbilityScores)
-    /// Allows using the chosen weapons' masteries. Answered with entry IDs.
-    case weaponMasteries(WeaponFilter)
     /// Answered with option IDs.
     case options([Option])
 
@@ -517,9 +557,17 @@ enum ChoiceSource: Codable, Equatable, Sendable {
         /// For spells.
         var minimumSpellLevel: Formula?
         var maximumSpellLevel: Formula?
+        /// For spells. Empty for all of them.
+        var schools: [Spell.School]
         /// For spells, lets the character cast the picked ones for this
         /// instead of a spell slot. Free if empty.
         var castingCosts: [Action.Cost]?
+        /// Only what's picked for these other choices in the same entry, as
+        /// for preparing spells from a spellbook. Empty for no limit.
+        var pickedFor: [PartID]
+        /// For spells, only allows casting the picked ones as Rituals, as from
+        /// a spellbook.
+        var isRitualOnly: Bool
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -533,13 +581,22 @@ enum ChoiceSource: Codable, Equatable, Sendable {
                 Formula.self,
                 forKey: .maximumSpellLevel,
             )
+            schools = try container.decodeList(.schools)
             castingCosts = try container.decodeIfPresent([Action.Cost].self, forKey: .castingCosts)
+            pickedFor = try container.decodeList(.pickedFor)
+            isRitualOnly = try container.decodeFlag(.isRitualOnly)
         }
 
-        /// Doesn't check what depends on the character: spell levels, and a
-        /// subclass's class.
-        func matches(_ entry: Entry) -> Bool {
-            entry.details.kind == kind && (tags.isEmpty || entry.tags.contains { tags.contains($0) })
+        /// Doesn't check what depends on the character: spell levels, a
+        /// subclass's class, a subrace's race, and other choices. `extraTags`
+        /// are those that only this character's entry has.
+        func matches(_ entry: Entry, extraTags: [String] = []) -> Bool {
+            guard entry.details.kind == kind else { return false }
+            if
+                case .spell(let spell) = entry.details,
+                !schools.isEmpty,
+                !schools.contains(spell.school) { return false }
+            return tags.isEmpty || (entry.tags + extraTags).contains { tags.contains($0) }
         }
     }
 
@@ -548,17 +605,6 @@ enum ChoiceSource: Codable, Equatable, Sendable {
         var maximumEach: Int
         /// Increases stop at this score: 20, except for Epic Boons.
         var maximumScore: Int
-    }
-
-    struct WeaponFilter: Codable, Equatable, Sendable {
-        var categories: [WeaponCategory]
-        /// Nil allows both.
-        var range: AttackRange?
-
-        func matches(_ weapon: Weapon) -> Bool {
-            weapon.mastery != nil && categories.contains(weapon.category)
-                && (range == nil || weapon.range == range)
-        }
     }
 
     struct Option: Codable, Equatable, Sendable {
@@ -573,7 +619,6 @@ enum ChoiceSource: Codable, Equatable, Sendable {
         case expertise
         case spellcastingAbility
         case abilityScores
-        case weaponMasteries
         case options
     }
 
@@ -599,8 +644,6 @@ enum ChoiceSource: Codable, Equatable, Sendable {
             self = .spellcastingAbility(try container.decode([Ability].self, forKey: .abilities))
         case .abilityScores:
             self = .abilityScores(try AbilityScores(from: decoder))
-        case .weaponMasteries:
-            self = .weaponMasteries(try WeaponFilter(from: decoder))
         case .options:
             self = .options(try container.decode([Option].self, forKey: .options))
         }
@@ -624,9 +667,6 @@ enum ChoiceSource: Codable, Equatable, Sendable {
         case .abilityScores(let scores):
             try container.encode(Kind.abilityScores, forKey: .type)
             try scores.encode(to: encoder)
-        case .weaponMasteries(let filter):
-            try container.encode(Kind.weaponMasteries, forKey: .type)
-            try filter.encode(to: encoder)
         case .options(let options):
             try container.encode(Kind.options, forKey: .type)
             try container.encode(options, forKey: .options)

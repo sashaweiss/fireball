@@ -24,7 +24,15 @@ struct ActiveEntry: Sendable {
     }
 }
 
-/// Follows grants from the character's species, background, classes, and items
+/// What choices depend on that isn't known until the grants are, so it comes
+/// from following them once before.
+struct Preliminaries: Equatable {
+    var abilityModifiers: [Ability: Int]
+    /// Tags that spells have for this character.
+    var spellTags: [EntryID: [String]] = [:]
+}
+
+/// Follows grants from the character's race, background, classes, and items
 /// to find everything they have.
 struct ActiveGrants {
     /// Stands for the character's own grants.
@@ -35,6 +43,7 @@ struct ActiveGrants {
 
     private let character: PlayerCharacter
     private let content: Content
+    private let preliminaries: Preliminaries
     private var visited: Set<String> = []
 
     private(set) var entries: [ActiveEntry] = []
@@ -43,17 +52,19 @@ struct ActiveGrants {
     private(set) var grants: [(grant: Grant, owner: ActiveEntry)] = []
     private(set) var effects: [(effect: Effect, owner: ActiveEntry, isActive: Bool)] = []
     private(set) var choices: [Sheet.Choice] = []
-    /// Weapons whose mastery the character can use.
-    private(set) var masteredWeapons: Set<EntryID> = []
+    /// Spells the character can cast as Rituals without preparing them.
+    private(set) var ritualSpells: [(spell: EntryID, owner: ActiveEntry)] = []
+    private(set) var spellTags: [EntryID: [String]] = [:]
     /// Increases of 1.
     private(set) var abilityIncreases: [(ability: Ability, label: String, maximum: Int)] = []
     private(set) var chosenProficiencies: [(proficiency: Proficiency, source: String)] = []
     private(set) var warnings: [String] = []
 
-    init(character: PlayerCharacter, content: Content) {
+    init(character: PlayerCharacter, content: Content, preliminaries: Preliminaries) {
         self.character = character
         self.content = content
-        for id in [character.species, character.background].compactMap({ $0 }) {
+        self.preliminaries = preliminaries
+        for id in [character.race, character.background].compactMap({ $0 }) {
             follow(id: id, source: character.name)
         }
         // A feature that several classes give goes by the highest level.
@@ -85,6 +96,11 @@ struct ActiveGrants {
         )
         entries.append(own)
         apply(grants: character.grants, owner: own)
+
+        let moved = choices.filter { $0.increase != nil }.flatMap { $0.answer }
+        if Set(moved).count < moved.count {
+            warnings.append("Each of your race's increases has to go to a different ability")
+        }
     }
 
     /// Items to drink, read, or throw work without being equipped.
@@ -162,10 +178,14 @@ struct ActiveGrants {
             // Affects the other grants, so it goes first.
             guard
                 case .choice(let choice) = item.grant,
-                case .spellcastingAbility = choice.from
+                case .spellcastingAbility(let abilities) = choice.from
             else { continue }
-            let answer = resolve(choice: choice, owner: owner).first
-            owner.spellcastingAbility = answer.flatMap { Ability(rawValue: $0) }
+            if abilities.count == 1 {
+                owner.spellcastingAbility = abilities[0]
+            } else {
+                let answer = resolve(choice: choice, owner: owner).first
+                owner.spellcastingAbility = answer.flatMap { Ability(rawValue: $0) }
+            }
         }
         for item in available {
             switch item.grant {
@@ -192,6 +212,10 @@ struct ActiveGrants {
                     depth: owner.depth + 1,
                     spellcastingAbility: owner.spellcastingAbility,
                 )
+            case .spellList(let list):
+                for spell in list.spells { spellTags[spell, default: []].append(list.tag) }
+            case .abilityIncrease(let increase):
+                resolve(increase: increase, owner: owner)
             case .choice(let choice):
                 switch choice.from {
                 case .spellcastingAbility: break
@@ -233,6 +257,29 @@ struct ActiveGrants {
 
     // MARK: - Choices
 
+    private mutating func resolve(increase: AbilityIncrease, owner: ActiveEntry) {
+        let key = ChoiceKey(parent: owner.choice, entry: owner.entry.id, choice: increase.id)
+        let chosen = character.answers[key]?.first.flatMap { Ability(rawValue: $0) }
+        let ability = chosen ?? increase.ability
+        choices.append(Sheet.Choice(
+            id: key,
+            name: "+\(increase.amount)",
+            source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
+            count: 1,
+            maximumEach: 1,
+            isOptional: false,
+            answer: ability.map { [$0.rawValue] } ?? [],
+            options: Ability.allCases.map {
+                Sheet.Choice.Option(value: $0.rawValue, name: $0.name)
+            },
+            increase: Sheet.Choice.Increase(amount: increase.amount, usual: increase.ability),
+        ))
+        guard let ability else { return }
+        for _ in 0..<max(0, increase.amount) {
+            abilityIncreases.append((ability, owner.entry.name, 20))
+        }
+    }
+
     /// Returns the valid answers.
     @discardableResult
     private mutating func resolve(choice: Choice, owner: ActiveEntry) -> [String] {
@@ -241,10 +288,11 @@ struct ActiveGrants {
         let maximumEach: Int
         switch choice.from {
         case .abilityScores(let scores): maximumEach = scores.maximumEach
-        case .entries, .proficiencies, .expertise, .spellcastingAbility, .weaponMasteries, .options:
+        case .entries, .proficiencies, .expertise, .spellcastingAbility, .options:
             maximumEach = 1
         }
         let options = options(source: choice.from, owner: owner)
+        if choice.isOptional, options.isEmpty { return [] }
         let names = Dictionary(
             options.map { ($0.value, $0.name) },
             uniquingKeysWith: { first, _ in first },
@@ -277,8 +325,10 @@ struct ActiveGrants {
             source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
             count: count,
             maximumEach: maximumEach,
+            isOptional: choice.isOptional,
             answer: answer,
             options: options,
+            increase: nil,
         ))
         apply(answer: answer, choice: choice, key: key, owner: owner)
         return answer
@@ -294,9 +344,20 @@ struct ActiveGrants {
             switch choice.from {
             case .entries(let filter):
                 guard let id = try? EntryID(string: value) else { continue }
+                if filter.isRitualOnly {
+                    ritualSpells.append((id, owner))
+                    continue
+                }
                 if let costs = filter.castingCosts {
                     let spell = SpellGrant(id: choice.id, spell: id, costs: costs)
                     grants.append((.spell(spell), owner))
+                }
+                if
+                    visited.contains(id.string),
+                    let entry = content.entries[id],
+                    case .feature = entry.details
+                {
+                    warnings.append("\(choice.name): you already have \(entry.name)")
                 }
                 follow(
                     id: id,
@@ -318,9 +379,6 @@ struct ActiveGrants {
             case .abilityScores(let scores):
                 guard let ability = Ability(rawValue: value) else { continue }
                 abilityIncreases.append((ability, owner.entry.name, scores.maximumScore))
-            case .weaponMasteries:
-                guard let id = try? EntryID(string: value) else { continue }
-                masteredWeapons.insert(id)
             case .options(let options):
                 guard let option = options.first(where: { $0.id.string == value }) else { continue }
                 apply(grants: option.grants, owner: owner.nested)
@@ -334,12 +392,24 @@ struct ActiveGrants {
             let context = context(owner: owner)
             let minimum = filter.minimumSpellLevel?.evaluate(context: context).bonus ?? 0
             let maximum = filter.maximumSpellLevel?.evaluate(context: context).bonus ?? 9
+            let picked = Set(filter.pickedFor.flatMap { choice in
+                character.answers[ChoiceKey(
+                    parent: owner.choice,
+                    entry: owner.entry.id,
+                    choice: choice,
+                )] ?? []
+            })
             return options(content.entries.values.filter { entry in
-                guard filter.matches(entry), entry.minimumLevel ?? 0 <= owner.level
+                guard filter.matches(
+                    entry,
+                    extraTags: preliminaries.spellTags[entry.id] ?? [],
+                ), entry.minimumLevel ?? 0 <= owner.level
                 else { return false }
+                if !filter.pickedFor.isEmpty, !picked.contains(entry.id.string) { return false }
                 return switch entry.details {
                 case .spell(let spell): spell.level >= minimum && spell.level <= maximum
                 case .subclass(let subclass): subclass.characterClass == owner.characterClass
+                case .subrace(let subrace): subrace.race == owner.entry.id
                 default: true
                 }
             })
@@ -351,13 +421,6 @@ struct ActiveGrants {
             return scores.abilities.map {
                 Sheet.Choice.Option(value: $0.rawValue, name: $0.name)
             }
-        case .weaponMasteries(let filter):
-            return options(content.entries.values.filter {
-                switch $0.details {
-                case .weapon(let weapon): filter.matches(weapon)
-                default: false
-                }
-            })
         case .options(let options):
             return options.map { Sheet.Choice.Option(value: $0.id.string, name: $0.name) }
         }
@@ -368,11 +431,9 @@ struct ActiveGrants {
             .map { Sheet.Choice.Option(value: $0.id.string, name: $0.name) }
     }
 
-    /// Choices are resolved before abilities are known, so how many picks one
-    /// gives can only depend on the abilities the character started with.
     private func context(owner: ActiveEntry) -> FormulaContext {
         FormulaContext(
-            abilityModifiers: character.baseAbilities.mapValues { abilityModifier(score: $0) },
+            abilityModifiers: preliminaries.abilityModifiers,
             proficiencyBonus: proficiencyBonus(level: character.level),
             level: character.level,
             classLevel: owner.level,

@@ -101,7 +101,6 @@ struct Sheet: Encodable, Sendable {
         let range: String
         let properties: [String]
         /// Only if the character can use it.
-        let mastery: Reference?
     }
 
     struct Action: Encodable, Sendable {
@@ -241,8 +240,17 @@ struct Sheet: Encodable, Sendable {
         let count: Int
         /// How often one option can be picked.
         let maximumEach: Int
+        /// Whether the player can pick fewer.
+        let isOptional: Bool
         let answer: [String]
         let options: [Option]
+        /// For where a race's ability score increase goes.
+        let increase: Increase?
+
+        struct Increase: Encodable, Sendable {
+            let amount: Int
+            let usual: Ability?
+        }
     }
 
     struct Proficiencies: Encodable, Sendable {
@@ -256,7 +264,7 @@ struct Sheet: Encodable, Sendable {
     let name: String
     let level: Int
     let classes: [ClassSummary]
-    let species: Reference?
+    let race: Reference?
     let background: Reference?
     let proficiencyBonus: Int
     let abilities: [AbilitySummary]
@@ -292,7 +300,19 @@ struct Sheet: Encodable, Sendable {
     let warnings: [String]
 
     static func derive(character: PlayerCharacter, content: Content) -> Sheet {
-        var builder = SheetBuilder(character: character, content: content)
+        let first = Preliminaries(
+            abilityModifiers: character.baseAbilities.mapValues { abilityModifier(score: $0) },
+        )
+        var builder = SheetBuilder(character: character, content: content, preliminaries: first)
+        // Increases can change how many picks there are, such as how many
+        // spells to prepare, but not the other way around.
+        if builder.preliminaries != first {
+            builder = SheetBuilder(
+                character: character,
+                content: content,
+                preliminaries: builder.preliminaries,
+            )
+        }
         return builder.build()
     }
 }

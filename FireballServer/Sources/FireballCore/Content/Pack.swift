@@ -5,7 +5,8 @@ struct Pack: VersionedFile, Equatable, Sendable {
     static let currentSchemaVersion = 1
 
     let schemaVersion: Int
-    /// `srd`, or a UUID.
+    /// A UUID for homebrew. For the SRD and other books, a short name that their
+    /// entries' IDs start with, such as `srd`.
     let id: String
     var name: String
     var author: String?
@@ -84,8 +85,7 @@ struct Entry: Codable, Equatable, Sendable {
                 switch choice.from {
                 case .options(let options):
                     [leveled.grant] + options.flatMap { allGrants($0.grants) }
-                case .entries, .proficiencies, .expertise, .spellcastingAbility, .abilityScores,
-                     .weaponMasteries:
+                case .entries, .proficiencies, .expertise, .spellcastingAbility, .abilityScores:
                     [leveled.grant]
                 }
             default:

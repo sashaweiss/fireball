@@ -103,7 +103,6 @@
         "range": "melee",
         "damage": { "amount": "1d10", "type": "slashing" },
         "properties": ["heavy", "reach", "twoHanded"],
-        "mastery": "srd:rule/sap",
         "magicBonus": 1
       },
       "grants": [

@@ -134,7 +134,8 @@ struct MechanicsTests {
         }
         #expect(slots((.full, 1)) == [2])
         #expect(slots((.full, 20)) == [4, 3, 3, 3, 3, 2, 2, 1, 1])
-        #expect(slots((.half, 1)) == [2] && slots((.half, 5)) == [4, 2])
+        #expect(slots((.half, 1)).isEmpty && slots((.half, 5)) == [4, 2]
+            && slots((.halfRoundedUp, 1)) == [2])
         #expect(slots((.half, 20)) == [4, 3, 3, 3, 2])
         #expect(slots((.third, 2)).isEmpty && slots((.third, 3)) == [2])
         // The rulebook's example: Ranger 4 / Sorcerer 3 counts as level 5.
@@ -227,12 +228,11 @@ struct MechanicsTests {
         try apply("add-item", json, to: &fighter)
         fighter.inventory[3].isEquipped = true
         var attack = try #require(sheet(fighter).attacks.first { $0.name == "Flame (Longsword)" })
-        #expect(attack.toHit.total == 5 && attack.extraDamage.isEmpty)
+        #expect(attack.toHit.total == 4 && attack.extraDamage.isEmpty)
         fighter.inventory[3].isAttuned = true
         let attacks = sheet(fighter).attacks
         attack = try #require(attacks.first { $0.name == "Flame (Longsword)" })
-        #expect(attack.toHit.total == 7 && attack.damage.amount.string == "1d8 + 5")
-        #expect(attack.mastery?.name == "Sap")
+        #expect(attack.toHit.total == 6 && attack.damage.amount.string == "1d8 + 4")
         #expect(attack.extraDamage.map { $0.damage.amount.string } == ["2d6"])
         // The ordinary longsword doesn't burn.
         #expect(attacks.first { $0.name == "Longsword" }?.extraDamage.isEmpty == true)
@@ -262,7 +262,7 @@ struct MechanicsTests {
         var sheet = sheet(fighter)
         #expect(sheet.effects.first { $0.id == rage }?.isActive == true)
         #expect(sheet.resistances == [.poison, .slashing])
-        #expect(sheet.attacks[0].damage.amount.string == "1d8 + 5")
+        #expect(sheet.attacks[0].damage.amount.string == "1d8 + 4")
         #expect(sheet.abilities[0].checkMode.mode == .advantage)
         #expect(sheet.skills.first { $0.id == .athletics }?.mode.mode == .advantage)
         #expect(sheet.abilities[0].saveMode.mode == nil)
@@ -289,10 +289,14 @@ struct MechanicsTests {
         fighter.baseAbilities[.cha] = 18
         fighter.baseAbilities[.dex] = 18
         fighter.answers[try ChoiceKey(string: "extras#expertise")] = ["skill.athletics"]
+        fighter.answers[try ChoiceKey(string: "srd:class/fighter#skills")] = [
+            "skill.athletics",
+            "skill.perception",
+        ]
         fighter.answers[try ChoiceKey(string: "extras#ability")] = ["cha"]
         let sheet = sheet(fighter)
         #expect(sheet.warnings.isEmpty)
-        #expect(sheet.skills.first { $0.id == .athletics }?.bonus.total == 7)
+        #expect(sheet.skills.first { $0.id == .athletics }?.bonus.total == 6)
         #expect(sheet.skills.first { $0.id == .arcana }?.bonus.total == 0)
         #expect(sheet.spells[0].castings.map { $0.id } == ["extras#blast"])
         #expect(sheet.spells[0].castings[0].actions[0].save?.dc == 14)
@@ -306,6 +310,6 @@ struct MechanicsTests {
         #expect(sheet.skills.first { $0.id == .stealth }?.mode.mode == nil)
         #expect(sheet.skills.first { $0.id == .stealth }?.mode.notes.count == 2)
         #expect(sheet.immunities == [.fire] && sheet.conditionImmunities == ["Charmed"])
-        #expect(sheet.otherSpeeds.map { $0.feet.total } == [30] && sheet.speed.total == 30)
+        #expect(sheet.otherSpeeds.map { $0.feet.total } == [25] && sheet.speed.total == 25)
     }
 }

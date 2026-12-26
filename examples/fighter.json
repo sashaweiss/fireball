@@ -3,30 +3,29 @@
 
   ],
   "answers" : {
-    "srd:background/soldier#gaming-set" : [
-      "tool.Dice"
-    ],
-    "srd:background/soldier#scores" : [
-      "str",
-      "str",
-      "con"
+    "srd:background/acolyte#languages" : [
+      "language.Elvish",
+      "language.Giant"
     ],
     "srd:class/fighter#skills" : [
       "skill.perception",
       "skill.survival"
     ],
-    "srd:feature/fighter-fighting-style#style" : [
-      "srd:feat/defense"
+    "srd:feature/fighter-fighting-style#picks" : [
+      "srd:feature/defense"
     ],
-    "srd:feature/fighter-weapon-mastery#weapons" : [
-      "srd:weapon/longsword"
+    "srd:race/dwarf#subrace" : [
+      "srd:subrace/hill-dwarf"
+    ],
+    "srd:race/dwarf#tools" : [
+      "tool.Brewer’s Supplies"
     ]
   },
-  "background" : "srd:background/soldier",
+  "background" : "srd:background/acolyte",
   "baseAbilities" : {
     "cha" : 10,
-    "con" : 13,
-    "dex" : 14,
+    "con" : 14,
+    "dex" : 13,
     "int" : 8,
     "str" : 15,
     "wis" : 12
@@ -40,14 +39,7 @@
   "copper" : 400,
   "damageTaken" : 0,
   "grants" : [
-    {
-      "proficiency" : "language.Common",
-      "type" : "proficiency"
-    },
-    {
-      "proficiency" : "language.Dwarvish",
-      "type" : "proficiency"
-    }
+
   ],
   "hitDiceUsed" : {
 
@@ -79,11 +71,11 @@
   "name" : "Brunna Ironvow",
   "notes" : "",
   "pactSlotsUsed" : 0,
+  "race" : "srd:race/dwarf",
   "resourcesUsed" : {
 
   },
   "schemaVersion" : 1,
-  "species" : "srd:species/dwarf",
   "spellSlotsUsed" : {
 
   },

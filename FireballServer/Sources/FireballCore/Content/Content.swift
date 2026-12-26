@@ -2,8 +2,10 @@ import Foundation
 
 /// All loaded rules content.
 struct Content: Sendable {
-    /// The SRD, then homebrew. Doesn't include edits.
+    /// The SRD, other books, then homebrew. Doesn't include edits.
     let packs: [Pack]
+    /// The packs that aren't homebrew. Changing their entries makes edits.
+    let bookIDs: Set<String>
     /// Every pack's entries, with edits applied.
     let entries: [EntryID: Entry]
     /// Edits in use.
@@ -13,28 +15,17 @@ struct Content: Sendable {
     /// `problems` are those already found reading the files.
     init(
         srd: Pack,
+        books: [Pack] = [],
         homebrew: [Pack] = [],
         edits: [ContentEdit] = [],
         problems: [ContentProblem] = [],
     ) {
         var problems = problems
         var packs = [srd]
-        var pending = homebrew
-
-        // Packs can refer to each other, so check each against all the others,
-        // until those left are all valid.
-        while true {
-            let rejected = Self.invalid(packs: pending, srd: srd)
-                ?? Self.firstClash(packs: pending).map { [$0] }
-            guard let rejected else { break }
-            for (index, issues) in rejected {
-                problems.append(ContentProblem(source: pending[index].name, issues: issues))
-            }
-            let indices = Set(rejected.map { $0.index })
-            pending = pending.enumerated().filter { !indices.contains($0.offset) }
-                .map { $0.element }
+        for group in [books, homebrew] {
+            packs += Self.valid(packs: group, known: packs, problems: &problems)
         }
-        packs += pending
+        bookIDs = Set(([srd] + books).map { $0.id })
 
         let unedited = Self.index(packs: packs)
         var applied: [EntryID: ContentEdit] = [:]
@@ -104,9 +95,31 @@ struct Content: Sendable {
 
     private typealias Rejection = (index: Int, issues: [ContentIssue])
 
+    /// Packs can refer to each other, so this checks each against all the
+    /// others, until those left are all valid.
+    private static func valid(
+        packs: [Pack],
+        known: [Pack],
+        problems: inout [ContentProblem],
+    ) -> [Pack] {
+        var pending = packs
+        while
+            let rejected = invalid(packs: pending, known: known)
+            ?? firstClash(packs: pending).map({ [$0] })
+        {
+            for (index, issues) in rejected {
+                problems.append(ContentProblem(source: pending[index].name, issues: issues))
+            }
+            let indices = Set(rejected.map { $0.index })
+            pending = pending.enumerated().filter { !indices.contains($0.offset) }
+                .map { $0.element }
+        }
+        return pending
+    }
+
     /// Packs with issues of their own, or nil if there are none.
-    private static func invalid(packs: [Pack], srd: Pack) -> [Rejection]? {
-        let bundled = index(packs: [srd])
+    private static func invalid(packs: [Pack], known knownPacks: [Pack]) -> [Rejection]? {
+        let bundled = index(packs: knownPacks)
         let rejected = packs.enumerated().compactMap { index, pack -> Rejection? in
             var others = Self.index(packs: packs.enumerated()
                 .filter { $0.offset != index }
@@ -114,7 +127,7 @@ struct Content: Sendable {
             for entry in pack.entries { others[entry.id] = nil }
             let known = others.merging(bundled) { _, bundled in bundled }
             var issues = ContentValidator.issues(pack: pack, otherEntries: known)
-            if pack.id == srd.id {
+            if knownPacks.contains(where: { $0.id == pack.id }) {
                 issues.append(ContentIssue(path: "id", message: "'\(pack.id)' is reserved"))
             }
             return issues.isEmpty ? nil : (index, issues)

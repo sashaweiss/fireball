@@ -98,7 +98,7 @@ struct ContentStoreTests {
             return try StrictJSON.read(Pack.self, data: Data(json.utf8))
         }
         let a = try pack(id: "a", grants: "b/feat")
-        let b = try pack(id: "b", grants: "srd:feat/defense")
+        let b = try pack(id: "b", grants: "srd:feature/defense")
         #expect(Content(srd: ContentStore.srd, homebrew: [a, b]).packs.count == 3)
         // Without b, a is invalid. A pack that depends on a then is too.
         let c = try pack(id: "c", grants: "a/feat")

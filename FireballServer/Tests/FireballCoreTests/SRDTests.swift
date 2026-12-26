@@ -11,16 +11,13 @@ struct SRDTests {
         var character = character
         for _ in 0..<10 {
             let open = Sheet.derive(character: character, content: content).choices.filter {
-                $0.answer.count < $0.count
+                $0.answer.count < $0.count && !$0.isOptional
             }
             guard !open.isEmpty else { break }
             // The pickiest first, so that others don't use up its options.
             for choice in open.sorted(by: { $0.options.count < $1.options.count }) {
                 let options = choice.options.map { $0.value }
-                // The background already gives this feat.
                 let taken = Set(character.answers.values.joined())
-                    .union(["srd:feat/savage-attacker"])
-                    .subtracting(["srd:feat/ability-score-improvement"])
                 let free = options.filter { !taken.contains($0) }
                 let pool = choice.maximumEach > 1 || free.count < choice.count ? options : free
                 character.answers[choice.id] = (0..<min(choice.count, pool.count)).map {
@@ -33,7 +30,7 @@ struct SRDTests {
 
     private func character(
         _ classes: [(String, Int)],
-        species: String = "human",
+        race: String = "human",
         abilities: [Ability: Int] = [:],
         answers: [String: [String]] = [:],
     ) throws -> PlayerCharacter {
@@ -44,7 +41,7 @@ struct SRDTests {
         for (key, answer) in answers {
             character.answers[try ChoiceKey(string: "srd:\(key)")] = answer
         }
-        character.species = EntryID(trusted: "srd:species/\(species)")
+        character.race = EntryID(trusted: "srd:race/\(race)")
         character.classes = classes.map {
             .init(id: EntryID(trusted: "srd:class/\($0.0)"), level: $0.1)
         }
@@ -73,27 +70,27 @@ struct SRDTests {
         "wizard",
     ])
     func everyLevelWorks(name: String) throws {
-        let species = [
+        let race = [
             "dragonborn",
             "dwarf",
             "elf",
             "gnome",
-            "goliath",
+            "half-elf",
+            "half-orc",
             "halfling",
             "human",
-            "orc",
             "tiefling",
         ]
         for level in 1...20 {
-            let empty = try character([(name, level)], species: species[level % species.count])
+            let empty = try character([(name, level)], race: race[level % race.count])
             let sheet = sheet(fill(empty, seed: level))
             // Filling choices blindly wastes some picks.
             let warnings = sheet.warnings.filter {
                 !$0.contains("already have proficiency") && !$0.contains("needs proficiency")
-                    && !$0.contains("can't go above")
+                    && !$0.contains("can't go above") && !$0.contains("already have Grappler")
             }
             #expect(warnings == [], "level \(level)")
-            for choice in sheet.choices {
+            for choice in sheet.choices where !choice.isOptional {
                 #expect(
                     choice.answer.count == choice.count,
                     "level \(level): \(choice.name) of \(choice.source.name)",
@@ -127,9 +124,9 @@ struct SRDTests {
         )]
         let sheet = sheet(monk)
         #expect(sheet.armorClass.total == 15 && sheet.speed.total == 40)
-        #expect(sheet.attacks.map { $0.damage.amount.string } == ["1d8 + 3", "1d8 + 3"])
+        #expect(sheet.attacks.map { $0.damage.amount.string } == ["1d6 + 3", "1d6 + 3"])
         #expect(sheet.attacksPerAction == 2)
-        let deflect = sheet.actions.first { $0.name == "Deflect Attacks" }
+        let deflect = sheet.actions.first { $0.name == "Deflect Missiles" }
         #expect(deflect?.roll?.string == "1d10 + 8")
     }
 
@@ -153,7 +150,7 @@ struct SRDTests {
             == ["1d6 + 1", "1d8 + 1", "2"])
         monk.inventory.removeLast()
         #expect(sheet(monk).attacks.map { $0.damage.amount.string }
-            == ["1d8 + 3", "1d8 + 3", "1d8 + 3"])
+            == ["1d6 + 3", "1d8 + 3", "1d6 + 3"])
     }
 
     @Test
@@ -173,35 +170,18 @@ struct SRDTests {
     func speedBonusesAddToAHigherBase() throws {
         let elf = try character(
             [("barbarian", 5)],
-            species: "elf",
-            answers: ["feature/elven-lineage#lineage": ["wood-elf"]],
+            race: "elf",
+            answers: ["race/elf#subrace": ["srd:subrace/high-elf"]],
         )
-        #expect(sheet(elf).speed.total == 45)
+        #expect(sheet(elf).speed.total == 40)
     }
 
     @Test
-    func radiantStrikesIncludeUnarmed() throws {
-        let paladin = try character([("paladin", 11)])
-        let strike = try #require(sheet(paladin).attacks.last)
-        #expect(strike.extraDamage.map { $0.damage.amount.string } == ["1d8"])
-    }
-
-    @Test
-    func innateSorceryIsOnlyForSorcererSpells() throws {
-        var mixed = try character([("wizard", 3), ("sorcerer", 3)])
-        mixed.answers[try ChoiceKey(string: "srd:feature/sorcerer-spellcasting#cantrips")] = [
-            "srd:spell/acid-splash",
-        ]
-        mixed.answers[try ChoiceKey(string: "srd:feature/wizard-spellcasting#prepared")] = [
-            "srd:spell/burning-hands",
-        ]
-        func difficulty(_ name: String) -> Int? {
-            sheet(mixed).spells.first { $0.name == name }?.castings.first?.actions.first?.save?.dc
-        }
-        let before = difficulty("Acid Splash")
-        mixed.activeEffects = [try PartReference(string: "srd:feature/innate-sorcery#sorcery")]
-        #expect(before == 11 && difficulty("Acid Splash") == 12)
-        #expect(difficulty("Burning Hands") == 11)
+    func improvedDivineSmiteNeedsAWeapon() throws {
+        var paladin = try character([("paladin", 11)])
+        paladin.inventory = [carried("weapon/mace"), carried("weapon/longbow")]
+        #expect(sheet(paladin).attacks.map { $0.extraDamage.map { $0.damage.amount.string } }
+            == [["2d8", "1d8"], [], []])
     }
 
     @Test
@@ -239,14 +219,14 @@ struct SRDTests {
         #expect(clericSheet.spells.map { $0.name } == [
             "Bless",
             "Cure Wounds",
-            "Aid",
             "Lesser Restoration",
-            "Mass Healing Word",
+            "Spiritual Weapon",
+            "Beacon of Hope",
             "Revivify",
         ])
         #expect(clericSheet.spellSlots.map { $0.maximum } == [4, 3, 2])
         let prepared = clericSheet.choices.first { $0.name == "Prepared Cleric Spells" }
-        #expect(prepared?.count == 9)
+        #expect(prepared?.count == 8)
 
         let warlock = try character(
             [("warlock", 11)],
@@ -263,7 +243,7 @@ struct SRDTests {
         let bard = try character([("fighter", 1), ("bard", 5)], abilities: [.cha: 16])
         let sheet = sheet(bard)
         #expect(!sheet.abilities[5].isSaveProficient && sheet.abilities[0].isSaveProficient)
-        #expect(sheet.choices.filter { $0.name == "Skill Proficiencies" }.map { $0.count } == [1, 2])
+        #expect(sheet.choices.filter { $0.name.hasSuffix("Skills") }.map { $0.count } == [1, 2])
         #expect(sheet.skills.first { $0.id == .arcana }?.bonus.total == 1)
         let inspiration = sheet.resources.first { $0.name == "Bardic Inspiration" }
         #expect(inspiration?.recovery.map { $0.on } == [.shortRest, .longRest])
@@ -276,13 +256,13 @@ struct SRDTests {
     func dragonbornBreath() throws {
         let dragonborn = try character(
             [("fighter", 5)],
-            species: "dragonborn",
+            race: "dragonborn",
             abilities: [.con: 14],
             answers: ["feature/draconic-ancestry#dragon": ["silver"]],
         )
         let sheet = sheet(dragonborn)
         let breath = try #require(sheet.actions.first { $0.name == "Breath Weapon" })
-        #expect(breath.damage[0].amount.string == "2d10" && breath.damage[0].type == .cold)
+        #expect(breath.damage[0].amount.string == "2d6" && breath.damage[0].type == .cold)
         #expect(breath.save?.dc == 13 && breath.isAvailable && sheet.resistances == [.cold])
     }
 }

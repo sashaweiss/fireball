@@ -46,6 +46,10 @@ struct SheetRuleTests {
     func increasesStopAtTheirMaximum() throws {
         let content = try content()
         var fighter = try exampleFighter()
+        fighter.classes[0].level = 4
+        let improvement = "srd:feature/fighter-ability-score-improvement#level-4"
+        fighter.answers[try ChoiceKey(string: improvement)] = ["level-4-scores"]
+        fighter.answers[try ChoiceKey(string: improvement + "-increases")] = ["str", "str"]
         fighter.baseAbilities[.str] = 19
         #expect(Sheet.derive(character: fighter, content: content).abilities[0].score.total == 20)
         // A higher score isn't lowered.
@@ -75,7 +79,7 @@ struct SheetRuleTests {
         fighter.answers = [:]
         fighter.inventory = [item("srd:armor/shield"), item("better")]
         let sheet = Sheet.derive(character: fighter, content: content)
-        #expect(sheet.armorClass.total == 15)
+        #expect(sheet.armorClass.total == 14)
         #expect(sheet.warnings == ["You can only use one shield at a time"])
     }
 
@@ -111,12 +115,28 @@ struct SheetRuleTests {
     }
 
     @Test
+    func classModifiersAreForItsOwnSpells() throws {
+        let caster = #"{"kind": "class", "hitDie": 6, "primaryAbilities": [], "spellcasting": {"ability": "cha", "slots": "full"}}"#
+        let content = try content(
+            entry("a", caster, grants: """
+            {"type": "entry", "entry": "srd:spell/acid-splash"},
+            {"type": "modifier", "stat": "spellSaveDC", "operation": "add", "amount": "1"}
+            """),
+            entry("b", caster, grants: #"{"type": "entry", "entry": "srd:spell/burning-hands"}"#),
+        )
+        var character = PlayerCharacter(name: "Test")
+        character.classes = ["a", "b"].map { .init(id: EntryID(trusted: $0), level: 1) }
+        let spells = Sheet.derive(character: character, content: content).spells
+        #expect(spells.map { $0.castings.first?.actions.first?.save?.dc } == [11, 10])
+    }
+
+    @Test
     func featsCountOnce() throws {
         let content = try content(
             entry(
                 "extra",
-                #"{"kind": "species", "sizes": ["medium"], "speed": 30}"#,
-                grants: #"{"type": "entry", "entry": "srd:feat/defense"}"#,
+                #"{"kind": "race", "sizes": ["medium"], "speed": 30}"#,
+                grants: #"{"type": "entry", "entry": "srd:feature/defense"}"#,
             ),
             entry(
                 "again",
@@ -128,7 +148,7 @@ struct SheetRuleTests {
             }.joined(separator: ",")),
         )
         var fighter = try exampleFighter()
-        fighter.species = EntryID(trusted: "extra")
+        fighter.race = EntryID(trusted: "extra")
         let sheet = Sheet.derive(character: fighter, content: content)
         #expect(sheet.armorClass.total == 19)
         #expect(sheet.warnings == ["Fighting Style: you already have Defense"])
@@ -138,7 +158,7 @@ struct SheetRuleTests {
         for choice in ["a", "b"] {
             fighter.answers[try ChoiceKey(string: "picks#\(choice)")] = ["again"]
         }
-        #expect(Sheet.derive(character: fighter, content: content).speed.total == 40)
+        #expect(Sheet.derive(character: fighter, content: content).speed.total == 35)
     }
 
     @Test
@@ -163,7 +183,7 @@ struct SheetRuleTests {
     @Test
     func everyLevelGivesAHitPoint() throws {
         var character = try exampleFighter()
-        character.species = nil
+        character.race = nil
         character.background = nil
         character.classes[0].level = 5
         character.baseAbilities[.con] = 1
@@ -177,7 +197,7 @@ struct SheetRuleTests {
         fighter.grants = [try grant(
             #"{"type": "modifier", "stat": "sense.darkvision", "operation": "add", "amount": "60"}"#,
         )]
-        #expect(Sheet.derive(character: fighter, content: try content()).senses.map { $0.feet.total } == [180])
+        #expect(Sheet.derive(character: fighter, content: try content()).senses.map { $0.feet.total } == [120])
     }
 
     /// Items recharge while put away, by the amount rolled.

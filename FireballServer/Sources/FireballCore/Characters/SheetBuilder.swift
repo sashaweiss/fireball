@@ -26,10 +26,14 @@ struct SheetBuilder {
     private var walkingSpeed = 0
     private var warnings: [String]
 
-    init(character: PlayerCharacter, content: Content) {
+    init(character: PlayerCharacter, content: Content, preliminaries: Preliminaries) {
         self.character = character
         self.content = content
-        active = ActiveGrants(character: character, content: content)
+        active = ActiveGrants(
+            character: character,
+            content: content,
+            preliminaries: preliminaries,
+        )
         warnings = active.warnings
         proficiencyBonus = FireballCore.proficiencyBonus(level: character.level)
 
@@ -97,6 +101,11 @@ struct SheetBuilder {
         if character.classes.count > 1 { checkMulticlassing() }
     }
 
+    /// For building it again with what this found.
+    var preliminaries: Preliminaries {
+        Preliminaries(abilityModifiers: modifiers, spellTags: active.spellTags)
+    }
+
     private mutating func checkMulticlassing() {
         for characterClass in character.classes {
             guard
@@ -132,7 +141,7 @@ struct SheetBuilder {
             name: character.name,
             level: character.level,
             classes: classes(),
-            species: reference(id: character.species),
+            race: reference(id: character.race),
             background: reference(id: character.background),
             proficiencyBonus: proficiencyBonus,
             abilities: Ability.allCases.map { ability(ability: $0) },
@@ -252,7 +261,13 @@ struct SheetBuilder {
         case .notWearingArmor: !worn.contains { !$0.isShield }
         case .notWearingHeavyArmor: !worn.contains(.heavy)
         case .notUsingShield: !worn.contains(.shield)
+        case .slowedByArmor: slowingArmor != nil
         }
+    }
+
+    private var slowingArmor: EquippedArmor? {
+        let strength = scores[.str]?.total ?? 0
+        return equippedArmor.first { strength < $0.armor.strengthRequirement ?? 0 }
     }
 
     /// The modifiers to any of these stats that apply now. With `spellsOf`,
@@ -510,7 +525,7 @@ struct SheetBuilder {
         var summary = Sheet.Proficiencies()
         for proficiency in proficiencies.sorted(by: { $0.name < $1.name }) {
             switch proficiency {
-            case .weapon, .martialWeapons: summary.weapons.append(proficiency.name)
+            case .weapon, .martialWeapons, .namedWeapon: summary.weapons.append(proficiency.name)
             case .armor: summary.armor.append(proficiency.name)
             case .tool: summary.tools.append(proficiency.name)
             case .language: summary.languages.append(proficiency.name)
@@ -531,7 +546,7 @@ struct SheetBuilder {
                     source: active.source,
                     isFullyAutomated: active.entry.isFullyAutomated,
                 )
-            case .characterClass, .subclass, .species, .background, .weapon, .armor, .gear,
+            case .characterClass, .subclass, .race, .subrace, .background, .weapon, .armor, .gear,
                  .variant, .spell:
                 nil
             }
@@ -584,17 +599,14 @@ struct SheetBuilder {
     private func speed() -> Sheet.Value {
         var speed = Sheet.Value("Base", 30)
         if
-            let id = character.species,
+            let id = character.race,
             let entry = content.entries[id],
-            case .species(let species) = entry.details
+            case .race(let race) = entry.details
         {
-            speed = Sheet.Value(entry.name, species.speed)
+            speed = Sheet.Value(entry.name, race.speed)
         }
         speed = modified(speed, stat: .speed(.walk), order: [.atLeast, .add])
-        let strength = scores[.str]?.total ?? 0
-        if let armor = equippedArmor.first(where: {
-            strength < $0.armor.strengthRequirement ?? 0
-        }) {
+        if let armor = slowingArmor {
             speed.add("\(armor.name) (needs Strength)", -10)
         }
         return speed
@@ -646,8 +658,19 @@ struct SheetBuilder {
         max(2, 21 - modified(Sheet.Value("Base", 1), stat: .criticalRange).total)
     }
 
-    private func isProficient(weapon: Weapon) -> Bool {
-        if proficiencies.contains(.weapon(weapon.category)) { return true }
+    private var isSmall: Bool {
+        guard
+            let id = character.race,
+            case .race(let race) = content.entries[id]?.details
+        else { return false }
+        return race.sizes == [.small]
+    }
+
+    private func isProficient(item: CarriedItem, weapon: Weapon) -> Bool {
+        let name = weapon.baseWeapon ?? content.entries[item.baseID]?.name ?? item.name
+        if
+            proficiencies.contains(.weapon(weapon.category))
+            || proficiencies.contains(.namedWeapon(name)) { return true }
         return switch weapon.category {
         case .simple: false
         case .martial: weapon.properties.contains { proficiencies.contains(.martialWeapons($0)) }
@@ -688,7 +711,7 @@ struct SheetBuilder {
         let magicBonus = item.isActive ? weapon.magicBonus ?? 0 : 0
 
         var toHit = abilityValue(ability)
-        if isProficient(weapon: weapon) { toHit.add("Proficiency", proficiencyBonus) }
+        if isProficient(item: item, weapon: weapon) { toHit.add("Proficiency", proficiencyBonus) }
         if magicBonus != 0 { toHit.add(item.entry.name, magicBonus) }
         toHit = modified(toHit, stat: .weaponAttack(weapon.range))
 
@@ -698,12 +721,8 @@ struct SheetBuilder {
         let extraDamage = extraDamage(item: item, weapon: weapon, ability: ability)
 
         var disadvantages = armorDisadvantages(ability: ability)
-        let heavyAbility: Ability = switch weapon.range {
-        case .melee: .str
-        case .ranged: .dex
-        }
-        if weapon.properties.contains(.heavy), scores[heavyAbility]?.total ?? 0 < 13 {
-            disadvantages.append("Disadvantage: Heavy needs 13 \(heavyAbility.name)")
+        if weapon.properties.contains(.heavy), isSmall {
+            disadvantages.append("Disadvantage: too heavy for a Small character")
         }
 
         let reach = weapon.properties.contains(.reach) ? 10 : 5
@@ -730,8 +749,6 @@ struct SheetBuilder {
             isTwoHanded: isTwoHanded,
             range: range,
             properties: weapon.properties.map { $0.name },
-            mastery: active.masteredWeapons.contains(item.baseID)
-                ? reference(id: weapon.mastery) : nil,
         )
     }
 
@@ -809,8 +826,7 @@ struct SheetBuilder {
             extraDamage: extraDamage.separate,
             isTwoHanded: false,
             range: "5 ft.",
-            properties: ["Grapple or Shove DC \(8 + (modifiers[ability] ?? 0) + proficiencyBonus)"],
-            mastery: nil,
+            properties: [],
         )
     }
 
@@ -1047,6 +1063,40 @@ struct SheetBuilder {
                     castings: [casting],
                 ))
             }
+        }
+        for (id, owner) in active.ritualSpells where !spells.contains(where: { $0.id == id }) {
+            guard
+                let entry = content.entries[id],
+                case .spell(let details) = entry.details,
+                details.isRitual
+            else { continue }
+            let spellOwner = ActiveEntry(
+                entry: entry,
+                source: owner.entry.name,
+                choice: nil,
+                characterClass: owner.characterClass,
+                level: character.level,
+                depth: 0,
+                spellcastingAbility: owner.spellcastingAbility,
+            )
+            spells.append(Sheet.Spell(
+                id: id,
+                name: entry.name,
+                source: owner.entry.name,
+                details: details,
+                castings: [Sheet.Spell.Casting(
+                    id: "ritual",
+                    name: "Ritual",
+                    level: details.level,
+                    costs: [],
+                    actions: spellActions(
+                        owner: spellOwner,
+                        context: fullContext(owner: spellOwner),
+                        extra: 0,
+                    ),
+                    isAvailable: true,
+                )],
+            ))
         }
         return spells.sorted { ($0.details.level, $0.name) < ($1.details.level, $1.name) }
     }

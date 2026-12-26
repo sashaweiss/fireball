@@ -92,7 +92,7 @@ struct RobustnessTests {
         let content = Content(srd: srd, homebrew: [pack("Chain", entries)])
         #expect(content.problems.isEmpty)
         var fighter = try exampleFighter()
-        fighter.species = EntryID(trusted: "e0")
+        fighter.race = EntryID(trusted: "e0")
         let sheet = Sheet.derive(character: fighter, content: content)
         #expect(sheet.warnings.contains { $0.contains("too long a chain") })
     }
@@ -168,20 +168,20 @@ struct RobustnessTests {
         func original(_ id: String) throws -> Entry {
             try #require(srd.entries.first { $0.id.string == id })
         }
-        let wind = try original("srd:feature/second-wind")
-        let defense = try original("srd:feat/defense")
+        let surge = try original("srd:feature/action-surge")
+        let defense = try original("srd:feature/defense")
         var needsNewScaling = defense
         needsNewScaling.grants = try [StrictJSON.decode(LeveledGrant.self, data: Data("""
         {"type": "modifier", "stat": "armorClass", "operation": "add",
-         "amount": "scale(srd:feature/second-wind#extra)"}
+         "amount": "scale(srd:feature/action-surge#extra)"}
         """.utf8))]
-        var addsScaling = wind
+        var addsScaling = surge
         addsScaling.scaling.append(try StrictJSON.decode(Scaling.self, data: Data("""
         {"id": "extra", "name": "Extra", "values": {"1": "1"}}
         """.utf8)))
         let edits = [
             ContentEdit(original: defense, entry: needsNewScaling),
-            ContentEdit(original: wind, entry: addsScaling),
+            ContentEdit(original: surge, entry: addsScaling),
         ]
         #expect(Content(srd: srd, edits: edits).edits.count == 2)
         #expect(Content(srd: srd, edits: edits.reversed()).edits.count == 2)
@@ -189,21 +189,21 @@ struct RobustnessTests {
 
         // One that breaks an entry nobody edited is dropped, and only that one.
         let homebrew = pack("Test", try entry("x", rest: speedModifier(
-            "scale(srd:feature/second-wind#\(wind.scaling[0].id.string))",
+            "scale(srd:feature/action-surge#\(surge.scaling[0].id.string))",
         )))
-        var removesScaling = wind
+        var removesScaling = surge
         removesScaling.scaling = []
         removesScaling.grants = []
         var renamed = defense
         renamed.name = "Defence"
         let content = Content(srd: srd, homebrew: [homebrew], edits: [
-            ContentEdit(original: wind, entry: removesScaling),
+            ContentEdit(original: surge, entry: removesScaling),
             ContentEdit(original: defense, entry: renamed),
         ])
-        #expect(content.edits.keys.map { $0.string } == ["srd:feat/defense"])
-        #expect(content.problems.map { $0.source } == ["Edit to Second Wind"])
+        #expect(content.edits.keys.map { $0.string } == ["srd:feature/defense"])
+        #expect(content.problems.map { $0.source } == ["Edit to Action Surge"])
 
-        let moved = ContentEdit(original: defense, entry: wind)
+        let moved = ContentEdit(original: defense, entry: surge)
         #expect(Content(srd: srd, edits: [moved]).edits.isEmpty)
     }
 

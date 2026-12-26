@@ -14,7 +14,7 @@ struct EntrySummary: Encodable {
     let pack: String
     let isHomebrew: Bool
     let isEdited: Bool
-    /// The classes, species, and so on that give a feature.
+    /// The classes, race, and so on that give a feature.
     let sources: [String]
     let spellLevel: Int?
     /// What other entries can refer to.
@@ -35,7 +35,7 @@ struct ContentSummary: Encodable {
         var sources: [EntryID: Set<String>] = [:]
         for entry in content.entries.values {
             switch entry.details {
-            case .characterClass, .subclass, .species, .background:
+            case .characterClass, .subclass, .race, .subrace, .background:
                 for grant in entry.allGrants {
                     switch grant {
                     case .entry(let id): sources[id, default: []].insert(entry.name)
@@ -55,7 +55,7 @@ struct ContentSummary: Encodable {
                     kind: entry.details.kind,
                     tags: entry.tags,
                     pack: pack.name,
-                    isHomebrew: pack.id != "srd",
+                    isHomebrew: !content.bookIDs.contains(pack.id),
                     isEdited: content.edits[entry.id] != nil,
                     sources: entry.details.kind == .feature ? (sources[entry.id] ?? []).sorted() : [],
                     spellLevel: entry.details.spell?.level,

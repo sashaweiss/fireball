@@ -22,8 +22,9 @@ struct ContentValidator {
         }
         var validator = ContentValidator(entries: entries)
         for (index, entry) in pack.entries.enumerated() {
-            let isReserved = entry.id.string.hasPrefix("srd:") || entry.id == ActiveGrants.ownID
-            if isReserved, pack.id != "srd" {
+            let parts = entry.id.string.split(separator: ":", maxSplits: 1)
+            let isAnothers = parts.count == 2 && parts[0] != pack.id
+            if isAnothers || entry.id == ActiveGrants.ownID {
                 validator.report("entries[\(index)].id", "'\(entry.id.string)' is reserved")
             }
             validator.check(entry: entry, path: "entries[\(index)]")
@@ -106,13 +107,12 @@ struct ContentValidator {
                 kind: .characterClass,
                 path: "\(path).class",
             )
-        case .species(let species):
-            if species.sizes.isEmpty { report("\(path).sizes", "must not be empty") }
-            check(species.speed, distances, path: "\(path).speed")
+        case .race(let race):
+            if race.sizes.isEmpty { report("\(path).sizes", "must not be empty") }
+            check(race.speed, distances, path: "\(path).speed")
+        case .subrace(let subrace):
+            check(reference: subrace.race, kind: .race, path: "\(path).race")
         case .weapon(let weapon):
-            if let mastery = weapon.mastery {
-                check(reference: mastery, kind: .rule, path: "\(path).mastery")
-            }
             check(
                 formula: weapon.damage.amount,
                 use: .roll,
@@ -146,9 +146,25 @@ struct ContentValidator {
         }
     }
 
-    private mutating func check(equipment: [Equipment], path: String) {
-        for (index, option) in equipment.enumerated() {
+    private mutating func check(equipment: [EquipmentChoice], path: String) {
+        for (index, choice) in equipment.enumerated() {
             let path = "\(path).startingEquipment[\(index)]"
+            if choice.options.isEmpty { report("\(path).options", "must not be empty") }
+            check(options: choice.options, path: path)
+        }
+    }
+
+    private mutating func check(options: [Equipment], path: String) {
+        for (index, option) in options.enumerated() {
+            let path = "\(path).options[\(index)]"
+            for (index, pick) in option.picks.enumerated() {
+                let path = "\(path).picks[\(index)]"
+                check(name: pick.name, path: path)
+                check(pick.quantity, 1...1_000_000, path: "\(path).quantity")
+                if !entries.values.contains(where: { $0.details.item != nil && pick.from.matches($0) }) {
+                    report("\(path).from", "matches no items")
+                }
+            }
             check(option.copper, 0...1_000_000_000, path: "\(path).copper")
             for (index, item) in option.items.enumerated() {
                 let path = "\(path).items[\(index)]"
@@ -205,6 +221,13 @@ struct ContentValidator {
                     check(formula: formula, use: .number, entry: entry, path: "\(path).\(field)")
                 }
                 check(costs: spell.costs, entry: entry, path: path)
+            case .abilityIncrease(let increase):
+                check(id: increase.id, seen: &partIDs, path: path)
+                check(increase.amount, 1...10, path: "\(path).amount")
+            case .spellList(let list):
+                for (index, spell) in list.spells.enumerated() {
+                    check(reference: spell, kind: .spell, path: "\(path).spells[\(index)]")
+                }
             case .modifier(let modifier):
                 check(formula: modifier.amount, use: .number, entry: entry, path: "\(path).amount")
             case .resource(let resource):
@@ -237,7 +260,13 @@ struct ContentValidator {
                 check(id: choice.id, seen: &partIDs, path: path)
                 check(name: choice.name, path: path)
                 check(formula: choice.count, use: .number, entry: entry, path: "\(path).count")
-                check(source: choice.from, entry: entry, partIDs: &partIDs, path: "\(path).from")
+                check(
+                    source: choice.from,
+                    isOptional: choice.isOptional,
+                    entry: entry,
+                    partIDs: &partIDs,
+                    path: "\(path).from",
+                )
             }
         }
     }
@@ -303,6 +332,7 @@ struct ContentValidator {
 
     private mutating func check(
         source: ChoiceSource,
+        isOptional: Bool,
         entry: Entry,
         partIDs: inout Set<PartID>,
         path: String,
@@ -325,7 +355,12 @@ struct ContentValidator {
             if filter.castingCosts != nil, filter.kind != .spell {
                 report("\(path).castingCosts", "only works for spells")
             }
-            if !entries.values.contains(where: { filter.matches($0) }) { report(path, "matches no entries") }
+            for (index, id) in filter.pickedFor.enumerated() where !hasChoice(id, in: entry) {
+                report("\(path).pickedFor[\(index)]", "no choice '\(id.string)'")
+            }
+            if !isOptional, !entries.values.contains(where: { filter.matches($0) }) {
+                report(path, "matches no entries")
+            }
         case .spellcastingAbility(let abilities):
             if abilities.isEmpty { report("\(path).abilities", "must not be empty") }
         case .proficiencies(let proficiencies), .expertise(let proficiencies):
@@ -334,8 +369,6 @@ struct ContentValidator {
             if scores.abilities.isEmpty { report("\(path).abilities", "must not be empty") }
             check(scores.maximumEach, 1...30, path: "\(path).maximumEach")
             check(scores.maximumScore, 1...30, path: "\(path).maximumScore")
-        case .weaponMasteries(let filter):
-            if filter.categories.isEmpty { report("\(path).categories", "must not be empty") }
         case .options(let options):
             if options.isEmpty { report("\(path).options", "must not be empty") }
             for (index, option) in options.enumerated() {
@@ -348,6 +381,15 @@ struct ContentValidator {
                     partIDs: &partIDs,
                     path: "\(path).grants",
                 )
+            }
+        }
+    }
+
+    private func hasChoice(_ id: PartID, in entry: Entry) -> Bool {
+        entry.allGrants.contains {
+            switch $0 {
+            case .choice(let choice): choice.id == id
+            default: false
             }
         }
     }

@@ -23,7 +23,7 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     let schemaVersion: Int
     let id: UUID
     var name: String
-    var species: EntryID?
+    var race: EntryID?
     var background: EntryID?
     /// The first is the class the character started in.
     var classes: [ClassLevel]

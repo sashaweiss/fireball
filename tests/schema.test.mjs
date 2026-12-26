@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assignIDs, blankCase, blankEntry, entryType, grant, kinds, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
-const srd = JSON.parse(readFileSync(new URL("../FireballServer/Sources/FireballCore/Resources/srd.json", import.meta.url)));
+// The SRD, and any other books that are here.
+const content = new URL("../content/", import.meta.url);
+const packs = readdirSync(content).filter((x) => x.endsWith(".json"))
+  .map((x) => JSON.parse(readFileSync(new URL(x, content))));
 
 // Everything in a value that its type doesn't describe.
 function problems(value, type, path) {
@@ -32,8 +35,8 @@ function problems(value, type, path) {
   }
 }
 
-test("the forms cover everything in the SRD", () => {
-  for (const { id, ...entry } of srd.entries) {
+test("the forms cover everything in the content", () => {
+  for (const { id, ...entry } of packs.flatMap((x) => x.entries)) {
     assert.deepEqual(problems(entry, entryType(entry.details.kind), id), []);
   }
 });

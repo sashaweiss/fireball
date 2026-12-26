@@ -33,26 +33,26 @@ struct SheetTests {
     func exampleFighterNumbers() throws {
         let sheet = try sheet()
         #expect(sheet.warnings.isEmpty)
-        #expect(sheet.abilities.map { $0.score.total } == [17, 14, 14, 8, 12, 10])
-        #expect(sheet.abilities.map { $0.modifier } == [3, 2, 2, -1, 1, 0])
-        #expect(sheet.abilities.map { $0.save.total } == [5, 2, 4, -1, 1, 0])
+        #expect(sheet.abilities.map { $0.score.total } == [15, 13, 16, 8, 13, 10])
+        #expect(sheet.abilities.map { $0.modifier } == [2, 1, 3, -1, 1, 0])
+        #expect(sheet.abilities.map { $0.save.total } == [4, 1, 5, -1, 1, 0])
         #expect(parts(sheet.hitPoints.maximum) == [
             "Fighter 10",
-            "Constitution 2",
+            "Constitution 3",
             "Dwarven Toughness 1",
         ])
         #expect(parts(sheet.armorClass) == ["Chain Mail 16", "Shield 2", "Defense 1"])
         #expect(sheet.proficiencyBonus == 2)
-        #expect(sheet.initiative.total == 2)
-        #expect(sheet.speed.total == 30)
-        #expect(sheet.senses.map { $0.feet.total } == [120])
+        #expect(sheet.initiative.total == 1)
+        #expect(sheet.speed.total == 25)
+        #expect(sheet.senses.map { $0.feet.total } == [60])
         #expect(sheet.passivePerception.total == 13)
         #expect(sheet.resistances == [.poison])
         let proficient = sheet.skills.filter { $0.isProficient }.map { $0.name }
-        #expect(proficient == ["Athletics", "Intimidation", "Perception", "Survival"])
-        #expect(sheet.skills.first { $0.id == .athletics }?.bonus.total == 5)
-        #expect(sheet.proficiencies.languages == ["Common", "Dwarvish"])
-        #expect(sheet.proficiencies.tools == ["Dice"])
+        #expect(proficient == ["Insight", "Perception", "Religion", "Survival"])
+        #expect(sheet.skills.first { $0.id == .survival }?.bonus.total == 3)
+        #expect(sheet.proficiencies.languages == ["Common", "Dwarvish", "Elvish", "Giant"])
+        #expect(sheet.proficiencies.tools == ["Brewer’s Supplies"])
         #expect(sheet.carriedWeight == 64)
     }
 
@@ -60,21 +60,20 @@ struct SheetTests {
     func attacksDependOnEquipment() throws {
         let armed = try sheet()
         #expect(armed.attacks.map { $0.name } == ["Longsword", "Unarmed Strike"])
-        #expect(parts(armed.attacks[0].toHit) == ["Strength 3", "Proficiency 2"])
-        #expect(armed.attacks[0].damage.amount.string == "1d8 + 3")
-        #expect(armed.attacks[0].mastery?.name == "Sap")
-        #expect(armed.attacks[1].damage.amount.string == "4")
+        #expect(parts(armed.attacks[0].toHit) == ["Strength 2", "Proficiency 2"])
+        #expect(armed.attacks[0].damage.amount.string == "1d8 + 2")
+        #expect(armed.attacks[1].damage.amount.string == "3")
 
         let noShield = try sheet(unequip("srd:armor/shield"))
         #expect(noShield.armorClass.total == 17)
         #expect(noShield.attacks[1].isTwoHanded)
-        #expect(noShield.attacks[1].damage.amount.string == "1d10 + 3")
+        #expect(noShield.attacks[1].damage.amount.string == "1d10 + 2")
 
         let noArmor = try sheet {
             unequip("srd:armor/shield")(&$0)
             unequip("srd:armor/chain-mail")(&$0)
         }
-        #expect(parts(noArmor.armorClass) == ["Unarmored 10", "Dexterity 2"])
+        #expect(parts(noArmor.armorClass) == ["Unarmored 10", "Dexterity 1"])
         #expect(try sheet(unequip("srd:weapon/longsword")).attacks.count == 1)
     }
 
@@ -88,16 +87,16 @@ struct SheetTests {
         let action = try #require(sheet.actions.first { $0.name == "Second Wind" })
         #expect(action.healing?.amount.string == "1d10 + 1")
         #expect(action.isAvailable && action.activation == .bonusAction)
-        #expect(sheet.resources.first { $0.id == resource }?.maximum == 2)
+        #expect(sheet.resources.first { $0.id == resource }?.maximum == 1)
 
         sheet = try self.sheet {
             $0.classes[0].level = 10
-            $0.resourcesUsed[resource] = 4
+            $0.resourcesUsed[resource] = 1
         }
-        #expect(sheet.resources.first { $0.id == resource }?.maximum == 4)
+        #expect(sheet.resources.first { $0.id == resource }?.maximum == 1)
         #expect(sheet.actions.first { $0.name == "Second Wind" }?.isAvailable == false)
-        // 10 + 9 * 6, plus 2 a level for Constitution and 1 for Toughness.
-        #expect(sheet.hitPoints.maximum.total == 94)
+        // 10 + 9 * 6, plus 3 a level for Constitution and 1 for Toughness.
+        #expect(sheet.hitPoints.maximum.total == 104)
         #expect(sheet.proficiencyBonus == 4)
     }
 
@@ -107,7 +106,7 @@ struct SheetTests {
     func armorRules() throws {
         // Chain mail needs 13 Strength.
         let weak = try sheet { $0.baseAbilities[.str] = 8 }
-        #expect(weak.speed.total == 20)
+        #expect(weak.speed.total == 25)
         // A character with no training gets no AC from a shield.
         let untrained = try sheet { $0.classes = [] }
         #expect(untrained.armorClass.total == 16)
@@ -116,7 +115,7 @@ struct SheetTests {
 
     @Test
     func currentHitPointsStayInRange() throws {
-        #expect(try sheet { $0.damageTaken = 5 }.hitPoints.current == 8)
+        #expect(try sheet { $0.damageTaken = 5 }.hitPoints.current == 9)
         #expect(try sheet { $0.damageTaken = 99 }.hitPoints.current == 0)
     }
 
@@ -137,17 +136,20 @@ struct SheetTests {
     func listsChoices() throws {
         let sheet = try sheet { $0.answers = [:] }
         #expect(sheet.choices.map { $0.name } == [
-            "Ability Scores",
-            "Gaming Set",
-            "Skill Proficiencies",
+            "+2",
+            "Tools",
+            "Subrace",
+            "Languages",
+            "Fighter Skills",
             "Fighting Style",
-            "Weapon Mastery",
         ])
-        #expect(sheet.choices.map { $0.count } == [3, 1, 2, 1, 3])
-        #expect(sheet.choices[3].options.map { $0.name } == [
+        #expect(sheet.choices.map { $0.count } == [1, 1, 1, 2, 2, 1])
+        #expect(sheet.choices[5].options.map { $0.name } == [
             "Archery",
             "Defense",
+            "Dueling",
             "Great Weapon Fighting",
+            "Protection",
             "Two-Weapon Fighting",
         ])
         #expect(sheet.warnings.isEmpty)
@@ -158,16 +160,15 @@ struct SheetTests {
     func ignoresAnswersThatDontFit() throws {
         let sheet = try sheet {
             $0.answers = [
-                try! ChoiceKey(string: "srd:background/soldier#scores"): ["str", "str", "str"],
-                try! ChoiceKey(string: "srd:feature/fighter-fighting-style#style"): ["srd:feat/gone"],
+                try! ChoiceKey(string: "srd:background/acolyte#languages"): ["language.Elvish", "x"],
+                try! ChoiceKey(string: "srd:feature/fighter-fighting-style#picks"): ["srd:feature/gone"],
                 try! ChoiceKey(string: "srd:class/fighter#skills"): [
                     "skill.history",
-                    "skill.insight",
+                    "skill.athletics",
                     "skill.perception",
                 ],
             ]
         }
-        #expect(sheet.abilities[0].score.total == 17)
         #expect(sheet.warnings.count == 3)
         #expect(!sheet.skills.contains { $0.id == .perception && $0.isProficient })
     }
@@ -175,7 +176,7 @@ struct SheetTests {
     @Test
     func reportsMissingContent() throws {
         let sheet = try sheet {
-            $0.species = id("gone")
+            $0.race = id("gone")
             $0.inventory[2] = .init(
                 id: UUID(),
                 item: id("lost"),
@@ -185,7 +186,7 @@ struct SheetTests {
                 isAttuned: false,
             )
         }
-        #expect(sheet.species?.name == "gone")
+        #expect(sheet.race?.name == "gone")
         #expect(sheet.warnings.count == 2)
     }
 
@@ -253,7 +254,7 @@ struct SheetTests {
             edits: [ContentEdit(original: original, entry: entry)],
         )
         let sheet = Sheet.derive(character: try exampleFighter(), content: edited)
-        #expect(sheet.attacks[0].damage.amount.string == "2d8 + 3")
+        #expect(sheet.attacks[0].damage.amount.string == "2d8 + 2")
     }
 
     // MARK: - Amounts

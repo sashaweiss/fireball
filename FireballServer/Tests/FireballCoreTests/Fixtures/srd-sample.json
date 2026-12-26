@@ -36,7 +36,7 @@
         },
         { "type": "entry", "level": 1, "entry": "srd:feature/fighting-style" },
         { "type": "entry", "level": 1, "entry": "srd:feature/second-wind" },
-        { "type": "entry", "level": 1, "entry": "srd:feature/fighter-weapon-mastery" }
+        { "type": "entry", "level": 1, "entry": "srd:feature/pastimes" }
       ],
       "isFullyAutomated": false
     },
@@ -84,24 +84,24 @@
       "isFullyAutomated": true
     },
     {
-      "id": "srd:feature/fighter-weapon-mastery",
-      "name": "Weapon Mastery",
-      "text": "Your training with weapons allows you to use the mastery properties of three kinds of Simple or Martial weapons of your choice. Whenever you finish a Long Rest, you can practice weapon drills and change one of those weapon choices.\n\nWhen you reach certain Fighter levels, you gain the ability to use the mastery properties of more kinds of weapons, as shown in the Weapon Mastery column of the Fighter Features table.",
+      "id": "srd:feature/pastimes",
+      "name": "Pastimes",
+      "text": "You know how to pass the time.",
       "details": { "kind": "feature" },
       "scaling": [
         {
           "id": "count",
-          "name": "Weapon Mastery",
-          "values": { "1": "3", "4": "4", "10": "5", "16": "6" }
+          "name": "Pastimes",
+          "values": { "1": "1", "4": "2", "16": "3" }
         }
       ],
       "grants": [
         {
           "type": "choice",
-          "id": "weapons",
-          "name": "Weapon Mastery",
+          "id": "tools",
+          "name": "Pastimes",
           "count": "scale(count)",
-          "from": { "type": "weaponMasteries", "categories": ["simple", "martial"] }
+          "from": { "type": "proficiencies", "proficiencies": ["tool.Dice", "tool.Lute", "tool.Drum"] }
         }
       ],
       "isFullyAutomated": true
@@ -133,15 +133,14 @@
         "category": "martial",
         "range": "melee",
         "damage": { "amount": "1d8", "type": "slashing" },
-        "versatileDamage": "1d10",
-        "mastery": "srd:rule/sap"
+        "versatileDamage": "1d10"
       },
       "isFullyAutomated": true
     },
     {
-      "id": "srd:rule/sap",
-      "name": "Sap",
-      "text": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn.",
+      "id": "srd:rule/versatile",
+      "name": "Versatile",
+      "text": "This weapon can be used with one or two hands.",
       "details": { "kind": "rule" },
       "isFullyAutomated": false
     },

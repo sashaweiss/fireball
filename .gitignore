@@ -5,3 +5,5 @@ plans/
 xcuserdata/
 release/
 release-identity.json
+content/*
+!content/srd.json

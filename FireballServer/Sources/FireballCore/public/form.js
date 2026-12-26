@@ -212,11 +212,12 @@ export class Form {
 
   // Parts of the entry in this form.
   parts() {
-    const parts = { resources: [], effects: [] };
+    const parts = { resources: [], effects: [], choices: [] };
     const visit = (value) => {
       if (!value || typeof value !== "object") return;
       if (value.type === "resource" && value.id) parts.resources.push(value);
       if (value.type === "effect" && value.id) parts.effects.push(value);
+      if (value.type === "choice" && value.id) parts.choices.push(value);
       Object.values(value).forEach((child) => visit(child));
     };
     visit(this.value.grants);

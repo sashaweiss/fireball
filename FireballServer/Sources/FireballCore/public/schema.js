@@ -28,7 +28,7 @@ const weaponProperties = [
 ];
 export const kinds = named({
   weapon: "Weapon", armor: "Armor", gear: "Gear", variant: "Magic version of an item", spell: "Spell",
-  class: "Class", subclass: "Subclass", feature: "Feature", feat: "Feat", species: "Species", background: "Background",
+  class: "Class", subclass: "Subclass", feature: "Feature", feat: "Feat", race: "Race", subrace: "Subrace", background: "Background",
   rule: "Rule",
 });
 const itemKinds = ["weapon", "armor", "gear", "variant"];
@@ -109,6 +109,9 @@ const action = [
   field("consumesItem", "Uses up the item", flag, { when: ({ kind }) => itemKinds.includes(kind) }),
 ];
 
+const schools = options(
+  "abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation",
+);
 const isSpellFilter = (value) => value.kind === "spell";
 const choiceSource = union("type", {
   entries: {
@@ -120,6 +123,11 @@ const choiceSource = union("type", {
       optional("maximumSpellLevel", "Highest spell level", formula, { when: (_, value) => isSpellFilter(value) }),
       optional("castingCosts", "Can be cast without a spell slot", costs, {
         when: (_, value) => isSpellFilter(value), hint: "For these costs, or freely if there are none",
+      }),
+      field("schools", "Schools", checks(schools), { when: (_, value) => isSpellFilter(value), hint: "Leave empty for all" }),
+      field("isRitualOnly", "Only as Rituals, like a spellbook", flag, { when: (_, value) => isSpellFilter(value) }),
+      field("pickedFor", "Only what's picked for", { is: "picks", from: { source: "parts", kind: "choices" } }, {
+        hint: "Other choices in this entry, such as a spellbook. Leave empty for no limit",
       }),
     ],
   },
@@ -136,10 +144,6 @@ const choiceSource = union("type", {
       field("maximumScore", "Up to a score of", integer, { initial: 20 }),
     ],
   },
-  weaponMasteries: {
-    label: "Weapon masteries",
-    fields: [field("categories", "Categories", checks(weaponCategories)), optional("range", "Range", select(ranges))],
-  },
   options: {
     label: "A list of options",
     fields: [field("options", "Options", list(() => option, "option"))],
@@ -149,7 +153,7 @@ const choiceSource = union("type", {
 // MARK: Grants
 
 // Levels only mean something here for these.
-const levelKinds = ["class", "subclass", "species", "feature"];
+const levelKinds = ["class", "subclass", "race", "subrace", "feature"];
 const common = [
   optional("level", "From level", integer, {
     when: ({ kind }) => levelKinds.includes(kind),
@@ -161,7 +165,7 @@ const common = [
 ];
 
 const conditions = field("conditions", "Only while", checks(
-  options("wearingArmor", "notWearingArmor", "notWearingHeavyArmor", "notUsingShield"),
+  options("wearingArmor", "notWearingArmor", "notWearingHeavyArmor", "notUsingShield", "slowedByArmor"),
 ));
 
 export const grant = union("type", {
@@ -173,6 +177,20 @@ export const grant = union("type", {
       field("amount", "Amount", formula, { hint: formulaHint }),
       optional("maximum", "Up to", integer, { hint: "Adding stops at this total" }),
       conditions,
+    ],
+  },
+  abilityIncrease: {
+    label: "Race's ability score increase",
+    fields: [
+      id, field("amount", "Amount", integer, { initial: 1 }),
+      optional("ability", "Usually goes to", select(abilities), { hint: "The player can move it. Leave empty if they always pick" }),
+    ],
+  },
+  spellList: {
+    label: "Spells added to a class's list",
+    fields: [
+      field("tag", "List", { is: "pick", from: { source: "tags" } }, { hint: "Such as warlock-spell" }),
+      field("spells", "Spells", entries("spell")),
     ],
   },
   proficiency: { label: "Proficiency", fields: [field("proficiency", "In", proficiency)] },
@@ -269,6 +287,7 @@ export const grant = union("type", {
       id, name,
       field("count", "How many", formula, { initial: "1" }),
       field("from", "Choose from", choiceSource, { initial: { type: "options" } }),
+      field("isOptional", "They can pick fewer", flag),
     ],
   },
 }, common);
@@ -290,17 +309,28 @@ const magicBonus = optional("magicBonus", "Magic bonus", integer);
 const spellcasting = optional("spellcasting", "Spellcasting", object(
   field("ability", "Ability", select(abilities), { initial: "int" }),
   field("slots", "Spell slots", select(named({
-    full: "Full, like a Wizard", half: "Half, like a Paladin", third: "A third", pact: "Pact Magic, like a Warlock",
+    full: "Full, like a Wizard", half: "Half, like a Paladin", halfRoundedUp: "Half, from level 1, like an Artificer", third: "A third", pact: "Pact Magic, like a Warlock",
   })), { initial: "full" }),
 ), { hint: "Which spells it can prepare is up to its choices" });
-const startingEquipment = field("startingEquipment", "Starting equipment", list(() => object(
+const equipmentOption = object(
   field("items", "Items", list(() => object(
     field("item", "Item", entry("weapon", "armor", "gear")),
     field("quantity", "Quantity", integer, { initial: 1 }),
   ), "item")),
-  field("copper", "Money in GP", money, { initial: 0 }),
-  optional("note", "Anything else", text, { hint: "Such as an instrument of their choice" }),
-), "option"), { hint: "The player picks one" });
+  field("picks", "Items they pick", list(() => object(
+    field("name", "Name", text, { hint: "Such as any simple weapon" }),
+    field("quantity", "Quantity", integer, { initial: 1 }),
+    field("from", "Any", { ...object(
+      field("kind", "Kind", select(kinds.filter((x) => itemKinds.includes(x.value))), { initial: "weapon" }),
+      field("tags", "Tagged with any of", tags, { hint: "Leave empty for all of them" }),
+    ), isPlain: true }),
+  ), "item")),
+  optional("copper", "Money in GP", money),
+  optional("note", "Anything else", text),
+);
+const startingEquipment = field("startingEquipment", "Starting equipment", list(() => object(
+  field("options", "Options", list(() => equipmentOption, "option"), { hint: "The player picks one, if there are several" }),
+), "line"), { hint: "They get every line" });
 
 const details = {
   weapon: [
@@ -315,7 +345,7 @@ const details = {
     optional("distance", "Has a range in feet", object(
       field("normal", "Normal range", integer), field("long", "Long range", integer),
     )),
-    optional("mastery", "Mastery", { is: "pick", from: { source: "entries", kinds: ["rule"], tag: "weapon-mastery" } }),
+    optional("baseWeapon", "Kind of weapon", text, { hint: "Such as Longsword, for proficiency. Leave empty if that's its name" }),
     magicBonus, item,
   ],
   armor: [
@@ -339,9 +369,7 @@ const details = {
   ],
   spell: [
     field("level", "Level", integer, { initial: 1, hint: "0 for a cantrip" }),
-    field("school", "School", select(options(
-      "abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation",
-    )), { initial: "evocation" }),
+    field("school", "School", select(schools), { initial: "evocation" }),
     field("castingTime", "Casting time", text, { initial: "Action" }),
     field("range", "Range", text, { initial: "60 feet" }),
     field("duration", "Duration", text, { initial: "Instantaneous", hint: "Such as Concentration, up to 1 minute" }),
@@ -356,10 +384,11 @@ const details = {
     spellcasting, startingEquipment,
   ],
   subclass: [field("class", "Class", entry("class")), spellcasting],
-  species: [
+  race: [
     field("sizes", "Sizes", checks(options("small", "medium")), { initial: ["medium"], hint: "For reference: the sheet doesn't use it yet" }),
     field("speed", "Speed in feet", integer, { initial: 30 }),
   ],
+  subrace: [field("race", "Race", entry("race"))],
   background: [startingEquipment],
   feat: [field("isRepeatable", "Can be taken more than once", flag)],
   feature: [],
@@ -455,6 +484,8 @@ export function title(value, type, names) {
         const change = value.operation === "atLeast" ? "at least" : /^[-−]/.test(value.amount ?? "") ? "" : "+";
         return value.stat && `${names(value.stat)} ${change}${change.length > 1 ? " " : ""}${value.amount ?? ""}`;
       }
+      case "abilityIncrease": return value.id && `+${value.amount} ${value.ability ? abilities.find((x) => x.value === value.ability).name : "to any ability"}`;
+      case "spellList": return value.tag && `${value.spells?.length ?? 0} more ${value.tag}s`;
       case "proficiency": return value.proficiency && `Proficiency: ${names(value.proficiency)}`;
       case "expertise": return value.proficiency && `Expertise: ${names(value.proficiency)}`;
       case "resistance": return value.damageType && `Resistance to ${value.damageType}`;

@@ -126,9 +126,9 @@ struct ContentAPITests {
         #expect(try await send("GET", "entries/\(user["id"]!)").status == 200)
 
         // The same goes for editing the SRD.
-        var wind = try await entry("srd:feature/second-wind")
-        wind["grants"] = [Any]()
-        #expect(try await send("PUT", "entries/srd:feature/second-wind", wind).status == 400)
+        var ki = try await entry("srd:feature/ki")
+        ki["grants"] = [Any]()
+        #expect(try await send("PUT", "entries/srd:feature/ki", ki).status == 400)
         #expect(names("edits").isEmpty)
     }
 
@@ -171,7 +171,7 @@ struct ContentAPITests {
         #expect((wind?["resources"] as? [[String: String]])?.first?["id"] == "second-wind")
         let vocabulary = try await send("GET", "vocabulary").body
         let proficiencies = try #require(vocabulary["proficiencies"] as? [[String: String]])
-        #expect(proficiencies.contains { $0["value"] == "tool.Dice" })
+        #expect(proficiencies.contains { $0["value"] == "tool.Dice Set" })
         #expect(proficiencies.contains { $0["value"] == "language.Dwarvish" })
     }
 

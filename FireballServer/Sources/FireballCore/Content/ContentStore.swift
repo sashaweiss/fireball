@@ -10,8 +10,8 @@ struct RejectedEntry: Sendable {
     let issues: [ContentIssue]
 }
 
-/// Loads and saves rules content: the bundled SRD, homebrew in `packs/`, and
-/// changes to the SRD in `edits/`.
+/// Loads and saves rules content: the bundled SRD, other books in `books/`,
+/// homebrew in `packs/`, and changes to the SRD and books in `edits/`.
 actor ContentStore {
     static let srd: Pack = {
         do {
@@ -29,6 +29,7 @@ actor ContentStore {
 
     private struct Snapshot {
         let files: [URL: FileState]
+        let books: [Pack]
         /// What could be read, even if it isn't used.
         let packs: [(file: URL, pack: Pack)]
         let edits: [(file: URL, edit: ContentEdit)]
@@ -54,6 +55,7 @@ actor ContentStore {
         self.directory = directory
     }
 
+    private var booksDirectory: URL { directory.appendingPathComponent("books") }
     private var packsDirectory: URL { directory.appendingPathComponent("packs") }
     private var editsDirectory: URL { directory.appendingPathComponent("edits") }
 
@@ -75,7 +77,7 @@ actor ContentStore {
             else { return nil }
             return RejectedEntry(
                 entry: edit.entry,
-                pack: Self.srd.name,
+                pack: loaded.content.packs.first { $0.entries.contains(original) }?.name ?? "",
                 original: original,
                 issues: issues(edit.entry),
             )
@@ -89,9 +91,11 @@ actor ContentStore {
     }
 
     private func load() -> Snapshot {
+        let bookFiles = files(directory: booksDirectory)
         let packFiles = files(directory: packsDirectory)
         let editFiles = files(directory: editsDirectory)
         let files = packFiles.merging(editFiles) { first, _ in first }
+            .merging(bookFiles) { first, _ in first }
         if let snapshot, snapshot.files == files { return snapshot }
 
         var problems: [ContentProblem] = []
@@ -112,10 +116,13 @@ actor ContentStore {
                 }
             }
         }
+        // The SRD might be next to them, but it's bundled.
+        let books = read(Pack.self, files: bookFiles).map { $0.1 }.filter { $0.id != Self.srd.id }
         let packs = read(Pack.self, files: packFiles)
         let edits = read(ContentEdit.self, files: editFiles)
         let content = Content(
             srd: Self.srd,
+            books: books,
             homebrew: packs.map { $0.1 },
             edits: edits.map { $0.1 },
             problems: problems,
@@ -125,6 +132,7 @@ actor ContentStore {
         }
         let loaded = Snapshot(
             files: files,
+            books: books,
             packs: packs,
             edits: edits,
             problems: problems,
@@ -256,6 +264,7 @@ actor ContentStore {
         }
         let content = Content(
             srd: Self.srd,
+            books: loaded.books,
             homebrew: packs,
             edits: edits,
             problems: loaded.problems,

@@ -18,13 +18,13 @@ export async function contentPage() {
   const select = (label, options, value) => h("select", { "aria-label": label },
     options.map(([key, name]) => h("option", { value: key, selected: key === value }, name)));
   const kind = select("Kind", [["", "Everything"], ...kinds.map((x) => [x.value, x.name])], saved.get("kind"));
-  const source = select("Source", [["", "Any source"], ["homebrew", "Homebrew"], ["edited", "Edited"]], saved.get("source"));
+  const source = select("Source", [["", "Any source"], ["homebrew", "Homebrew"], ["edited", "Edited"], ...[...new Set(all.map((x) => x.pack))].sort().map((x) => [x, x])], saved.get("source"));
   const list = h("ul", { class: "entries" });
   const count = h("p", { class: "muted small", role: "status" });
 
   const render = () => {
     const matches = find(all, search.value.trim()).filter((x) => (!kind.value || x.kind === kind.value)
-      && (!source.value || (source.value === "homebrew" ? x.isHomebrew : x.isEdited)));
+      && (!source.value || (source.value === "homebrew" ? x.isHomebrew : source.value === "edited" ? x.isEdited : x.pack === source.value)));
     list.replaceChildren(...matches.slice(0, limit).map((x) => h("li", { class: "row" },
       h("button", { type: "button", class: "link", onclick: () => openEntry(x.id) }, x.name),
       h("span", { class: "grow muted small" }, x.note),
@@ -86,7 +86,7 @@ function uuid() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
-async function editor({ entry, isNew = false, isHomebrew = true, original, isEditOutdated = false, issues }) {
+async function editor({ entry, isNew = false, isHomebrew = true, original, isEditOutdated = false, issues, pack }) {
   const catalog = await Catalog.load();
   const { kind } = entry.details;
   let saved = JSON.stringify(entry);
@@ -171,7 +171,7 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
   return h("main", { class: "medium" },
     h("h1", {}, isNew ? `New ${kindName(kind).toLowerCase()}` : entry.name),
     h("p", { class: "muted" }, isNew || isHomebrew ? `${kindName(kind)}, homebrew`
-      : `${kindName(kind)} from the SRD. Your edits are kept separately, so you can always bring back the original.`),
+      : `${kindName(kind)} from ${pack}. Your edits are kept separately, so you can always bring back the original.`),
     issues && h("p", { class: "warnings", role: "alert" }, original ? "This edit isn't in use, so the original is used instead. " : "This isn't in use. ",
       issues.length ? "Fix what's marked below." : "Something else in its pack has a problem."),
     isNew && kind === "class" && entry.name && h("p", { class: "warnings" },

@@ -65,6 +65,7 @@ extension Proficiency {
         case .skill(let skill): skill.name
         case .weapon(let category): "\(words(category.rawValue)) weapons"
         case .martialWeapons(let property): "Martial weapons with \(property.name)"
+        case .namedWeapon(let name): name
         case .armor(.shield): "Shields"
         case .armor(let category): "\(words(category.rawValue)) armor"
         case .tool(let name), .language(let name): name

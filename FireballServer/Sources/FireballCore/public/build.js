@@ -90,7 +90,7 @@ export async function buildPage(id) {
     return panel("Basics", h("div", { class: "form" },
       h("div", { class: "fields" },
         h("div", { class: "field" }, h("label", { for: "build-name" }, "Name"), name),
-        field("Species", entryButton("Species", character.species, "species", (species) => changeProfile({ species })), character.species),
+        field("Race", entryButton("Race", character.race, "race", (race) => changeProfile({ race })), character.race),
         field("Background", entryButton("Background", character.background, "background", (background) => changeProfile({ background })), character.background)),
       h("h3", {}, "Classes"),
       h("ul", { class: "plain-list" }, character.classes.map((x, index) => classRow(x, index))),
@@ -144,7 +144,30 @@ export async function buildPage(id) {
         return h("li", {}, h("span", {}, name), input,
           h("span", { class: "muted small" }, `${summary.score.total} (${signed(summary.modifier)}) in all`));
       })),
+      increases(),
       h("button", { type: "button", onclick: rollScores }, "Roll for scores"));
+  }
+
+  // Where the race's increases go.
+  function increases() {
+    const all = sheet.choices.filter((x) => x.increase);
+    if (!all.length) return null;
+    const isMoved = all.some((x) => x.increase.usual && x.answer[0] !== x.increase.usual);
+    return [
+      h("h3", {}, "Increases from your race"),
+      h("div", { class: "row" }, all.map((item) => {
+        const { usual } = item.increase;
+        const select = h("select", {
+          "aria-label": `${item.name} from ${item.source.name}`, "data-key": item.id,
+          onchange: () => change("answer", { choice: item.id, answer: select.value && select.value !== usual ? [select.value] : [] }),
+        }, !usual && h("option", { value: "" }, "Pick one"),
+        item.options.map((x) => h("option", { value: x.value, selected: x.value === item.answer[0] }, x.value === usual ? `${x.name} (usual)` : x.name)));
+        return h("label", { class: "row" }, h("strong", {}, item.name), select);
+      }), isMoved && h("button", {
+        type: "button", "data-key": "usual-increases", onclick: () => all.forEach((x) => change("answer", { choice: x.id, answer: [] })),
+      }, "Reset")),
+      h("p", { class: "muted small" }, "You can move each one, as long as they all go to different abilities."),
+    ];
   }
 
   function rollScores() {
@@ -161,13 +184,15 @@ export async function buildPage(id) {
   // MARK: Choices
 
   function choices() {
-    const all = sheet.choices.filter((x) => x.count > 0);
-    const open = all.filter((x) => x.answer.length < x.count);
-    const done = all.filter((x) => x.answer.length >= x.count);
+    const all = sheet.choices.filter((x) => x.count > 0 && !x.increase);
+    const optional = all.filter((x) => x.isOptional);
+    const open = all.filter((x) => !x.isOptional && x.answer.length < x.count);
+    const done = all.filter((x) => !x.isOptional && x.answer.length >= x.count);
     return h("section", { class: "panel", id: "choices", "aria-label": "Choices" }, h("h2", {}, "Choices"),
-      !all.length && h("p", { class: "muted" }, "None yet. Choose a class, species, and background first."),
+      !all.length && h("p", { class: "muted" }, "None yet. Choose a class, race, and background first."),
       all.length > 0 && !open.length && h("p", { class: "muted" }, "All made."),
       open.map((x) => choice(x)),
+      optional.length > 0 && h("details", { "data-key": "optional" }, h("summary", {}, `Optional (${optional.length})`), optional.map((x) => choice(x))),
       done.length > 0 && h("details", { "data-key": "done" }, h("summary", {}, `Made (${done.length})`), done.map((x) => choice(x))));
   }
 
@@ -175,7 +200,7 @@ export async function buildPage(id) {
     const answer = (update) => change("answer", () => ({
       choice: item.id, answer: update(sheet.choices.find((x) => x.id === item.id)?.answer ?? []),
     }));
-    const progress = h("span", { class: "muted small" }, ` ${item.answer.length} of ${item.count}`);
+    const progress = h("span", { class: "muted small" }, item.isOptional ? ` ${item.answer.length} picked` : ` ${item.answer.length} of ${item.count}`);
     const element = (control) => h("fieldset", { class: "choice" },
       h("legend", {}, item.name, progress),
       item.source.name !== item.name && h("p", { class: "muted small" }, item.source.name), control);
@@ -239,7 +264,7 @@ export async function buildPage(id) {
     const from = { source: "proficiencies" };
     const options = catalog.choices(from).filter((x) => x.value.startsWith("language.") && !known.includes(x.value));
     return panel("Languages",
-      h("p", { class: "muted small" }, "Common and two more, besides any that features give."),
+      h("p", { class: "muted small" }, "Besides those from your race, background, and class."),
       h("div", { class: "row" },
         known.map((value) => h("span", { class: "chip" }, catalog.name(value), h("button", {
           type: "button", class: "plain", "aria-label": `Remove ${catalog.name(value)}`, "data-key": `remove-${value}`, "data-next": "add-language",
@@ -298,32 +323,68 @@ export async function buildPage(id) {
   async function startingEquipment() {
     const ids = [character.classes[0]?.id, character.background].filter(Boolean);
     const responses = await Promise.all(ids.map((x) => get(`entries/${x}`).catch(() => null)));
-    return responses.filter(Boolean).map(({ entry }) => ({ name: entry.name, options: entry.details.startingEquipment ?? [] }))
-      .filter((x) => x.options.length);
+    // Each line is one choice. `picks` are for the option that's selected.
+    return responses.filter(Boolean).map(({ entry }) => ({
+      name: entry.name,
+      lines: (entry.details.startingEquipment ?? []).map(({ options }) => ({
+        options, selected: options.length === 1 ? 0 : undefined, picks: [],
+      })),
+    })).filter((x) => x.lines.length);
   }
+
+  const describeOption = ({ items = [], picks = [], copper, note }) => [
+    ...items.map((x) => `${x.quantity > 1 ? `${x.quantity} × ` : ""}${catalog.name(x.item)}`),
+    ...picks.map((x) => (x.quantity > 1 ? `${x.quantity} × ${x.name}` : x.name)), copper > 0 && money(copper), note,
+  ].filter(Boolean).join(", ");
 
   function equipmentPanel() {
     if (!equipment.length) return null;
-    const describeOption = ({ items, copper, note }) => [
-      ...items.map((x) => `${x.quantity > 1 ? `${x.quantity} × ` : ""}${catalog.name(x.item)}`), copper > 0 && money(copper), note,
-    ].filter(Boolean).join(", ");
     return panel("Starting equipment",
-      sheet.inventory.length > 0 && h("p", { class: "muted small" }, `Already carrying ${sheet.inventory.length} kinds of items.`),
+      sheet.inventory.length > 0 && h("p", { class: "muted small" }, `Already carrying ${sheet.inventory.length} ${sheet.inventory.length === 1 ? "kind" : "kinds"} of items.`),
       equipment.map((source) => [
         h("h3", {}, source.name),
-        h("ul", { class: "plain-list" }, source.options.map((x, index) => h("li", { class: "row" },
-          h("span", { class: "grow" }, describeOption(x)),
-          h("button", { type: "button", "aria-label": `Take option ${index + 1} from ${source.name}`, "data-key": `take ${source.name} ${index}`, onclick: () => take(x) }, "Take this")))),
+        h("ul", { class: "plain-list" }, source.lines.map((line, index) => h("li", {}, equipmentLine(source, line, index)))),
+        h("button", { type: "button", "data-key": `take ${source.name}`, onclick: () => take(source) }, `Add ${source.name} equipment`),
       ]));
   }
 
+  function equipmentLine(source, line, index) {
+    const key = `${source.name} ${index}`;
+    const picks = line.selected === undefined ? [] : line.options[line.selected].picks ?? [];
+    return [
+      line.options.length === 1 ? h("span", {}, describeOption(line.options[0]))
+        : h("div", { class: "checks" }, line.options.map((option, position) => h("label", {}, h("input", {
+          type: "radio", name: key, checked: line.selected === position, "data-key": `${key} ${position}`,
+          onchange: () => { Object.assign(line, { selected: position, picks: [] }); render(); },
+        }), describeOption(option)))),
+      picks.map((x, position) => h("div", {}, h("button", {
+        type: "button", class: "picker", "data-key": `${key} pick ${position}`,
+        onclick: () => pick(x.name, {
+          choices: catalog.choices({ source: "entries", kinds: [x.from.kind], tags: x.from.tags }),
+          onPick: ({ value }) => { line.picks[position] = value; render(); },
+        }),
+      }, line.picks[position] ? catalog.name(line.picks[position]) : `Choose ${x.name}…`))),
+    ];
+  }
+
   let isTaking = false;
-  async function take({ items, copper, note }) {
+  async function take({ name, lines }) {
     if (isTaking) return;
+    const isReady = lines.every((x) => x.selected !== undefined && (x.options[x.selected].picks ?? []).every((_, i) => x.picks[i]));
+    if (!isReady) {
+      toast(`Choose the rest of the ${name} equipment first`);
+      return;
+    }
+    const picked = lines.map((x) => ({ ...x.options[x.selected], chosen: x.picks }));
+    const items = picked.flatMap((x) => [
+      ...(x.items ?? []), ...(x.picks ?? []).map((y, i) => ({ item: x.chosen[i], quantity: y.quantity })),
+    ]);
+    const copper = picked.reduce((total, x) => total + (x.copper ?? 0), 0);
+    const notes = picked.map((x) => x.note).filter(Boolean);
     isTaking = true;
     const isTaken = await change("add-equipment", { items, copper });
     isTaking = false;
-    if (isTaken) toast(note ? `Added. Still to add: ${note}` : "Added to the inventory");
+    if (isTaken) toast(notes.length ? `Added. Still to add: ${notes.join(", ")}` : "Added to the inventory");
   }
 
   function confirmDelete() {

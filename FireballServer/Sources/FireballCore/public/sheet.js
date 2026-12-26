@@ -71,10 +71,10 @@ export async function sheetPage(id) {
       type: "button", class: "link", onclick: () => openEntry(reference.id),
     }, reference.name);
     const parts = [
-      link(sheet.species), link(sheet.background),
+      link(sheet.race), link(sheet.background),
       ...sheet.classes.map((c) => [link(c), ` ${c.level}`]),
     ].filter(Boolean);
-    const open = sheet.choices.filter((x) => x.answer.length < x.count).length;
+    const open = sheet.choices.filter((x) => !x.isOptional && x.answer.length < x.count).length;
     return h("header", { class: "sheet-header" },
       h("div", { class: "row" },
         h("h1", { class: "grow" }, sheet.name),
@@ -279,10 +279,7 @@ export async function sheetPage(id) {
         attack.extraDamage.map((extra) => h("div", { class: "row small" },
           h("span", { class: "grow muted" }, [extra.name, extra.note].filter(Boolean).join(", ")),
           damageButtons(extra.name, extra.damage, true))),
-        h("div", { class: "muted small" }, details,
-          attack.mastery && [" · Mastery: ", h("button", {
-            type: "button", class: "link", onclick: () => openEntry(attack.mastery.id),
-          }, attack.mastery.name)]));
+        h("div", { class: "muted small" }, details));
     })));
   }
 

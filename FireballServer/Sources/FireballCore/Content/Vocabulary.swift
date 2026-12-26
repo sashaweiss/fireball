@@ -76,6 +76,8 @@ enum Condition: String, Codable, CaseIterable, Sendable {
     case notWearingArmor
     case notWearingHeavyArmor
     case notUsingShield
+    /// Wearing armor that needs more Strength.
+    case slowedByArmor
 }
 
 /// The conditions in the rules glossary.
@@ -277,6 +279,8 @@ enum Proficiency: StringCodable {
     case weapon(WeaponCategory)
     /// Only Martial weapons with a property, as in `weapon.martial.light`.
     case martialWeapons(Weapon.Property)
+    /// One kind of weapon by name, as in `weapon.Longsword`.
+    case namedWeapon(String)
     case armor(ArmorCategory)
     case tool(String)
     case language(String)
@@ -297,7 +301,8 @@ enum Proficiency: StringCodable {
         case "weapon": argument.flatMap { argument in
                 let (category, property) = parseArgument(argument)
                 guard let property else {
-                    return WeaponCategory(rawValue: category).map { .weapon($0) }
+                    if let category = WeaponCategory(rawValue: category) { return .weapon(category) }
+                    return category.first?.isUppercase == true ? .namedWeapon(category) : nil
                 }
                 guard category == "martial" else { return nil }
                 return Weapon.Property(rawValue: property).map { .martialWeapons($0) }
@@ -317,6 +322,7 @@ enum Proficiency: StringCodable {
         case .skill(let skill): "skill.\(skill.rawValue)"
         case .weapon(let category): "weapon.\(category.rawValue)"
         case .martialWeapons(let property): "weapon.martial.\(property.rawValue)"
+        case .namedWeapon(let name): "weapon.\(name)"
         case .armor(let category): "armor.\(category.rawValue)"
         case .tool(let name): "tool.\(name)"
         case .language(let name): "language.\(name)"
