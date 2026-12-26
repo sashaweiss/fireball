@@ -29,9 +29,10 @@ export function rollTest(label, bonus, { rollMode, criticalFrom } = {}) {
   let note = null;
   if (criticalFrom && result.kept >= criticalFrom) note = { kind: "good", text: "Critical hit!" };
   if (criticalFrom && result.kept === 1) note = { kind: "bad", text: "Miss" };
-  show(`${label}${suffix}`, `d20 (${rolls}) ${signed(bonus)}`, result.total, note);
+  const extra = rollMode?.bonus ? rollDice(rollMode.bonus) : null;
+  const detail = [`d20 (${rolls})`, signed(bonus), extra && `+ ${rollMode.bonus} (${extra.total})`];
+  show(`${label}${suffix}`, detail.filter(Boolean).join(" "), result.total + (extra?.total ?? 0), note);
   setMode("normal");
-  return result;
 }
 
 export function rollAmount(label, amount, options = {}) {

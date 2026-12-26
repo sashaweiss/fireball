@@ -45,6 +45,7 @@ enum Grant: Codable, Equatable, Sendable {
     case immunity(DamageType)
     case conditionImmunity(StatusCondition)
     case rollMode(RollModeGrant)
+    case rollBonus(RollBonus)
     case hitDamage(HitDamage)
     case unarmedStrike(UnarmedStrike)
     case resource(Resource)
@@ -64,6 +65,7 @@ enum Grant: Codable, Equatable, Sendable {
         case immunity
         case conditionImmunity
         case rollMode
+        case rollBonus
         case hitDamage
         case unarmedStrike
         case resource
@@ -109,6 +111,8 @@ enum Grant: Codable, Equatable, Sendable {
             )
         case .rollMode:
             self = .rollMode(try RollModeGrant(from: decoder))
+        case .rollBonus:
+            self = .rollBonus(try RollBonus(from: decoder))
         case .hitDamage:
             self = .hitDamage(try HitDamage(from: decoder))
         case .unarmedStrike:
@@ -152,6 +156,9 @@ enum Grant: Codable, Equatable, Sendable {
         case .rollMode(let rollMode):
             try container.encode(Kind.rollMode, forKey: .type)
             try rollMode.encode(to: encoder)
+        case .rollBonus(let bonus):
+            try container.encode(Kind.rollBonus, forKey: .type)
+            try bonus.encode(to: encoder)
         case .hitDamage(let damage):
             try container.encode(Kind.hitDamage, forKey: .type)
             try damage.encode(to: encoder)
@@ -217,6 +224,15 @@ struct RollModeGrant: Codable, Equatable, Sendable {
     var mode: Mode
     /// When it applies, as in "against being Frightened". The sheet shows it,
     /// but leaves applying it to the player. Nil means always.
+    var note: String?
+}
+
+/// Dice to add to a d20 roll, such as 1d4 from Bless. Fixed amounts are
+/// modifiers instead.
+struct RollBonus: Codable, Equatable, Sendable {
+    var on: D20Test
+    var amount: Formula
+    /// When it applies, as for `RollModeGrant`.
     var note: String?
 }
 
@@ -339,7 +355,8 @@ struct Action: Codable, Equatable, Sendable {
 
     struct Damage: Codable, Equatable, Sendable {
         var amount: Formula
-        var type: DamageType
+        /// Nil if it's one of several, as for Chromatic Orb.
+        var type: DamageType?
         /// Added for each spell slot level above the spell's own, or use spent
         /// above the first.
         var perExtra: Formula?

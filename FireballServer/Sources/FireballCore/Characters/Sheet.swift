@@ -30,6 +30,8 @@ struct Sheet: Encodable, Sendable {
     struct RollMode: Encodable, Equatable, Sendable {
         /// Nil if there's neither, or both.
         var mode: RollModeGrant.Mode?
+        /// Added to the roll, for bonuses that are dice.
+        var bonus: Amount?
         var notes: [String] = []
     }
 
@@ -75,7 +77,7 @@ struct Sheet: Encodable, Sendable {
 
     struct Damage: Encodable, Sendable {
         let amount: Amount
-        let type: DamageType
+        let type: DamageType?
         let perExtra: Amount?
     }
 
@@ -129,6 +131,7 @@ struct Sheet: Encodable, Sendable {
         let activation: FireballCore.Action.Activation
         let costs: [Cost]
         let toHit: Value?
+        let mode: RollMode
         let save: Save?
         let damage: [Damage]
         let healing: Healing?

@@ -175,6 +175,8 @@ struct ContentValidator {
             case .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
                  .rollMode:
                 break
+            case .rollBonus(let bonus):
+                check(formula: bonus.amount, use: .roll, entry: entry, path: "\(path).amount")
             case .hitDamage(let damage):
                 check(formula: damage.amount, use: .roll, entry: entry, path: "\(path).amount")
             case .unarmedStrike(let strike):

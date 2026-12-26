@@ -5,7 +5,7 @@ import Foundation
 actor ContentStore {
     static let srd: Pack = {
         do {
-            return try Pack.read(data: Data(PackageResources.srd_json))
+            return try Pack.read(data: Data(EmbeddedText.srd.utf8))
         } catch {
             fatalError("the bundled SRD is invalid: \(error)")
         }

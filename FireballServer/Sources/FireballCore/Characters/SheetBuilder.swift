@@ -254,21 +254,33 @@ struct SheetBuilder {
         return value
     }
 
-    /// Whether a roll that counts as any of `tests` has Advantage.
+    /// What affects a roll that counts as any of `tests`.
     private func rollMode(_ tests: [D20Test], disadvantages: [String] = []) -> Sheet.RollMode {
         var modes: Set<RollModeGrant.Mode> = disadvantages.isEmpty ? [] : [.disadvantage]
         var notes = disadvantages
+        var total = Amount()
+        func addNote(_ text: String, when note: String?, owner: ActiveEntry) {
+            notes.append("\([text, note].compactMap { $0 }.joined(separator: " ")) (\(owner.entry.name))")
+        }
         for (grant, owner) in active.grants {
-            guard case .rollMode(let rollMode) = grant, tests.contains(rollMode.on) else { continue }
-            if let note = rollMode.note {
-                notes.append("\(rollMode.mode.name) \(note) (\(owner.entry.name))")
-            } else {
-                modes.insert(rollMode.mode)
-                notes.append("\(rollMode.mode.name) (\(owner.entry.name))")
+            switch grant {
+            case .rollMode(let rollMode) where tests.contains(rollMode.on):
+                if rollMode.note == nil { modes.insert(rollMode.mode) }
+                addNote(rollMode.mode.name, when: rollMode.note, owner: owner)
+            case .rollBonus(let bonus) where tests.contains(bonus.on):
+                let amount = bonus.amount.evaluate(context: context(owner: owner))
+                if bonus.note == nil { total = total + amount }
+                addNote("Add \(amount.string)", when: bonus.note, owner: owner)
+            default:
+                continue
             }
         }
-        // Having both cancels out, however many there are.
-        return Sheet.RollMode(mode: modes.count == 1 ? modes.first : nil, notes: notes)
+        return Sheet.RollMode(
+            // Having both cancels out, however many there are.
+            mode: modes.count == 1 ? modes.first : nil,
+            bonus: total == Amount() ? nil : total,
+            notes: notes,
+        )
     }
 
     /// Reasons for Disadvantage that armor gives.
@@ -797,6 +809,7 @@ struct SheetBuilder {
                 if let spellAttackBonus { return Sheet.Value(owner.entry.name, spellAttackBonus) }
                 return toHit(attack: $0, context: context)
             },
+            mode: action.attack == nil ? Sheet.RollMode() : rollMode([.attack]),
             save: action.save.map {
                 Sheet.Action.Save(
                     ability: $0.ability,

@@ -169,7 +169,7 @@ struct ActiveGrants {
         for item in available {
             switch item.grant {
             case .modifier, .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
-                 .rollMode, .hitDamage, .unarmedStrike, .resource, .action:
+                 .rollMode, .rollBonus, .hitDamage, .unarmedStrike, .resource, .action:
                 grants.append((item.grant, owner))
             case .effect(let effect):
                 let id = PartReference(entry: owner.entry.id, part: effect.id)

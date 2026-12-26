@@ -257,16 +257,20 @@ export async function sheetPage(id) {
 
   // MARK: Attacks, actions, and resources
 
-  const damageButtons = (name, damage, withCritical) => [
-    h("button", {
-      type: "button", class: "rollable", "aria-label": `${name} damage ${damage.amount} ${damage.type}`,
-      onclick: () => rollAmount(`${name} (${damage.type})`, damage.amount),
-    }, `${damage.amount} ${damage.type}`),
-    withCritical && h("button", {
-      type: "button", class: "rollable", "aria-label": `${name} critical damage`,
-      onclick: () => rollAmount(`${name} (${damage.type})`, damage.amount, { critical: true }),
-    }, "Crit"),
-  ];
+  const damageButtons = (name, damage, withCritical) => {
+    const title = damage.type ? `${name} (${damage.type})` : name;
+    const label = [damage.amount, damage.type].filter(Boolean).join(" ");
+    return [
+      h("button", {
+        type: "button", class: "rollable", "aria-label": `${name} damage ${label}`,
+        onclick: () => rollAmount(title, damage.amount),
+      }, label),
+      withCritical && h("button", {
+        type: "button", class: "rollable", "aria-label": `${name} critical damage`,
+        onclick: () => rollAmount(title, damage.amount, { critical: true }),
+      }, "Crit"),
+    ];
+  };
 
   function attacks() {
     return section("Attacks", "attacks",
@@ -401,7 +405,8 @@ export async function sheetPage(id) {
         picked.actions.length > 1 && h("span", { class: "muted" }, action.name),
         action.toHit && value(action.toHit, {
           label: `${spell.name} to hit`, text: signed(action.toHit.total),
-          onclick: () => rollTest(spell.name, action.toHit.total, { criticalFrom: 20 }),
+          rollMode: action.mode,
+          onclick: () => rollTest(spell.name, action.toHit.total, { rollMode: action.mode, criticalFrom: 20 }),
         }),
         action.save && h("span", {}, saveText(action.save)),
         action.damage.map((damage) => damageButtons(spell.name, damage, Boolean(action.toHit))),
@@ -423,7 +428,8 @@ export async function sheetPage(id) {
           }, action.name)),
           action.toHit && value(action.toHit, {
             label: `${action.name} to hit`, text: signed(action.toHit.total),
-            onclick: () => rollTest(action.name, action.toHit.total, { criticalFrom: 20 }),
+            rollMode: action.mode,
+            onclick: () => rollTest(action.name, action.toHit.total, { rollMode: action.mode, criticalFrom: 20 }),
           }),
           action.damage.map((damage) => damageButtons(action.name, damage, Boolean(action.toHit))),
           (action.costs.length > 0 || action.healing || action.effect || action.consumesItem) && h("button", {
