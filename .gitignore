@@ -3,3 +3,5 @@ plans/
 .build/
 .swiftpm/
 xcuserdata/
+release/
+release-identity.json
