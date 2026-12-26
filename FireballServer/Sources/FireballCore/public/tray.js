@@ -1,6 +1,6 @@
 // The dice tray: recent rolls, and rolls typed in by hand.
 import { h, signed, toast } from "./dom.js";
-import { rollD20, rollDice } from "./dice.js";
+import { combineModes, rollD20, rollDice } from "./dice.js";
 
 const historyLimit = 50;
 let mode = "normal";
@@ -19,14 +19,16 @@ function show(label, detail, total, note) {
   if (matchMedia("(min-width: 900px)").matches) document.querySelector(".tray").classList.add("open");
 }
 
-// Rolls a d20 test with the tray's advantage setting, then resets it.
-export function rollTest(label, bonus, { isAttack = false } = {}) {
-  const result = rollD20(bonus, { mode });
+// Rolls a d20 test with the tray's advantage setting, then resets it. `rollMode`
+// is the sheet's own. Only attacks have `criticalFrom`.
+export function rollTest(label, bonus, { rollMode, criticalFrom } = {}) {
+  const combined = combineModes(rollMode?.mode ?? "normal", mode);
+  const result = rollD20(bonus, { mode: combined });
   const rolls = result.rolls.length === 1 ? `${result.kept}` : `${result.rolls.join(", ")} → ${result.kept}`;
-  const suffix = mode === "normal" ? "" : ` with ${mode}`;
+  const suffix = combined === "normal" ? "" : ` with ${combined}`;
   let note = null;
-  if (isAttack && result.isCritical) note = { kind: "good", text: "Critical hit!" };
-  if (isAttack && result.isMiss) note = { kind: "bad", text: "Miss" };
+  if (criticalFrom && result.kept >= criticalFrom) note = { kind: "good", text: "Critical hit!" };
+  if (criticalFrom && result.kept === 1) note = { kind: "bad", text: "Miss" };
   show(`${label}${suffix}`, `d20 (${rolls}) ${signed(bonus)}`, result.total, note);
   setMode("normal");
   return result;

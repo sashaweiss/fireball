@@ -302,6 +302,12 @@ summary .muted { font-weight: 400; }
 
 .value:hover > .tip, .value:focus-visible > .tip { display: block; }
 
+.mode { margin-left: 3px; font-size: 10px; vertical-align: 1px; }
+.mode.advantage { color: var(--good); }
+.mode.disadvantage { color: var(--bad); }
+.spells h3 { margin: 12px 0 2px; font-size: 15px; }
+.slots li { padding: 3px 0; }
+
 /* Rules text */
 
 .prose > * { margin: 8px 0; }

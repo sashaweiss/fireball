@@ -7,7 +7,7 @@ import { rollAmount, rollTest } from "./tray.js";
 const activationNames = {
   action: "Action", bonusAction: "Bonus Action", reaction: "Reaction", free: "No action", minutes: "Takes minutes",
 };
-const triggerNames = { shortRest: "Short Rest", longRest: "Long Rest", dawn: "dawn" };
+const triggerNames = { shortRest: "Short Rest", longRest: "Long Rest", dawn: "dawn", initiative: "Initiative roll" };
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 
 export async function openEntry(id) {
@@ -23,13 +23,24 @@ export async function openEntry(id) {
 }
 
 // A number that shows what it's made of on hover or focus.
-function value({ total, parts }, { text = String(total), label, onclick } = {}) {
-  const breakdown = parts.map((part, index) =>
-    `${part.label} ${index === 0 ? part.amount : signed(part.amount)}`).join(", ");
+function value({ total, parts }, { text = String(total), label, onclick, rollMode } = {}) {
+  const breakdown = [
+    parts.map((part, index) => `${part.label} ${index === 0 ? part.amount : signed(part.amount)}`).join(", "),
+    ...(rollMode?.notes ?? []),
+  ].filter(Boolean).join(". ");
   return h("button", {
     type: "button", class: onclick ? "value rollable" : "value", onclick,
     "aria-label": [label, text].filter(Boolean).join(" "), "aria-description": breakdown,
-  }, text, breakdown && h("span", { class: "tip", "aria-hidden": "true" }, breakdown));
+  }, text, modeMark(rollMode), breakdown && h("span", { class: "tip", "aria-hidden": "true" }, breakdown));
+}
+
+// Marks Advantage, Disadvantage, or something for the player to consider.
+function modeMark(rollMode) {
+  if (!rollMode?.notes.length) return null;
+  const [text, label] = {
+    advantage: ["▲", "Advantage"], disadvantage: ["▼", "Disadvantage"],
+  }[rollMode.mode] ?? ["•", "See notes"];
+  return h("span", { class: `mode ${rollMode.mode ?? ""}`, role: "img", "aria-label": label }, text);
 }
 
 function section(title, className, ...children) {
@@ -68,7 +79,7 @@ export async function sheetPage(id) {
     header(), warnings(), vitals(),
     h("div", { class: "columns" },
       h("div", { class: "column" }, abilities(), skills(), proficiencies()),
-      h("div", { class: "column" }, attacks(), actions(), resources(), inventory()),
+      h("div", { class: "column" }, effects(), attacks(), actions(), spells(), resources(), inventory()),
       h("div", { class: "column" }, features(), notes())),
   ];
 
@@ -121,12 +132,20 @@ export async function sheetPage(id) {
         stat("Armor Class", value(sheet.armorClass, { label: "Armor Class" })),
         stat("Initiative", value(sheet.initiative, {
           label: "Initiative", text: signed(sheet.initiative.total),
-          onclick: () => rollTest("Initiative", sheet.initiative.total),
+          rollMode: sheet.initiativeMode, onclick: rollInitiative,
         })),
         stat("Speed", value(sheet.speed, { label: "Speed", text: `${sheet.speed.total} ft.` })),
         stat("Proficiency", h("span", { class: "value" }, signed(sheet.proficiencyBonus))),
-        stat("Passive Perception", h("span", { class: "value" }, String(sheet.passivePerception))),
-        sheet.darkvision > 0 && stat("Darkvision", h("span", { class: "value" }, `${sheet.darkvision} ft.`))));
+        stat("Passive Perception", value(sheet.passivePerception, { label: "Passive Perception" })),
+        [...sheet.otherSpeeds, ...sheet.senses].map(({ id, feet }) =>
+          stat(capitalize(id), value(feet, { label: capitalize(id), text: `${feet.total} ft.` })))));
+  }
+
+  function rollInitiative() {
+    rollTest("Initiative", sheet.initiative.total, { rollMode: sheet.initiativeMode });
+    if (sheet.resources.some((r) => r.recovery.some((x) => x.on === "initiative"))) {
+      change("rest", { kind: "initiative" });
+    }
   }
 
   // Asks for the result of healing dice, already rolled but editable, so
@@ -181,8 +200,8 @@ export async function sheetPage(id) {
 
   function longRest() {
     showDialog("Long Rest", (close) => [
-      h("p", {}, "Regain all Hit Points and Hit Point Dice, and lose any temporary Hit Points. "
-        + "Features that recharge on a rest do so."),
+      h("p", {}, "Regain all Hit Points, Hit Point Dice, and spell slots, and lose any temporary Hit Points. "
+        + "Features that recharge on a rest do so, and effects end."),
       h("button", {
         type: "button", class: "primary",
         onclick: async () => { if (await change("rest", { kind: "long" })) close(); },
@@ -202,14 +221,15 @@ export async function sheetPage(id) {
       return h("li", {},
         h("span", { class: "ability-name" }, name),
         h("button", {
-          type: "button", class: "modifier rollable", "aria-label": `${name} check ${signed(ability.modifier)}`,
-          onclick: () => rollTest(`${name} check`, ability.modifier),
-        }, signed(ability.modifier)),
+          type: "button", class: "modifier rollable", "aria-label": `${name} check ${signed(ability.check.total)}`,
+          onclick: () => rollTest(`${name} check`, ability.check.total, { rollMode: ability.checkMode }),
+        }, signed(ability.modifier), modeMark(ability.checkMode)),
         value(ability.score, { label: `${name} score` }),
         h("span", { class: "save" }, dot(ability.isSaveProficient), "Save ",
           value(ability.save, {
             label: `${name} save`, text: signed(ability.save.total),
-            onclick: () => rollTest(`${name} save`, ability.save.total),
+            rollMode: ability.saveMode,
+            onclick: () => rollTest(`${name} save`, ability.save.total, { rollMode: ability.saveMode }),
           })));
     })));
   }
@@ -219,7 +239,8 @@ export async function sheetPage(id) {
       dot(skill.isProficient, skill.isExpert),
       h("span", { class: "grow" }, skill.name, h("span", { class: "muted small" }, ` ${skill.ability}`)),
       value(skill.bonus, {
-        label: skill.name, text: signed(skill.bonus.total), onclick: () => rollTest(skill.name, skill.bonus.total),
+        label: skill.name, text: signed(skill.bonus.total), rollMode: skill.mode,
+        onclick: () => rollTest(skill.name, skill.bonus.total, { rollMode: skill.mode }),
       })))));
   }
 
@@ -228,6 +249,7 @@ export async function sheetPage(id) {
       ["Armor", sheet.proficiencies.armor], ["Weapons", sheet.proficiencies.weapons],
       ["Tools", sheet.proficiencies.tools], ["Languages", sheet.proficiencies.languages],
       ["Resistances", sheet.resistances.map(capitalize)],
+      ["Immunities", [...sheet.immunities.map(capitalize), ...sheet.conditionImmunities]],
     ].filter(([, list]) => list.length);
     return rows.length > 0 && section("Proficiencies", "proficiencies",
       h("dl", {}, rows.map(([name, list]) => [h("dt", {}, name), h("dd", {}, list.join(", "))])));
@@ -247,7 +269,9 @@ export async function sheetPage(id) {
   ];
 
   function attacks() {
-    return section("Attacks", "attacks", h("ul", {}, sheet.attacks.map((attack) => {
+    return section("Attacks", "attacks",
+      sheet.attacksPerAction > 1 && h("p", { class: "muted small" }, `${sheet.attacksPerAction} attacks per Attack action`),
+      h("ul", {}, sheet.attacks.map((attack) => {
       const name = attack.isTwoHanded && !attack.properties.includes("Two-Handed")
         ? `${attack.name} (two hands)` : attack.name;
       const details = [attack.range, ...attack.properties].filter(Boolean).join(", ");
@@ -257,9 +281,13 @@ export async function sheetPage(id) {
             attack.entry ? h("button", { type: "button", class: "link", onclick: () => openEntry(attack.entry) }, name) : name),
           value(attack.toHit, {
             label: `${name} to hit`, text: signed(attack.toHit.total),
-            onclick: () => rollTest(name, attack.toHit.total, { isAttack: true }),
+            rollMode: attack.mode,
+            onclick: () => rollTest(name, attack.toHit.total, { rollMode: attack.mode, criticalFrom: attack.criticalFrom }),
           }),
           damageButtons(name, attack.damage, true)),
+        attack.extraDamage.map((extra) => h("div", { class: "row small" },
+          h("span", { class: "grow muted" }, [extra.name, extra.note].filter(Boolean).join(", ")),
+          damageButtons(extra.name, extra.damage, true))),
         h("div", { class: "muted small" }, details,
           attack.mastery && [" · Mastery: ", h("button", {
             type: "button", class: "link", onclick: () => openEntry(attack.mastery.id),
@@ -268,12 +296,123 @@ export async function sheetPage(id) {
   }
 
   async function use(action) {
-    if (action.healing) {
-      askForHealing(action.name, action.healing.amount, (healing) => change("use", { action: action.id, healing }));
-    } else if (await change("use", { action: action.id })) {
+    const variable = action.costs.find((cost) => cost.maximumAmount !== null && cost.maximumAmount !== undefined);
+    if (variable && variable.maximumAmount > variable.amount) return askForAmount(action, variable);
+    return finishUse(action, undefined, action.healing?.amount);
+  }
+
+  async function finishUse(action, amount, healing) {
+    if (healing && /d/.test(healing)) {
+      askForHealing(action.name, healing, (result) => change("use", { action: action.id, amount, healing: result }));
+    } else if (await change("use", { action: action.id, amount, healing: healing && Number(healing) })) {
       toast(`Used ${action.name}`);
     }
   }
+
+  function askForAmount(action, cost) {
+    showDialog(action.name, (close) => {
+      const input = h("input", {
+        type: "number", min: cost.amount, max: cost.maximumAmount, value: cost.amount, "aria-label": `${cost.name} to spend`,
+      });
+      return h("form", {
+        onsubmit: (event) => {
+          event.preventDefault();
+          const amount = Number(input.value);
+          close();
+          finishUse(action, amount, action.healing && scale(action.healing, amount - cost.amount));
+        },
+      },
+      h("label", { class: "field" }, `${cost.name} to spend (up to ${cost.maximumAmount}):`, input),
+      h("button", { type: "submit", class: "primary" }, "Use"));
+    });
+  }
+
+  // Adds an amount's extra for each use spent beyond the first.
+  function scale({ amount, perExtra }, extra) {
+    if (!perExtra || extra < 1) return amount;
+    if (/^\d+$/.test(amount) && /^\d+$/.test(perExtra)) return String(Number(amount) + extra * Number(perExtra));
+    return [amount, ...Array(extra).fill(perExtra)].join(" + ");
+  }
+
+  function effects() {
+    return sheet.effects.length > 0 && section("Effects", "effects", h("ul", {}, sheet.effects.map((effect) =>
+      h("li", { class: "row" },
+        h("span", { class: "grow" }, h("button", {
+          type: "button", class: "link", onclick: () => openEntry(effect.source.id),
+        }, effect.name)),
+        h("label", {}, h("input", {
+          type: "checkbox", checked: effect.isActive, "data-key": `effect-${effect.id}`, "aria-label": `${effect.name} active`,
+          onchange: (event) => toggle(event, "effect", { effect: effect.id, isActive: event.target.checked }),
+        }), "On")))));
+  }
+
+  // MARK: Spells
+
+  // Which way of casting is picked, by spell.
+  const pickedCastings = new Map();
+
+  function spells() {
+    if (!sheet.spells.length && !sheet.spellSlots.length) return false;
+    const levels = [...new Set(sheet.spells.map((spell) => spell.details.level))];
+    return section("Spells", "spells",
+      sheet.spellSlots.length > 0 && h("ul", { class: "slots" }, sheet.spellSlots.map((slots) => {
+        const name = slots.isPact ? `Pact slots (level ${slots.level})` : `Level ${slots.level} slots`;
+        const set = (used) => change("spell-slots", { level: slots.level, isPact: slots.isPact, used });
+        return h("li", { class: "row" },
+          h("span", { class: "grow" }, name),
+          counter(name, `slots-${slots.isPact ? "pact" : slots.level}`, slots.used, slots.maximum, set));
+      })),
+      levels.map((level) => [
+        h("h3", {}, level === 0 ? "Cantrips" : `Level ${level}`),
+        h("ul", {}, sheet.spells.filter((spell) => spell.details.level === level).map(spellRow)),
+      ]));
+  }
+
+  function spellRow(spell) {
+    const { details } = spell;
+    const picked = spell.castings.find((x) => x.id === pickedCastings.get(spell.id))
+      ?? spell.castings.find((x) => x.isAvailable) ?? spell.castings[0];
+    const cast = async () => {
+      const send = (healing) => change("cast", { spell: spell.id, casting: picked.id, healing });
+      const healing = picked.actions.find((action) => action.healing)?.healing.amount;
+      const isFree = picked.id === "free" && !picked.actions.some((action) => action.effect);
+      if (healing) askForHealing(spell.name, healing, send);
+      else if (isFree || await send()) toast(`Cast ${spell.name}`);
+    };
+    const facts = [
+      details.castingTime, details.range,
+      [details.isVerbal && "V", details.isSomatic && "S", details.material && "M"].filter(Boolean).join(", "),
+      `${details.isConcentration ? "Concentration, " : ""}${details.duration}`,
+    ].filter(Boolean).join(" · ");
+    return h("li", { class: "stacked" },
+      h("div", { class: "row" },
+        h("span", { class: "grow" }, h("button", { type: "button", class: "link", onclick: () => openEntry(spell.id) }, spell.name)),
+        picked && spell.castings.length > 1 && h("select", {
+          "aria-label": `How to cast ${spell.name}`, "data-key": `casting-${spell.id}`,
+          onchange: (event) => { pickedCastings.set(spell.id, event.target.value); render(); },
+        }, spell.castings.map((casting) => h("option", {
+          value: casting.id, selected: casting === picked, disabled: !casting.isAvailable,
+        }, casting.name))),
+        picked && h("button", {
+          type: "button", disabled: !picked.isAvailable, "aria-label": `Cast ${spell.name}`,
+          "data-key": `cast-${spell.id}`, onclick: cast,
+        }, "Cast")),
+      picked?.actions.map((action) => (action.toHit || action.save || action.damage.length || action.healing) && h("div", { class: "row small" },
+        picked.actions.length > 1 && h("span", { class: "muted" }, action.name),
+        action.toHit && value(action.toHit, {
+          label: `${spell.name} to hit`, text: signed(action.toHit.total),
+          onclick: () => rollTest(spell.name, action.toHit.total, { criticalFrom: 20 }),
+        }),
+        action.save && h("span", {}, saveText(action.save)),
+        action.damage.map((damage) => damageButtons(spell.name, damage, Boolean(action.toHit))),
+        action.healing && h("button", {
+          type: "button", class: "rollable", onclick: () => rollAmount(spell.name, action.healing.amount),
+        }, healingText(action.healing)))),
+      h("div", { class: "muted small" }, facts));
+  }
+
+  const saveText = (save) => `${save.ability.toUpperCase()} save DC ${save.dc}${save.isHalfOnSuccess ? ", half on success" : ""}`;
+  const healingText = (healing) => (healing.isTemporary ? `${healing.amount} temporary` : `Heals ${healing.amount}`);
 
   function actions() {
     return sheet.actions.length > 0 && section("Actions", "actions", h("ul", {}, sheet.actions.map((action) =>
@@ -284,19 +423,35 @@ export async function sheetPage(id) {
           }, action.name)),
           action.toHit && value(action.toHit, {
             label: `${action.name} to hit`, text: signed(action.toHit.total),
-            onclick: () => rollTest(action.name, action.toHit.total, { isAttack: true }),
+            onclick: () => rollTest(action.name, action.toHit.total, { criticalFrom: 20 }),
           }),
           action.damage.map((damage) => damageButtons(action.name, damage, Boolean(action.toHit))),
-          (action.costs.length > 0 || action.healing) && h("button", {
+          (action.costs.length > 0 || action.healing || action.effect || action.consumesItem) && h("button", {
             type: "button", disabled: !action.isAvailable, "data-key": `use-${action.id}`,
             "aria-label": `Use ${action.name}`, onclick: () => use(action),
           }, "Use")),
         h("div", { class: "muted small" }, [
           activationNames[action.activation],
-          action.save && `${action.save.ability.toUpperCase()} save DC ${action.save.dc}${action.save.isHalfOnSuccess ? ", half on success" : ""}`,
-          action.healing && `Heals ${action.healing.amount}`,
-          ...action.costs.map((cost) => `Costs ${cost.amount} ${cost.name}`),
+          action.save && saveText(action.save),
+          action.healing && healingText(action.healing),
+          ...action.costs.map((cost) => `Costs ${cost.amount}${cost.maximumAmount ? " or more" : ""} ${cost.name}`),
+          action.consumesItem && "Uses it up",
         ].filter(Boolean).join(" · "))))));
+  }
+
+  // What's left of something, with buttons to spend and regain it.
+  function counter(name, key, used, maximum, set) {
+    return [
+      h("button", {
+        type: "button", disabled: used === maximum, "aria-label": `Spend ${name}`,
+        "data-key": `spend-${key}`, onclick: () => set(used + 1),
+      }, "−"),
+      h("span", { class: "count" }, `${maximum - used} / ${maximum}`),
+      h("button", {
+        type: "button", disabled: used === 0, "aria-label": `Regain ${name}`,
+        "data-key": `regain-${key}`, onclick: () => set(used - 1),
+      }, "+"),
+    ];
   }
 
   function resources() {
@@ -306,20 +461,11 @@ export async function sheetPage(id) {
       `${x.amount ?? "all"} on a ${triggerNames[x.on]}`.replace("on a dawn", "at dawn")).join(", ");
     return (sheet.resources.length > 0 || dice.length > 0) && section("Resources", "resources", h("ul", {},
       sheet.resources.map((resource) => {
-        const left = resource.maximum - resource.used;
         const set = (used) => change("resource", { resource: resource.id, used });
         return h("li", { class: "stacked" },
           h("div", { class: "row" },
             h("span", { class: "grow" }, resource.name),
-            h("button", {
-              type: "button", disabled: left === 0, "aria-label": `Spend ${resource.name}`,
-              "data-key": `spend-${resource.id}`, onclick: () => set(resource.used + 1),
-            }, "−"),
-            h("span", { class: "count" }, `${left} / ${resource.maximum}`),
-            h("button", {
-              type: "button", disabled: resource.used === 0, "aria-label": `Regain ${resource.name}`,
-              "data-key": `regain-${resource.id}`, onclick: () => set(resource.used - 1),
-            }, "+")),
+            counter(resource.name, resource.id, resource.used, resource.maximum, set)),
           h("div", { class: "muted small" }, recovery(resource) && `Regain ${recovery(resource)}`));
       }), dice));
   }

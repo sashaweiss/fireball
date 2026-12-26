@@ -46,5 +46,11 @@ export function rollDice(text, { critical = false, random = randomRoll } = {}) {
 export function rollD20(bonus, { mode = "normal", random = randomRoll } = {}) {
   const rolls = mode === "normal" ? [random(20)] : [random(20), random(20)];
   const kept = mode === "disadvantage" ? Math.min(...rolls) : Math.max(...rolls);
-  return { rolls, kept, bonus, total: kept + bonus, isCritical: kept === 20, isMiss: kept === 1 };
+  return { rolls, kept, bonus, total: kept + bonus };
+}
+
+// What two reasons for Advantage or Disadvantage come to together.
+export function combineModes(first, second) {
+  if (first === second || second === "normal") return first;
+  return first === "normal" ? second : "normal";
 }
