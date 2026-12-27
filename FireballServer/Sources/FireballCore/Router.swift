@@ -42,6 +42,14 @@ struct CharacterSummary: Encodable {
     let description: String
 }
 
+struct CharacterImport: Encodable {
+    let id: UUID
+    let name: String
+    /// False if the player has to choose what to do about `existing` first.
+    let isAdded: Bool
+    let existing: String?
+}
+
 /// Entries to save together, such as a class and its features.
 struct SavedEntries: Codable {
     /// The homebrew pack to put them in. Nil for wherever they are.
@@ -168,7 +176,10 @@ public struct Router: Sendable {
             return .json(["ok": true])
         case ("GET", "characters", 3) where path[2] == "file":
             guard let id else { throw CharacterError.notFound }
-            return .json(try await characters.character(id: id))
+            let character = try await characters.character(id: id)
+            return .download(name: "\(character.fileName).json", body: try StrictJSON.write(character))
+        case ("POST", "characters", 2):
+            return try await importCharacter(data: request.body, method: path[1])
         case ("POST", "characters", 3):
             guard let id else { throw CharacterError.notFound }
             guard let change = try CharacterChange(name: path[2], data: request.body) else {
@@ -203,6 +214,42 @@ public struct Router: Sendable {
         default:
             return .error("not found", status: 404)
         }
+    }
+
+    /// Adds a character from a file. With `import`, one that's already here is
+    /// left alone, for the player to choose `replace` or `copy`.
+    private func importCharacter(data: Data, method: String) async throws -> Response {
+        guard ["import", "replace", "copy"].contains(method) else {
+            return .error("not found", status: 404)
+        }
+        var character = try PlayerCharacter.read(data: data)
+        var existing: String?
+        if method == "copy" {
+            character = character.copy()
+        } else {
+            do {
+                existing = try await characters.character(id: character.id).name
+            } catch CharacterError.notFound {
+            } catch {
+                return .error(
+                    "You already have a file for this character, but it can't be read. "
+                        + "Fix or move it first: \(error)",
+                    status: 409,
+                )
+            }
+        }
+        if existing == nil {
+            try await characters.add(character)
+        } else if method == "replace" {
+            let replacement = character
+            _ = try await characters.update(id: character.id) { $0 = replacement }
+        }
+        return .json(CharacterImport(
+            id: character.id,
+            name: character.name,
+            isAdded: existing == nil || method == "replace",
+            existing: existing,
+        ))
     }
 
     private func sheet(_ character: PlayerCharacter) async -> Sheet {
@@ -253,11 +300,7 @@ public struct Router: Sendable {
             return .json(["ok": true])
         case ("GET", let id?, 2) where path[1] == "file":
             let (name, data) = try await content.exportPack(id: id)
-            return Response(
-                contentType: "application/json; charset=utf-8",
-                body: data,
-                headers: ["Content-Disposition": "attachment; filename=\"\(name)\""],
-            )
+            return .download(name: name, body: data)
         case ("POST", let id?, 1):
             let profile = try StrictJSON.decode(PackProfile.self, data: request.body)
             try await content.updatePack(id: id, name: profile.name, author: profile.author)

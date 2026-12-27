@@ -209,6 +209,49 @@ struct CharacterAPITests {
     }
 
     @Test
+    func exportsAndImports() async throws {
+        func body(_ response: Response) throws -> [String: Any] {
+            try #require(JSONSerialization.jsonObject(with: response.body) as? [String: Any])
+        }
+        _ = try await change("profile", #"{"name": "Zoë \"Zo\" Ash"}"#)
+        let response = await send("GET", "characters/\(fighter.id)/file")
+        #expect(response.headers["Content-Disposition"]
+            == #"attachment; filename="Zo_ Zo Ash.json"; filename*=UTF-8''Zo%C3%AB%20Zo%20Ash.json"#)
+        let file = String(decoding: response.body, as: UTF8.self)
+
+        _ = try await change("hit-points", #"{"kind": "damage", "amount": 3}"#)
+        let store = CharacterStore(directory: directory.url)
+        let asked = try body(await send("POST", "characters/import", file))
+        #expect(asked["isAdded"] as? Bool == false)
+        #expect(asked["existing"] as? String == #"Zoë "Zo" Ash"#)
+        #expect(try await store.character(id: fighter.id).damageTaken == fighter.damageTaken + 3)
+
+        let copied = try body(await send("POST", "characters/copy", file))
+        #expect(copied["isAdded"] as? Bool == true)
+        #expect(copied["name"] as? String == #"Zoë "Zo" Ash (copy)"#)
+        #expect(await store.all().count == 2)
+
+        #expect(await send("POST", "characters/replace", file).status == 200)
+        #expect(await store.all().count == 2)
+        #expect(try await store.character(id: fighter.id).damageTaken == fighter.damageTaken)
+
+        #expect(await send("DELETE", "characters/\(fighter.id)").status == 200)
+        let added = try body(await send("POST", "characters/import", file))
+        #expect(added["isAdded"] as? Bool == true && added["existing"] == nil)
+        #expect(await store.all().count == 2)
+    }
+
+    @Test
+    func rejectsImportsThatArentCharacters() async throws {
+        let pack = String(decoding: try fixture("homebrew"), as: UTF8.self)
+        for file in ["", "{", "[]", "{}", pack] {
+            #expect(await send("POST", "characters/import", file).status == 400)
+        }
+        #expect(await send("POST", "characters/other", "{}").status == 404)
+        #expect(await CharacterStore(directory: directory.url).all() == [fighter])
+    }
+
+    @Test
     func survivesRestart() async throws {
         _ = try await change("hit-points", #"{"kind": "damage", "amount": 3}"#)
         let restarted = Router(version: "9.9.9", directory: directory.url)

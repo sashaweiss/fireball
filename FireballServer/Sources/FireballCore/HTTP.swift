@@ -36,6 +36,19 @@ struct Response: Sendable {
         }
     }
 
+    /// A JSON file to save.
+    static func download(name: String, body: Data) -> Response {
+        let ascii = String(name.map { $0.isASCII ? $0 : "_" })
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
+        let encoded = name.addingPercentEncoding(withAllowedCharacters: allowed) ?? ascii
+        let names = "filename=\"\(ascii)\"; filename*=UTF-8''\(encoded)"
+        return Response(
+            contentType: "application/json; charset=utf-8",
+            body: body,
+            headers: ["Content-Disposition": "attachment; \(names)"],
+        )
+    }
+
     static func error(_ message: String, status: Int) -> Response {
         json(["error": message], status: status)
     }

@@ -247,9 +247,10 @@ main.narrow > * + *, main.medium > * + * { margin-top: var(--space-4); }
 
 .panel > h2 { margin-bottom: var(--space-2); }
 
+.cards li { display: flex; align-items: center; gap: var(--space-2); }
 .cards li + li { margin-top: var(--space-2); }
 
-.cards a {
+.cards .grow {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -261,7 +262,7 @@ main.narrow > * + *, main.medium > * + * { margin-top: var(--space-4); }
   text-decoration: none;
 }
 
-.cards a:hover { border-color: var(--accent); }
+.cards .grow:hover { border-color: var(--accent); }
 .cards strong { font: 700 var(--size-heading)/1.25 var(--serif); overflow-wrap: anywhere; }
 .cards + form input { flex: 1; min-width: 160px; }
 

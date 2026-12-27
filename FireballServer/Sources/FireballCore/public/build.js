@@ -64,7 +64,9 @@ export async function buildPage(id) {
       sheet.warnings.length > 0 && h("ul", { class: "warnings", "aria-label": "Warnings" }, sheet.warnings.map((x) => h("li", {}, x))),
       sheet.notices.map((x) => h("p", { class: "muted small" }, x)),
       basics(), abilityScores(), choices(), languages(), equipmentPanel(), adjustmentsPanel(),
-      h("p", {}, h("button", { type: "button", class: "danger", onclick: confirmDelete }, "Delete character")),
+      h("div", { class: "row" },
+        h("a", { class: "button", href: `/api/characters/${id}/file`, download: "", "data-key": "export" }, "Export character"),
+        h("button", { type: "button", class: "danger", onclick: confirmDelete }, "Delete character")),
     ]);
   }
 
