@@ -45,6 +45,114 @@ struct CharacterStoreTests {
         }
     }
 
+    // MARK: - File names
+
+    private func names(_ directory: TemporaryDirectory) throws -> [String] {
+        try FileManager.default
+            .contentsOfDirectory(atPath: directory.url.appendingPathComponent("characters").path)
+            .sorted()
+    }
+
+    private func setAge(_ seconds: Double, path: String, in directory: TemporaryDirectory) throws {
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -seconds)],
+            ofItemAtPath: directory.url.appendingPathComponent(path).path,
+        )
+    }
+
+    @Test
+    func namesFilesAfterCharacters() async throws {
+        let directory = try TemporaryDirectory()
+        let store = CharacterStore(directory: directory.url)
+        let character = PlayerCharacter(name: "Thia Brightwood")
+        let id = character.id.uuidString.lowercased()
+        try await store.add(character)
+        #expect(try names(directory) == ["Thia Brightwood-\(id).json"])
+        for (name, file) in [
+            ("Þóra / Ærinn", "Þóra Ærinn"),
+            ("🐉", "Character"),
+            ("Bo", "Bo"),
+            (String(repeating: "龍", count: 5000), String(repeating: "龍", count: 26)),
+        ] {
+            let renamed = try await store.update(id: character.id) { $0.name = name }
+            #expect(renamed.name == name)
+            #expect(try names(directory) == ["\(file)-\(id).json"])
+            #expect(await store.all() == [renamed])
+        }
+        // Whether or not the disk ignores case.
+        let renamed = try await store.update(id: character.id) { $0.name = "BO" }
+        #expect(try names(directory) == ["BO-\(id).json"])
+        #expect(await store.all() == [renamed])
+        try await store.delete(id: character.id)
+        #expect(try names(directory).isEmpty)
+    }
+
+    @Test
+    func renamesOldFilesWhenSaved() async throws {
+        let directory = try TemporaryDirectory()
+        let store = CharacterStore(directory: directory.url)
+        let fighter = try exampleFighter()
+        let id = fighter.id.uuidString.lowercased()
+        try directory.write(exampleFighterData(), path: "characters/\(id).json")
+        #expect(await store.all() == [fighter])
+        #expect(try await store.character(id: fighter.id) == fighter)
+        await #expect(throws: CharacterError.alreadyExists) { try await store.add(fighter) }
+        #expect(try names(directory) == ["\(id).json"])
+        let updated = try await store.update(id: fighter.id) { $0.damageTaken = 2 }
+        #expect(try names(directory) == ["\(fighter.fileName)-\(id).json"])
+        #expect(await store.all() == [updated])
+    }
+
+    @Test
+    func usesTheNewestCopyAndKeepsTheRest() async throws {
+        let directory = try TemporaryDirectory()
+        let store = CharacterStore(directory: directory.url)
+        var character = PlayerCharacter(name: "New")
+        let id = character.id.uuidString.lowercased()
+        let copy = try StrictJSON.write(character)
+        // Has the name that the other one should get.
+        try directory.write(copy, path: "characters/New-\(id).json")
+        try setAge(60, path: "characters/New-\(id).json", in: directory)
+        character.damageTaken = 3
+        try directory.write(StrictJSON.write(character), path: "characters/Old-\(id).json")
+        try setAge(30, path: "characters/Old-\(id).json", in: directory)
+        // Can't be read, and doesn't hide the others.
+        try directory.write(Data("{".utf8), path: "characters/Broken-\(id).json")
+        try directory.write(copy, path: "characters/New.json")
+        #expect(await store.all() == [character])
+
+        let updated = try await store.update(id: character.id) { $0.damageTaken = 4 }
+        #expect(await store.all() == [updated])
+        #expect(try names(directory) == [
+            "Broken-\(id).json",
+            "New-\(id).json",
+            "New.json",
+            "Old-\(id).json",
+        ])
+        let kept = directory.url.appendingPathComponent("characters/New-\(id).json")
+        #expect(try Data(contentsOf: kept) == copy)
+    }
+
+    @Test(arguments: [
+        ("Thia Brightwood", "Thia Brightwood"),
+        ("Dr. O'Brien, Jr.", "Dr. O'Brien, Jr"),
+        (#"a<b>c:d"e/f\g|h?i*j"#, "a b c d e f g h i j"),
+        ("../../etc", "etc"),
+        ("  ", "Character"),
+        ("a\nb\u{0}c", "a b c"),
+        ("...", "Character"),
+        ("con", "_con"),
+        ("Aux.b", "_Aux.b"),
+        ("COM1", "_COM1"),
+        ("Connie", "Connie"),
+        ("José", "José"),
+        ("Bo 🐉", "Bo"),
+        (String(repeating: "a", count: 79) + " b", String(repeating: "a", count: 79)),
+    ])
+    func makesSafeFileNames(name: String, expected: String) {
+        #expect(PlayerCharacter(name: name).fileName == expected)
+    }
+
     @Test
     func leavesUnknownVersionsAlone() async throws {
         let directory = try TemporaryDirectory()

@@ -21,7 +21,7 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     }
 
     let schemaVersion: Int
-    let id: UUID
+    private(set) var id: UUID
     var name: String
     var race: EntryID?
     var background: EntryID?
@@ -81,6 +81,33 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     }
 
     var level: Int { classes.reduce(0) { $0 + $1.level } }
+
+    /// The same character with a new ID, to have next to the original.
+    func copy() -> PlayerCharacter {
+        var copy = self
+        copy.id = UUID()
+        copy.name += " (copy)"
+        return copy
+    }
+
+    /// The name, with only what works in any system's file names.
+    var fileName: String {
+        let name = name.map { $0.isLetter || $0.isNumber || "-_.,'’()&!".contains($0) ? $0 : " " }
+        var result = String(name).split(separator: " ").joined(separator: " ")
+        // Hidden on a Mac.
+        result = String(result.drop { $0 == "." || $0 == " " })
+        // Systems limit names to 255 bytes, and Windows limits the whole path.
+        while result.utf8.count > 80 { result.removeLast() }
+        // Windows drops these.
+        while let last = result.last, last == "." || last == " " { result.removeLast() }
+        guard !result.isEmpty else { return "Character" }
+        // Windows reserves these, whatever follows the dot.
+        let device = result.prefix { $0 != "." }.uppercased()
+        let isNumbered = device.count == 4 && device.last?.isNumber == true
+            && (device.hasPrefix("COM") || device.hasPrefix("LPT"))
+        let isReserved = isNumbered || ["CON", "PRN", "AUX", "NUL"].contains(device)
+        return isReserved ? "_\(result)" : result
+    }
 
     static func read(data: Data) throws -> PlayerCharacter {
         let character = try StrictJSON.read(PlayerCharacter.self, data: data)

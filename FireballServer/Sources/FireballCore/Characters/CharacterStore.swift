@@ -12,7 +12,8 @@ enum CharacterError: Error, CustomStringConvertible {
     }
 }
 
-/// Keeps each character in its own file, `characters/<id>.json`.
+/// Keeps each character in its own file, `characters/<name>-<id>.json`. Only the
+/// ID matters for finding it. Older files are named `<id>.json`.
 actor CharacterStore {
     private let directory: URL
 
@@ -20,41 +21,30 @@ actor CharacterStore {
         self.directory = directory.appendingPathComponent("characters")
     }
 
-    private func file(id: UUID) -> URL {
-        directory.appendingPathComponent("\(id.uuidString.lowercased()).json")
-    }
-
     /// All readable characters, by name. Logs and skips the rest.
     func all() -> [PlayerCharacter] {
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: nil,
-        )) ?? []
-        return files.filter { $0.pathExtension == "json" }
-            .compactMap { file in
-                do {
-                    return try read(file: file)
-                } catch {
-                    Logger.warn("\(file.lastPathComponent): \(error)")
+        Dictionary(grouping: files()) { id(file: $0) }
+            .compactMap { id, files in
+                guard let id else {
+                    for file in files {
+                        Logger.warn("\(file.lastPathComponent): the name doesn't end with an ID")
+                    }
                     return nil
                 }
+                return try? newest(id: id, files: files).character
             }
             .sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
     }
 
     func character(id: UUID) throws -> PlayerCharacter {
-        let file = file(id: id)
-        guard FileManager.default.fileExists(atPath: file.path) else {
-            throw CharacterError.notFound
-        }
-        return try read(file: file)
+        try newest(id: id).character
     }
 
     func add(_ character: PlayerCharacter) throws {
-        guard !FileManager.default.fileExists(atPath: file(id: character.id).path) else {
-            throw CharacterError.alreadyExists
-        }
-        try write(character)
+        guard files(id: character.id).isEmpty else { throw CharacterError.alreadyExists }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("\(character.id.uuidString.lowercased()).json")
+        try write(character, file: file)
     }
 
     /// Changes a character. Nothing is saved if `change` throws.
@@ -62,28 +52,82 @@ actor CharacterStore {
         id: UUID,
         change: @Sendable (inout PlayerCharacter) throws -> Void,
     ) throws -> PlayerCharacter {
-        var character = try character(id: id)
+        var (file, character) = try newest(id: id)
         try change(&character)
-        try write(character)
+        try write(character, file: file)
         return character
     }
 
     func delete(id: UUID) throws {
-        _ = try character(id: id)
-        try FileManager.default.removeItem(at: file(id: id))
+        try FileManager.default.removeItem(at: newest(id: id).file)
     }
 
-    private func read(file: URL) throws -> PlayerCharacter {
-        let character = try PlayerCharacter.read(data: Data(contentsOf: file))
-        // Otherwise, a copied file's changes would go to the original.
-        guard file.lastPathComponent == self.file(id: character.id).lastPathComponent else {
-            throw ParseError("the ID inside doesn't match the file's name")
+    // MARK: - Files
+
+    private func files() -> [URL] {
+        let files = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: .skipsHiddenFiles,
+        )
+        return (files ?? []).filter { $0.pathExtension == "json" }
+    }
+
+    private func files(id: UUID) -> [URL] {
+        files().filter { self.id(file: $0) == id }
+    }
+
+    /// The ID that a file's name ends with.
+    private func id(file: URL) -> UUID? {
+        UUID(uuidString: String(file.deletingPathExtension().lastPathComponent.suffix(36)))
+    }
+
+    private func newest(id: UUID) throws -> (file: URL, character: PlayerCharacter) {
+        try newest(id: id, files: files(id: id))
+    }
+
+    /// The last saved of the files that have an ID, since someone might have
+    /// made copies. Skips those that can't be read, unless none can.
+    private func newest(
+        id: UUID,
+        files: [URL],
+    ) throws -> (file: URL, character: PlayerCharacter) {
+        let dated = files.map { file in
+            let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
+            return (file: file, date: attributes?[.modificationDate] as? Date ?? .distantPast)
         }
-        return character
+        let sorted = dated.sorted {
+            ($1.date, $0.file.lastPathComponent) < ($0.date, $1.file.lastPathComponent)
+        }
+        var problem: any Error = CharacterError.notFound
+        for (file, _) in sorted {
+            do {
+                let character = try PlayerCharacter.read(data: Data(contentsOf: file))
+                // Otherwise, a copied file's changes would go to the original.
+                guard character.id == id else {
+                    throw ParseError("the ID inside doesn't match the file's name")
+                }
+                return (file, character)
+            } catch {
+                Logger.warn("\(file.lastPathComponent): \(error)")
+                problem = error
+            }
+        }
+        throw problem
     }
 
-    private func write(_ character: PlayerCharacter) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try StrictJSON.write(character).write(to: file(id: character.id), options: .atomic)
+    /// Saves to `file`, then renames it if the character's name changed. If it
+    /// can't be renamed, such as when there's a copy with that name, it's still
+    /// saved, and found by its ID.
+    private func write(_ character: PlayerCharacter, file: URL) throws {
+        try StrictJSON.write(character).write(to: file, options: .atomic)
+        let name = "\(character.fileName)-\(character.id.uuidString.lowercased()).json"
+        guard file.lastPathComponent != name else { return }
+        let renamed = file.deletingLastPathComponent().appendingPathComponent(name)
+        do {
+            try FileManager.default.moveItem(at: file, to: renamed)
+        } catch {
+            Logger.debug("cannot rename \(file.lastPathComponent): \(error)")
+        }
     }
 }
