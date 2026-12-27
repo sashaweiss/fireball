@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.3.1
+## 0.4.0
+
+### Windows
+
+- Fireball opens in its own window instead of your browser, and there's no console window. Close the window to stop Fireball.
+- Extract the whole zip, then open `Fireball.exe`. It needs the `runtime` folder next to it.
+- If your computer can't show the window, Fireball opens in your browser as before.
 
 ### Characters
 

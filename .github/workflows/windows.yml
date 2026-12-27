@@ -58,9 +58,9 @@ jobs:
           swift build --package-path FireballServer -c release --product fireball `
             --force-resolved-versions @flags
 
-      # Puts the Visual C++ DLLs in a subfolder, and has the program's manifest
-      # say to load them from there.
-      - name: Package
+      # Puts the Visual C++ DLLs with the program, and has its manifest say to
+      # load them from there.
+      - name: Package the server
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $bin = swift build --package-path FireballServer -c release --show-bin-path
@@ -68,7 +68,7 @@ jobs:
             -latest -products * -property installationPath
           $mt = Get-Item "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\mt.exe" | Select-Object -Last 1
           New-Item -ItemType Directory dist\runtime | Out-Null
-          Copy-Item "$bin\fireball.exe" dist
+          Copy-Item "$bin\fireball.exe" dist\runtime
 
           $names = "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"
           foreach ($name in $names) {
@@ -81,17 +81,21 @@ jobs:
           "$open$identity$files</assembly>" | Set-Content dist\runtime\runtime.manifest
           "$open<dependency><dependentAssembly>$identity</dependentAssembly></dependency></assembly>" |
             Set-Content fireball.manifest
-          & $mt -nologo -manifest fireball.manifest "-outputresource:dist\fireball.exe;1"
+          & $mt -nologo -manifest fireball.manifest "-outputresource:dist\runtime\fireball.exe;1"
+
+      - name: Build the app
+        run: |
+          ./FireballWindows/build.ps1 -Output dist -Version (.\dist\runtime\fireball.exe --version)
           Get-ChildItem dist -Recurse -File | Format-Table Name, Length
 
-      - name: Run without Swift on the path
+      - name: Run the server without Swift on the path
         id: run
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-          $version = .\dist\fireball.exe --version
+          $version = .\dist\runtime\fireball.exe --version
           "name=fireball-$version-windows-x86_64" >> $env:GITHUB_OUTPUT
-          $server = Start-Process .\dist\fireball.exe "start --verbose" -PassThru -NoNewWindow
+          $server = Start-Process .\dist\runtime\fireball.exe "start --verbose" -PassThru -NoNewWindow
           try {
             curl.exe -sSf --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4634/api/hello
             # The largest response, several times on one connection.
@@ -107,7 +111,7 @@ jobs:
             }
 
             $PSNativeCommandUseErrorActionPreference = $false
-            $second = .\dist\fireball.exe start 2>&1 | Out-String
+            $second = .\dist\runtime\fireball.exe start 2>&1 | Out-String
             $second
             if ($second -notmatch "already running") { throw "A second server didn't find the first" }
           } finally {
@@ -115,6 +119,30 @@ jobs:
           }
           # Otherwise, this step would fail with the second server's exit code.
           exit 0
+
+      - name: Open and close the app
+        run: |
+          function Wait-For($what, $check) {
+            $end = (Get-Date).AddSeconds(60)
+            while (-not (& $check)) {
+              if ((Get-Date) -gt $end) { throw "Timed out waiting for $what" }
+              Start-Sleep -Milliseconds 500
+            }
+          }
+          $logs = "$env:APPDATA\fireball"
+          Remove-Item "$logs\*.log"
+          $app = Start-Process .\dist\Fireball.exe -PassThru
+          try {
+            Wait-For "the page" { Select-String "GET /api/characters" "$logs\fireball.log" -ErrorAction Ignore }
+            # It writes this if it had to use the browser instead.
+            if (Test-Path "$logs\window.log") { throw (Get-Content "$logs\window.log" -Raw) }
+            $app.Refresh()
+            if (-not $app.CloseMainWindow()) { throw "There's no window" }
+            Wait-For "the app and server to stop" { -not (Get-Process fireball -ErrorAction Ignore) }
+          } finally {
+            Get-Content "$logs\*.log" -ErrorAction Ignore
+            Stop-Process -Name fireball -Force -ErrorAction Ignore
+          }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
