@@ -40,14 +40,31 @@ jobs:
       - name: Build
         run: |
           swift --version
-          swift build --package-path FireballServer --product fireball --force-resolved-versions
+          swift build --package-path FireballServer -c release --product fireball --force-resolved-versions
 
-      - name: Run
+      - name: Package
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          $bin = swift build --package-path FireballServer --show-bin-path
-          & "$bin\fireball.exe" --version
-          $server = Start-Process "$bin\fireball.exe" "start --verbose" -PassThru -NoNewWindow
+          $bin = swift build --package-path FireballServer -c release --show-bin-path
+          $swift = where.exe swiftCore.dll | Where-Object { $_ -match "\\Runtimes\\" } |
+            Select-Object -First 1 | Split-Path
+          if (-not $swift) { throw "The Swift runtime wasn't found" }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
+            -latest -products * -property installationPath
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item "$bin\fireball.exe", "$swift\*.dll" dist
+          # Not every PC has the Visual C++ runtime, which Swift's needs.
+          Copy-Item "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\*.dll" dist
+          if (-not (Test-Path dist\vcruntime140.dll)) { throw "The Visual C++ runtime wasn't found" }
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Run without Swift on the path
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          $version = .\dist\fireball.exe --version
+          "VERSION=$version" >> $env:GITHUB_ENV
+          $server = Start-Process .\dist\fireball.exe "start --verbose" -PassThru -NoNewWindow
           try {
             curl.exe -sSf --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4634/api/hello
             # The largest response, several times on one connection.
@@ -56,6 +73,13 @@ jobs:
           } finally {
             Stop-Process $server
           }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fireball-${{ env.VERSION }}-windows-x86_64
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
 
       # Runs even if the steps above failed, so one run shows every problem.
       - name: Test
