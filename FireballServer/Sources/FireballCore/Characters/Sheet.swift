@@ -183,6 +183,21 @@ struct Sheet: Encodable, Sendable {
         var castings: [Casting]
     }
 
+    /// A spell that came with something, such as a subclass, instead of being
+    /// picked. The same spell can come from several.
+    struct GivenSpell: Encodable, Sendable {
+        let id: EntryID
+        let name: String
+        let source: Reference
+        /// The class that led to it, if any.
+        let characterClass: EntryID?
+        /// The level that gave it, in its class if it has one.
+        let level: Int
+        /// False for cantrips, spells cast in their own way, and classes that
+        /// know their spells instead of preparing them.
+        let isAlwaysPrepared: Bool
+    }
+
     struct SpellSlots: Encodable, Sendable {
         let level: Int
         let isPact: Bool
@@ -320,6 +335,8 @@ struct Sheet: Encodable, Sendable {
     let actions: [Action]
     let effects: [Effect]
     let spells: [Spell]
+    /// Besides those from items.
+    let givenSpells: [GivenSpell]
     let spellSlots: [SpellSlots]
     let resources: [Resource]
     let features: [Feature]

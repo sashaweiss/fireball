@@ -237,6 +237,46 @@ struct SRDTests {
             == ["srd:feature/mystic-arcanum#arcanum-6"])
     }
 
+    /// Each as "class level name", with a star if it's always prepared.
+    private func given(_ character: PlayerCharacter) -> [String] {
+        sheet(character).givenSpells.map {
+            let owner = $0.characterClass?.nameFromID ?? $0.source.name
+            return "\(owner) \($0.level) \($0.name)\($0.isAlwaysPrepared ? "*" : "")"
+        }
+    }
+
+    @Test
+    func givenSpells() throws {
+        var character = try character(
+            [("cleric", 3), ("paladin", 3), ("druid", 3), ("warlock", 2)],
+            race: "tiefling",
+            answers: [
+                "feature/cleric-subclass#subclass": ["srd:subclass/life-domain"],
+                "feature/cleric-spellcasting#prepared": ["srd:spell/aid"],
+                "feature/paladin-subclass#subclass": ["srd:subclass/oath-of-devotion"],
+                "feature/druid-subclass#subclass": ["srd:subclass/circle-of-the-land"],
+                "feature/druid-subclass#subclass>srd:feature/land-circle-spells#spells": ["coast"],
+                "feature/warlock-subclass#subclass": ["srd:subclass/the-fiend"],
+                "feature/eldritch-invocations#picks": ["srd:feature/armor-of-shadows"],
+            ],
+        )
+        character.inventory = [carried("magic-item/hat-of-disguise", isAttuned: true)]
+        #expect(Set(given(character)) == [
+            "Tiefling 1 Thaumaturgy",
+            "Tiefling 3 Hellish Rebuke",
+            "Tiefling 5 Darkness",
+            "Cleric 1 Bless*",
+            "Cleric 1 Cure Wounds*",
+            "Cleric 3 Lesser Restoration*",
+            "Cleric 3 Spiritual Weapon*",
+            "Paladin 3 Protection from Evil and Good*",
+            "Paladin 3 Sanctuary*",
+            "Druid 3 Mirror Image*",
+            "Druid 3 Misty Step*",
+            "Warlock 2 Mage Armor",
+        ])
+    }
+
     @Test
     func multiclass() throws {
         let bard = try character([("fighter", 1), ("bard", 5)], abilities: [.cha: 16])

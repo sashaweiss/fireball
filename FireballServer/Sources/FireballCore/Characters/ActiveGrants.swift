@@ -66,6 +66,9 @@ struct ActiveGrants {
     private(set) var choices: [Sheet.Choice] = []
     /// Spells the character can cast as Rituals without preparing them.
     private(set) var ritualSpells: [(spell: EntryID, owner: ActiveEntry)] = []
+    /// Spells that come without being picked. `isKnown` is for those cast like
+    /// other spells, rather than in their own way.
+    private(set) var givenSpells: [(spell: EntryID, owner: ActiveEntry, isKnown: Bool)] = []
     private(set) var spellTags: [EntryID: [String]] = [:]
     /// Increases of 1.
     private(set) var abilityIncreases: [(ability: Ability, label: String, maximum: Int)] = []
@@ -314,8 +317,10 @@ struct ActiveGrants {
                 if isActive { apply(grants: effect.grants, owner: owner.nested) }
             case .spell(let spell):
                 grants.append((item.grant, owner))
+                givenSpells.append((spell.spell, owner, false))
                 applyEffects(spell: spell.spell, owner: owner)
             case .entry(let id):
+                givenSpells.append((id, owner, true))
                 follow(
                     id: id,
                     source: owner.entry.name,

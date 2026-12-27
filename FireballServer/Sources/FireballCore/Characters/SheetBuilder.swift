@@ -179,6 +179,7 @@ struct SheetBuilder {
                 )
             },
             spells: spells,
+            givenSpells: givenSpells(),
             spellSlots: spellSlots,
             resources: resources,
             features: features(),
@@ -1178,6 +1179,33 @@ struct SheetBuilder {
         }
         for index in spells.indices { applyBonuses(to: &spells[index]) }
         return spells.sorted { ($0.details.level, $0.name) < ($1.details.level, $1.name) }
+    }
+
+    private func givenSpells() -> [Sheet.GivenSpell] {
+        // Classes that prepare spells have a choice for it.
+        let preparers = Set(active.choices.filter { $0.id.path.last?.part.string == "prepared" }
+            .compactMap { $0.characterClass })
+        var given: [Sheet.GivenSpell] = []
+        for (id, owner, isKnown) in active.givenSpells where owner.entry.details.item == nil {
+            guard
+                let entry = content.entries[id],
+                case .spell(let details) = entry.details,
+                // Some can be cast in several ways.
+                !given.contains(where: {
+                    $0.id == id && $0.source.id == owner.entry.id && $0.level == owner.gainedAt
+                })
+            else { continue }
+            let isPrepared = owner.characterClass.map { preparers.contains($0) } ?? false
+            given.append(Sheet.GivenSpell(
+                id: id,
+                name: entry.name,
+                source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
+                characterClass: owner.characterClass,
+                level: owner.gainedAt,
+                isAlwaysPrepared: isKnown && details.level > 0 && isPrepared,
+            ))
+        }
+        return given
     }
 
     /// The bonuses for a spell, whatever damage it does.

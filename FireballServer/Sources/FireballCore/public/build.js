@@ -209,9 +209,16 @@ export async function buildPage(id) {
     // Picks already show with their choice, and what asks for a choice does too.
     const shown = new Set(all.flatMap((x) => [x.source.id, ...x.answer]));
     const features = sheet.features.filter((x) => !shown.has(x.id));
+    // An option can be named for the spell that it gives.
+    const isPicked = (x) => all.some((y) => y.source.id === x.source.id && y.options.some((z) => z.name === x.name && y.answer.includes(z.value)));
+    const spells = spellRows(sheet.givenSpells.filter((x) => !isPicked(x)));
     const group = (id, name) => {
       const isHere = (x) => (x.characterClass ?? "") === id;
-      const items = [...features.filter((x) => isHere(x)).map((x) => ({ level: x.level, feature: x })), ...all.filter((x) => isHere(x)).map((x) => ({ level: x.level, choice: x }))];
+      const items = [
+        ...features.filter((x) => isHere(x)).map((x) => ({ level: x.level, feature: x })),
+        ...all.filter((x) => isHere(x)).map((x) => ({ level: x.level, choice: x })),
+        ...spells.filter((x) => isHere(x[0])).map((x) => ({ level: x[0].level, spells: x })),
+      ];
       return { id, name, items, levels: [...new Set(items.map((x) => x.level))].sort((a, b) => a - b) };
     };
     const groups = [
@@ -230,13 +237,29 @@ export async function buildPage(id) {
       h("summary", {}, h("h3", {}, name), status(items)),
       levels.map((level) => [
         (key || levels.length > 1) && h("h4", {}, `Level ${level}`),
-        items.filter((x) => x.level === level).map((x) => (x.choice ? choice(x.choice) : featureRow(x.feature, name))),
+        items.filter((x) => x.level === level).map((x) => (x.choice ? choice(x.choice) : x.spells ? spellRow(x.spells) : featureRow(x.feature, name))),
       ]))));
   }
 
   const featureRow = (feature, groupName) => h("div", { class: "feature-row" },
     h("button", { type: "button", class: "link", onclick: () => openEntry(feature.id) }, feature.name),
     feature.source !== groupName && feature.source !== character.name && h("span", { class: "muted small" }, feature.source));
+
+  // Groups spells that came together.
+  function spellRows(spells) {
+    const rows = new Map();
+    for (const x of spells) {
+      const key = [x.characterClass, x.level, x.source.id, x.isAlwaysPrepared].join(" ");
+      rows.set(key, [...(rows.get(key) ?? []), x]);
+    }
+    return [...rows.values()];
+  }
+
+  const spellRow = (spells) => h("div", { class: "feature-row" },
+    h("span", {}, spells[0].isAlwaysPrepared ? "Always prepared: " : "Spells: ", spells.map((x, index) => [
+      index > 0 && ", ", h("button", { type: "button", class: "link", onclick: () => openEntry(x.id) }, x.name),
+    ])),
+    h("span", { class: "muted small" }, spells[0].source.name));
 
   const isFeature = (id) => sheet.features.some((x) => x.id === id);
 
