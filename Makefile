@@ -5,10 +5,16 @@
 #   "notaryProfile": "..."
 # }
 
-.PHONY: install test format release
+.PHONY: install app test format release
 
 install:
 	swift build --package-path FireballServer -c release
+
+# Builds .build/app/Build/Products/Release/Fireball.app.
+app:
+	xcodebuild build -project FireballGUI/FireballGUI.xcodeproj -scheme FireballGUI \
+		-configuration Release -destination generic/platform=macOS \
+		-derivedDataPath .build/app -skipPackagePluginValidation -quiet
 
 # Set SCRATCH to build the tests somewhere other than .build.
 SCRATCH :=

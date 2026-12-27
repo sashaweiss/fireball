@@ -23,6 +23,12 @@ public enum App {
         await server.serve()
     }
 
+    /// Starts serving on `port` until this process exits, and returns once
+    /// it's ready for requests.
+    public static func startInBackground(port: Int, version: String) async throws {
+        _ = try await bind(port: port, version: version, verbose: false)
+    }
+
     /// Opens the server on `port` in the browser, first starting one in this
     /// process if none is running.
     public static func open(port: Int, version: String, verbose: Bool) async throws {
@@ -62,7 +68,7 @@ public enum App {
         return base.appendingPathComponent("fireball")
     }
 
-    private static func url(port: Int) -> String { "http://127.0.0.1:\(port)/" }
+    public static func url(port: Int) -> String { "http://127.0.0.1:\(port)/" }
 
     private static func bind(port: Int, version: String, verbose: Bool) async throws -> Server {
         Logger.verbose = verbose
@@ -80,7 +86,7 @@ public enum App {
     }
 
     /// The version of the fireball server on `port`, or nil if none answers.
-    static func probe(port: Int) async -> String? {
+    public static func probe(port: Int) async -> String? {
         guard let url = URL(string: url(port: port) + "api/hello") else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 2

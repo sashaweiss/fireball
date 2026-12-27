@@ -30,12 +30,19 @@ let package = Package(
             capability: .buildTool(),
             dependencies: ["embed-text"],
         ),
+        .executableTarget(name: "version-generator"),
+        .plugin(
+            name: "VersionPlugin",
+            capability: .buildTool(),
+            dependencies: ["version-generator"],
+        ),
         .executableTarget(
             name: "fireball",
             dependencies: [
                 "FireballCore",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
+            plugins: ["VersionPlugin"],
         ),
         .testTarget(
             name: "FireballCoreTests",

@@ -3,10 +3,7 @@ import ArgumentParser
 
 private let project = Project(
     name: "fireball",
-    versionSource: .swiftConstant(
-        path: "FireballServer/Sources/fireball/Version.swift",
-        name: "version",
-    ),
+    versionSource: .xcconfig(path: "Version.xcconfig", key: "MARKETING_VERSION"),
     product: .swiftPMExecutable(packagePath: "FireballServer", product: "fireball"),
     testCommand: { buildDirectory in ["make", "test", "SCRATCH=\(buildDirectory.path)"] },
     testTools: ["make", "node"],
