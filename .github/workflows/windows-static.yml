@@ -105,7 +105,7 @@ jobs:
             Write-Host "::group::small program, $name"
             $exe = "out\small-$name.exe"
             $link = @($attempts[$name] | ForEach-Object { "-Xlinker", $_ })
-            $log = & swiftc out\small.swift -o $exe @compile @link 2>&1 |
+            $log = & swiftc -O out\small.swift -o $exe @compile @link 2>&1 |
               ForEach-Object ToString
             Show-Result "small $name" $log $exe @()
             Write-Host "::endgroup::"
@@ -113,11 +113,11 @@ jobs:
 
           foreach ($name in $attempts.Keys) {
             Write-Host "::group::Fireball, $name"
-            $built = "$(swift build --package-path FireballServer --show-bin-path)\fireball.exe"
+            $built = "$(swift build --package-path FireballServer -c release --show-bin-path)\fireball.exe"
             Remove-Item $built -ErrorAction Ignore
             $flags = @("--static-swift-stdlib", "-Xswiftc", "-L", "-Xswiftc", $lib) +
               @($attempts[$name] | ForEach-Object { "-Xlinker", $_ })
-            $log = & swift build --package-path FireballServer --product fireball `
+            $log = & swift build --package-path FireballServer -c release --product fireball `
               --force-resolved-versions @flags 2>&1 | ForEach-Object ToString
             $exe = "out\fireball-$name.exe"
             if (Test-Path $built) { Copy-Item $built $exe }
