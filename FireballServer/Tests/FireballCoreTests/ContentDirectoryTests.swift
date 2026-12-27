@@ -41,6 +41,22 @@ struct ContentDirectoryTests {
         }
     }
 
+    /// The others can use what's in a book that's off.
+    @Test
+    func anyBookCanBeOff() {
+        for book in Self.books {
+            let content = Content(
+                srd: ContentStore.srd,
+                books: Self.books,
+                disabledPacks: [book.id],
+            )
+            #expect(content.packs.count == Self.books.count)
+            for problem in content.problems {
+                Issue.record("without \(book.id), \(problem.source): \(problem.issues.map { "\($0)" })")
+            }
+        }
+    }
+
     /// Every subclass, with races, backgrounds, and choices that vary.
     @Test(arguments: [3, 11, 20])
     func everySubclassWorks(level: Int) {

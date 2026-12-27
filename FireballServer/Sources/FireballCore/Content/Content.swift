@@ -10,7 +10,7 @@ struct Content: Sendable {
     let entries: [EntryID: Entry]
     /// Edits in use.
     let edits: [EntryID: ContentEdit]
-    /// Entries in homebrew packs that the player turned off.
+    /// Entries in books and homebrew that the player turned off.
     let turnedOff: [EntryID: Entry]
     let problems: [ContentProblem]
 
@@ -23,15 +23,15 @@ struct Content: Sendable {
         disabledPacks: [String] = [],
         problems: [ContentProblem] = [],
     ) {
-        turnedOff = Self.index(packs: homebrew.filter { disabledPacks.contains($0.id) })
-        let turnedOffIDs = Set(turnedOff.keys)
+        let isOff = { (pack: Pack) in disabledPacks.contains(pack.id) }
+        let turnedOff = Self.index(packs: (books + homebrew).filter { isOff($0) })
         var problems = problems
         var packs = [srd]
-        for group in [books, homebrew.filter { !disabledPacks.contains($0.id) }] {
+        for group in [books.filter { !isOff($0) }, homebrew.filter { !isOff($0) }] {
             packs += Self.valid(
                 packs: group,
                 known: packs,
-                turnedOff: turnedOffIDs,
+                turnedOff: turnedOff,
                 problems: &problems,
             )
         }
@@ -41,7 +41,7 @@ struct Content: Sendable {
         var applied: [EntryID: ContentEdit] = [:]
         for edit in edits {
             var issues: [ContentIssue] = []
-            // Its book isn't here now, but might be again.
+            // Its book is off or isn't here now, but might be back.
             if unedited[edit.id] == nil, Self.isInMissingBook(id: edit.id, packs: packs) { continue }
             if unedited[edit.id]?.details.kind != edit.entry.details.kind {
                 issues.append(ContentIssue(path: "original.id", message: "nothing to edit"))
@@ -61,7 +61,7 @@ struct Content: Sendable {
             let issues = Self.issues(
                 entries: unedited,
                 edits: applied,
-                turnedOff: turnedOffIDs,
+                turnedOff: turnedOff,
             )
             guard !issues.isEmpty else { break }
             let culprits = applied.keys.filter { issues[$0] != nil }
@@ -72,7 +72,7 @@ struct Content: Sendable {
                     return Self.issues(
                         entries: unedited,
                         edits: others,
-                        turnedOff: turnedOffIDs,
+                        turnedOff: turnedOff,
                     ).count < issues.count
                 }
                 : culprits
@@ -95,6 +95,7 @@ struct Content: Sendable {
         self.packs = packs
         self.entries = entries
         self.edits = applied
+        self.turnedOff = turnedOff
         self.problems = problems
     }
 
@@ -138,7 +139,7 @@ struct Content: Sendable {
     private static func valid(
         packs: [Pack],
         known: [Pack],
-        turnedOff: Set<EntryID>,
+        turnedOff: [EntryID: Entry],
         problems: inout [ContentProblem],
     ) -> [Pack] {
         var pending = packs
@@ -160,7 +161,7 @@ struct Content: Sendable {
     private static func invalid(
         packs: [Pack],
         known knownPacks: [Pack],
-        turnedOff: Set<EntryID>,
+        turnedOff: [EntryID: Entry],
     ) -> [Rejection]? {
         let bundled = index(packs: knownPacks)
         let rejected = packs.enumerated().compactMap { index, pack -> Rejection? in
@@ -207,7 +208,7 @@ struct Content: Sendable {
     private static func issues(
         entries: [EntryID: Entry],
         edits: [EntryID: ContentEdit],
-        turnedOff: Set<EntryID>,
+        turnedOff: [EntryID: Entry],
     ) -> [EntryID: [ContentIssue]] {
         ContentValidator.issues(
             entries: entries.merging(edits.mapValues { $0.entry }) { _, edited in edited },
@@ -228,7 +229,7 @@ struct Settings: VersionedFile, Sendable {
     static let currentSchemaVersion = 1
 
     let schemaVersion: Int
-    /// IDs of homebrew packs that are installed, but turned off.
+    /// IDs of books and homebrew packs that are installed, but turned off.
     var disabledPacks: [String]
 
     init() {

@@ -48,6 +48,15 @@ actor ContentStore {
                 .first { $0.id == id }
         }
 
+        /// Edits to a book that's off are kept as they are until it's on again.
+        func checkIsOn(bookEntry id: EntryID) throws {
+            guard
+                content.turnedOff[id] != nil,
+                let book = books.first(where: { $0.pack.entries.contains { $0.id == id } })
+            else { return }
+            throw ContentError("\(book.pack.name) is turned off; turn it on first")
+        }
+
         /// Including those in packs that can't be used.
         var allEntries: [EntryID: Entry] {
             let read = packs.flatMap { $0.pack.entries }.map { ($0.id, $0) }
@@ -78,7 +87,7 @@ actor ContentStore {
             ContentValidator.issues(
                 entry: entry,
                 otherEntries: all,
-                turnedOff: Set(loaded.content.turnedOff.keys),
+                turnedOff: loaded.content.turnedOff,
             )
         }
         let edits = loaded.edits.map { $0.edit }.compactMap { edit -> RejectedEntry? in
@@ -199,6 +208,7 @@ actor ContentStore {
                 throw ContentError("a new entry's ID must be a UUID")
             }
             if let original {
+                try loaded.checkIsOn(bookEntry: entry.id)
                 let file = edits.first { $0.edit.id == entry.id }?.file ?? editFile(id: entry.id)
                 edits.removeAll { $0.edit.id == entry.id }
                 changed.insert(file)
@@ -270,6 +280,7 @@ actor ContentStore {
     /// Goes back to a book entry's original.
     func revert(id: EntryID) throws {
         let loaded = load()
+        try loaded.checkIsOn(bookEntry: id)
         let files = loaded.edits.filter { $0.edit.id == id }.map { $0.file }
         let edits = loaded.edits.map { $0.edit }.filter { $0.id != id }
         try check(packs: loaded.packs.map { $0.pack }, edits: edits, loaded: loaded)
@@ -284,7 +295,12 @@ actor ContentStore {
             throw ContentError("no such entry")
         }
         var pack = existing
-        let others = Array(loaded.content.entries.values) + loaded.content.turnedOff.values
+        let edited = Dictionary(
+            loaded.edits.map { ($0.edit.id, $0.edit.entry) },
+            uniquingKeysWith: { _, last in last },
+        )
+        let others = loaded.content.entries.values
+            + loaded.content.turnedOff.values.map { edited[$0.id] ?? $0 }
         let users = try others.filter { entry in
             guard entry.id != id else { return false }
             return try String(decoding: StrictJSON.write(entry), as: UTF8.self)
@@ -316,7 +332,7 @@ actor ContentStore {
                 file: file?.path,
                 entryCount: pack.entries.count,
                 editCount: loaded.edits.count { ids.contains($0.edit.id) },
-                isEnabled: kind != .homebrew || !loaded.settings.disabledPacks.contains(pack.id),
+                isEnabled: kind == .srd || !loaded.settings.disabledPacks.contains(pack.id),
                 isInUse: loaded.content.packs.contains { $0.id == pack.id },
             )
         }
@@ -329,11 +345,11 @@ actor ContentStore {
         )
     }
 
-    /// Turns homebrew packs on or off. What uses one that's off keeps working,
-    /// but without its entries.
+    /// Turns books and homebrew on or off. What uses one that's off keeps
+    /// working, but without its entries.
     func setPacks(ids: [String], isEnabled: Bool) throws {
         let loaded = load()
-        let known = Set(loaded.packs.map { $0.pack.id })
+        let known = Set((loaded.books + loaded.packs).map { $0.pack.id })
         guard known.isSuperset(of: ids) else { throw Self.noSuchPack }
         var settings = loaded.settings
         settings.disabledPacks.removeAll { ids.contains($0) }
@@ -387,6 +403,8 @@ actor ContentStore {
             books: loaded.books.map { $0.pack }.filter { $0.id != pack.id } + (isBook ? [pack] : []),
             packs: loaded.packs.map { $0.pack }.filter { $0.id != pack.id } + (isBook ? [] : [pack]),
             edits: loaded.edits.map { $0.edit },
+            // Checked even if it's off, so that it can be turned on.
+            disabledPacks: loaded.settings.disabledPacks.filter { $0 != pack.id },
             loaded: loaded,
         )
         guard problems.isEmpty else {
@@ -472,7 +490,7 @@ actor ContentStore {
             ContentValidator.issues(
                 entry: entry,
                 otherEntries: all,
-                turnedOff: Set(loaded.content.turnedOff.keys),
+                turnedOff: loaded.content.turnedOff,
             ).map {
                 // The form shows the first one.
                 index == 0 ? $0 : ContentIssue(path: "", message: "\(entry.name): \($0)")
@@ -496,6 +514,7 @@ actor ContentStore {
         books: [Pack]?,
         packs: [Pack],
         edits: [ContentEdit],
+        disabledPacks: [String]? = nil,
         loaded: Snapshot,
     ) -> Content {
         Content(
@@ -503,7 +522,7 @@ actor ContentStore {
             books: books ?? loaded.books.map { $0.pack },
             homebrew: packs,
             edits: edits,
-            disabledPacks: loaded.settings.disabledPacks,
+            disabledPacks: disabledPacks ?? loaded.settings.disabledPacks,
             problems: loaded.problems,
         )
     }
@@ -513,12 +532,19 @@ actor ContentStore {
         books: [Pack]?,
         packs: [Pack],
         edits: [ContentEdit],
+        disabledPacks: [String]? = nil,
         loaded: Snapshot,
     ) -> [String] {
         let known = Set(loaded.content.problems.flatMap { problem in
             problem.issues.map { "\(problem.source) \($0.message)" }
         })
-        let content = content(books: books, packs: packs, edits: edits, loaded: loaded)
+        let content = content(
+            books: books,
+            packs: packs,
+            edits: edits,
+            disabledPacks: disabledPacks,
+            loaded: loaded,
+        )
         return content.problems.flatMap { problem in
             problem.issues.filter { !known.contains("\(problem.source) \($0.message)") }
                 .map { "\(problem.source): \($0)" }

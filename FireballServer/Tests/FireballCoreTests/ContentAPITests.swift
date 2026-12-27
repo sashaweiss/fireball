@@ -147,6 +147,86 @@ struct ContentAPITests {
     }
 
     @Test
+    func turnsBooksOff() async throws {
+        let used = "tides:feature/a"
+        func book(name: String = "Book of Tides", grants: [[String: Any]] = []) -> [String: Any] {
+            var weapon = feature(id: "tides:weapon/hook", grants: [])
+            weapon["details"] = [
+                "kind": "weapon",
+                "category": "simple",
+                "range": "melee",
+                "damage": ["amount": "1d4", "type": "piercing"],
+                "item": [String: Any](),
+            ]
+            return [
+                "schemaVersion": 1,
+                "id": "tides",
+                "name": name,
+                "entries": [feature(id: used, grants: grants), weapon],
+            ]
+        }
+        func turn(on isEnabled: Bool) async throws {
+            let body: [String: Any] = ["packs": ["tides"], "isEnabled": isEnabled]
+            #expect(try await send("POST", "packs/enabled", body).status == 200)
+        }
+        func listed() async throws -> [String: Any] {
+            let list = try await send("GET", "packs").body
+            #expect((list["problems"] as? [Any])?.isEmpty == true)
+            let packs = try #require(list["packs"] as? [[String: Any]])
+            return try #require(packs.first { $0["id"] as? String == "tides" })
+        }
+        let imported = try await send("POST", "packs/import", book())
+        #expect(imported.status == 200, "\(imported.body)")
+        let helper = UUID().uuidString
+        #expect(try await save(feature(id: helper, grants: [])).status == 200)
+        var edited = feature(id: used, grants: [["type": "entry", "entry": helper]])
+        edited["name"] = "Mine"
+        #expect(try await save(edited).status == 200)
+        // The only item that the variant fits is in the book.
+        let user = feature(grants: [["type": "entry", "entry": used]])
+        var variant = feature(grants: [])
+        variant["details"] = [
+            "kind": "variant",
+            "item": [String: Any](),
+            "bases": ["kind": "weapon", "items": ["tides:weapon/hook"]],
+            "magicBonus": 1,
+        ]
+        let saved = try await save(user, variant)
+        #expect(saved.status == 200, "\(saved.body)")
+
+        try await turn(on: false)
+        let off = try await listed()
+        #expect(off["isEnabled"] as? Bool == false && off["isInUse"] as? Bool == false)
+        #expect(off["editCount"] as? Int == 1)
+        #expect(try await send("GET", "entries/\(used)").status == 404)
+        #expect(try await send("GET", "entries/\(user["id"]!)").body["issues"] == nil)
+        #expect(try await send("GET", "entries/\(variant["id"]!)").body["issues"] == nil)
+        #expect(try await save(user, variant).status == 200)
+        // The edit is kept, and so is what it uses.
+        let refused = try await save(edited)
+        #expect(refused.body["error"] as? String == "Book of Tides is turned off; turn it on first")
+        #expect(try await send("DELETE", "edits/\(used)").status == 400)
+        #expect(try await send("DELETE", "entries/\(helper)").body["error"] as? String == "Mine still uses this")
+
+        // Replacing it checks it, and leaves it off.
+        let missing: [[String: Any]] = [["type": "entry", "entry": "tides:missing"]]
+        #expect(try await send("POST", "packs/replace", book(grants: missing)).status == 400)
+        #expect(try await send("POST", "packs/replace", book(name: "Tides 2")).status == 200)
+        #expect(try await listed()["isEnabled"] as? Bool == false)
+
+        try await turn(on: true)
+        #expect(try await listed()["isInUse"] as? Bool == true)
+        #expect(try await entry(used)["name"] as? String == "Mine")
+
+        // Importing it again after removing it turns it on.
+        try await turn(on: false)
+        #expect(try await send("DELETE", "packs/tides").status == 200)
+        #expect(try await send("POST", "packs/import", book()).status == 200)
+        #expect(try await listed()["isInUse"] as? Bool == true)
+        #expect(try await entry(used)["name"] as? String == "Mine")
+    }
+
+    @Test
     func importsBooks() async throws {
         let book: [String: Any] = [
             "schemaVersion": 1,

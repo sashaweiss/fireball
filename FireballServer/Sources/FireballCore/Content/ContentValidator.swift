@@ -7,13 +7,13 @@ struct ContentValidator {
     /// The books that are here, by the start of their entries' IDs.
     private let books: Set<Substring>
     /// Entries that exist, but are turned off.
-    private let turnedOff: Set<EntryID>
+    private let turnedOff: [EntryID: Entry]
     /// In feet.
     private let distances = 0...1_000_000
     private let bonuses = -100...100
     private var issues: [ContentIssue] = []
 
-    private init(entries: [EntryID: Entry], turnedOff: Set<EntryID>) {
+    private init(entries: [EntryID: Entry], turnedOff: [EntryID: Entry]) {
         self.entries = entries
         self.turnedOff = turnedOff
         books = Set(entries.keys.compactMap { Self.book(id: $0) })
@@ -22,7 +22,7 @@ struct ContentValidator {
     static func issues(
         pack: Pack,
         otherEntries: [EntryID: Entry],
-        turnedOff: Set<EntryID> = [],
+        turnedOff: [EntryID: Entry] = [:],
     ) -> [ContentIssue] {
         var entries = otherEntries
         var duplicates: [ContentIssue] = []
@@ -50,7 +50,7 @@ struct ContentValidator {
     static func issues(
         entry: Entry,
         otherEntries: [EntryID: Entry],
-        turnedOff: Set<EntryID> = [],
+        turnedOff: [EntryID: Entry] = [:],
     ) -> [ContentIssue] {
         var entries = otherEntries
         entries[entry.id] = entry
@@ -64,7 +64,7 @@ struct ContentValidator {
     /// Issues with entries that only refer to each other.
     static func issues(
         entries: [EntryID: Entry],
-        turnedOff: Set<EntryID> = [],
+        turnedOff: [EntryID: Entry] = [:],
     ) -> [EntryID: [ContentIssue]] {
         var validator = ContentValidator(entries: entries, turnedOff: turnedOff)
         return entries.compactMapValues { entry in
@@ -116,7 +116,10 @@ struct ContentValidator {
             check(equipment: background.startingEquipment, path: path)
         case .variant(let variant):
             check(variant.magicBonus, bonuses, path: "\(path).magicBonus")
-            if !entries.values.contains(where: { variant.bases.matches($0) }) {
+            if
+                !hasEntry(where: { variant.bases.matches($0) }),
+                !variant.bases.items.contains(where: { isAbsent($0) })
+            {
                 report("\(path).bases", "matches no items")
             }
             for (index, item) in variant.bases.items.enumerated() {
@@ -182,7 +185,7 @@ struct ContentValidator {
                 let path = "\(path).picks[\(index)]"
                 check(name: pick.name, path: path)
                 check(pick.quantity, 1...1_000_000, path: "\(path).quantity")
-                if !entries.values.contains(where: { $0.details.item != nil && pick.from.matches($0) }) {
+                if !hasEntry(where: { $0.details.item != nil && pick.from.matches($0) }) {
                     report("\(path).from", "matches no items")
                 }
             }
@@ -402,7 +405,7 @@ struct ContentValidator {
                     report("\(path).pickedFor[\(index)]", "no choice '\(id.string)'")
                 }
             }
-            if !isOptional, !entries.values.contains(where: { filter.matches($0) }) {
+            if !isOptional, !hasEntry(where: { filter.matches($0) }) {
                 report(path, "matches no entries")
             }
         case .spellcastingAbility(let abilities):
@@ -575,9 +578,14 @@ struct ContentValidator {
     /// that's turned off. The sheet says so if it matters.
     private func isAbsent(_ id: EntryID?) -> Bool {
         guard let id else { return false }
-        if turnedOff.contains(id) { return true }
+        if turnedOff[id] != nil { return true }
         guard let book = Self.book(id: id) else { return false }
         return !books.contains(book)
+    }
+
+    /// Counts those that are turned off.
+    private func hasEntry(where isMatch: (Entry) -> Bool) -> Bool {
+        entries.values.contains(where: isMatch) || turnedOff.values.contains(where: isMatch)
     }
 
     private func hasResource(_ reference: PartReference, from entry: Entry) -> Bool {
