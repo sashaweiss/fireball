@@ -54,6 +54,11 @@ struct PackProfile: Codable {
     let author: String?
 }
 
+struct PacksEnabled: Codable {
+    let packs: [String]
+    let isEnabled: Bool
+}
+
 struct EntryResponse: Encodable {
     let entry: Entry
     let pack: String
@@ -208,7 +213,7 @@ public struct Router: Sendable {
         let race = character.subrace(content: content)?.name
             ?? character.race.flatMap { content.entries[$0]?.name }
         let classes = character.classes.map {
-            "\(content.entries[$0.id]?.name ?? $0.id.nameFromID) \($0.level)"
+            "\(content.name(id: $0.id)) \($0.level)"
         }
         return CharacterSummary(
             id: character.id,
@@ -242,6 +247,10 @@ public struct Router: Sendable {
                 data: request.body,
                 isReplacing: path[0] == "replace",
             ))
+        case ("POST", "enabled", 1):
+            let change = try StrictJSON.decode(PacksEnabled.self, data: request.body)
+            try await content.setPacks(ids: change.packs, isEnabled: change.isEnabled)
+            return .json(["ok": true])
         case ("GET", let id?, 2) where path[1] == "file":
             let (name, data) = try await content.exportPack(id: id)
             return Response(

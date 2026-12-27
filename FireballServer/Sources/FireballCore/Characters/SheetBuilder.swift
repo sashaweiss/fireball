@@ -391,14 +391,14 @@ struct SheetBuilder {
     // MARK: - Character
 
     private func reference(id: EntryID?) -> Sheet.Reference? {
-        id.map { Sheet.Reference(id: $0, name: content.entries[$0]?.name ?? $0.nameFromID) }
+        id.map { Sheet.Reference(id: $0, name: content.name(id: $0)) }
     }
 
     private func classes() -> [Sheet.ClassSummary] {
         character.classes.map {
             Sheet.ClassSummary(
                 id: $0.id,
-                name: content.entries[$0.id]?.name ?? $0.id.nameFromID,
+                name: content.name(id: $0.id),
                 level: $0.level,
                 hitDie: hitDie(id: $0.id),
                 hitDiceUsed: min($0.level, character.hitDiceUsed[$0.id] ?? 0),
@@ -486,7 +486,7 @@ struct SheetBuilder {
         var fromConstitution = 0
         for (index, characterClass) in character.classes.enumerated() {
             let die = hitDie(id: characterClass.id)
-            let name = content.entries[characterClass.id]?.name ?? characterClass.id.nameFromID
+            let name = content.name(id: characterClass.id)
             // The first level gives the most the die can roll, and others
             // the average, rounded up.
             let levels = index == 0 ? characterClass.level - 1 : characterClass.level
@@ -1343,7 +1343,7 @@ struct SheetBuilder {
                 id: item.id,
                 entry: item.item,
                 base: item.base,
-                name: carried?.name ?? item.item.nameFromID,
+                name: carried?.name ?? content.name(id: item.item),
                 text: entry?.text ?? "",
                 kind: carried?.details.kind,
                 quantity: item.quantity,

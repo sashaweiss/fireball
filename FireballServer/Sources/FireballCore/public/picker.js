@@ -1,7 +1,7 @@
 // Finds things to pick: entries, their parts, and names from the rules.
 import { get } from "./api.js";
 import { h, showDialog } from "./dom.js";
-import { openEntry } from "./entry.js";
+import { openEntry, openText } from "./entry.js";
 import { capitalize, kinds } from "./schema.js";
 
 const limit = 100;
@@ -97,7 +97,7 @@ const proficiencyGroups = [
 // Asks for one of `choices()`, and calls `onPick` with it. With `onPickMany`,
 // asks for any number up to `most` instead, starting with those in `picked`.
 // `group` only shows one kind of proficiency. Choices can have a `note`, what
-// the character has it `from` already, and an entry they're `about`.
+// the character has it `from` already, and an entry they're `about` or `text`.
 export function pick(title, { from, choices, group: only, onPick, onPickMany, picked = [], most = Infinity }) {
   let group = only ?? "";
   // What was picked before goes first, to be easy to find.
@@ -140,7 +140,10 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
         onPickMany && h("span", { class: "tick", "aria-hidden": "true" }, isPicked ? "✓" : ""),
         h("span", { class: "grow" }, choice.name, choice.from && h("span", { class: "have small" }, `You have it from ${choice.from}`)),
         choice.note && h("span", { class: "muted small" }, choice.note)),
-        choice.about && h("button", { type: "button", class: "plain info", "aria-label": `About ${choice.name}`, onclick: () => openEntry(choice.about) }, "ⓘ"));
+        (choice.about || choice.text) && h("button", {
+          type: "button", class: "plain info", "aria-label": `About ${choice.name}`,
+          onclick: () => (choice.about ? openEntry(choice.about) : openText(choice.name, choice.text)),
+        }, "ⓘ"));
     };
     const render = () => {
       const text = search.value.trim();

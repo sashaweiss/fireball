@@ -95,21 +95,27 @@ export async function packsPage() {
     ]);
   }
 
+  const setEnabled = (packs, isEnabled) => change(() => post("packs/enabled", { packs: packs.map((x) => x.id), isEnabled }));
+
   const plural = (count, one, many) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
   function row(pack) {
     const facts = [
-      plural(pack.entryCount, "entry", "entries"), pack.author && `by ${pack.author}`, pack.kind === "srd" && "built in",
+      plural(pack.entryCount, "entry", "entries"), pack.author && `by ${pack.author}`, pack.kind === "srd" && "built in", !pack.isEnabled && "turned off",
     ].filter(Boolean).join(" · ");
     return h("li", { class: "stacked" },
       h("div", { class: "row" },
-        h("a", { class: "grow", href: `/content?source=${encodeURIComponent(pack.id)}` }, pack.name),
+        pack.kind === "homebrew" && h("input", {
+          type: "checkbox", checked: pack.isEnabled, "data-key": `use ${pack.id}`, "aria-label": `Use ${pack.name}`, title: pack.isEnabled ? "Turn off" : "Turn on",
+          onchange: async (event) => { if (!await setEnabled([pack], event.target.checked)) render(); },
+        }),
+        pack.isEnabled ? h("a", { class: "grow", href: `/content?source=${encodeURIComponent(pack.id)}` }, pack.name) : h("span", { class: "grow muted" }, pack.name),
         pack.kind === "homebrew" && h("button", { type: "button", "aria-label": `Rename ${pack.name}`, onclick: () => edit(pack) }, "Rename"),
         h("a", { class: "button", href: `/api/packs/${pack.id}/file`, download: "", "aria-label": `Export ${pack.name}` }, "Export"),
         pack.kind !== "srd" && h("button", { type: "button", "aria-label": `Remove ${pack.name}`, onclick: () => confirmRemove(pack) }, "Remove")),
       h("div", { class: "muted small" }, facts,
         pack.editCount > 0 && [" · ", h("a", { href: "/content?source=edited" }, `you changed ${plural(pack.editCount, "entry", "entries")}`)]),
-      !pack.isInUse && h("p", { class: "issue" }, "Not in use, because of the problems above."));
+      pack.isEnabled && !pack.isInUse && h("p", { class: "issue" }, "Not in use, because of the problems above."));
   }
 
   function group(title, hint, packs, ...rest) {
@@ -125,8 +131,12 @@ export async function packsPage() {
       h("p", {}, "All content comes in packs. To share one, export it: that saves a file that someone else can import here."),
       list.problems.length > 0 && h("div", { class: "warnings", role: "alert" }, h("strong", {}, "Some content couldn't be used"),
         h("ul", {}, list.problems.map((x) => h("li", {}, `${x.source}: `, x.issues.slice(0, 5).map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; "))))),
-      group("Homebrew", "What you make goes in one of these.", homebrew,
-        h("p", {}, h("button", { type: "button", "data-key": "new-pack", onclick: () => newPack(() => refresh()) }, "New pack…"))),
+      group("Homebrew", "What you make goes in one of these. Clear a pack's checkbox to turn it off. Characters keep what they picked from it, for when it's back on.", homebrew,
+        h("div", { class: "row" },
+          h("button", { type: "button", "data-key": "new-pack", onclick: () => newPack(() => refresh()) }, "New pack…"),
+          homebrew.length > 1 && [[true, "Turn all on"], [false, "Turn all off"]].map(([isEnabled, label]) => h("button", {
+            type: "button", "data-key": label, disabled: homebrew.every((x) => x.isEnabled === isEnabled), onclick: () => setEnabled(homebrew, isEnabled),
+          }, label)))),
       group("Books", "Changes you make to these are kept separately, so they aren't in what you export.", list.packs.filter((x) => x.kind !== "homebrew")),
       h("p", { class: "muted small" }, "Files are in ", h("code", {}, list.directory)),
     ]);

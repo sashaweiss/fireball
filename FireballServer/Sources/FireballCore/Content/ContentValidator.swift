@@ -6,17 +6,24 @@ struct ContentValidator {
     private let entries: [EntryID: Entry]
     /// The books that are here, by the start of their entries' IDs.
     private let books: Set<Substring>
+    /// Entries that exist, but are turned off.
+    private let turnedOff: Set<EntryID>
     /// In feet.
     private let distances = 0...1_000_000
     private let bonuses = -100...100
     private var issues: [ContentIssue] = []
 
-    private init(entries: [EntryID: Entry]) {
+    private init(entries: [EntryID: Entry], turnedOff: Set<EntryID>) {
         self.entries = entries
+        self.turnedOff = turnedOff
         books = Set(entries.keys.compactMap { Self.book(id: $0) })
     }
 
-    static func issues(pack: Pack, otherEntries: [EntryID: Entry]) -> [ContentIssue] {
+    static func issues(
+        pack: Pack,
+        otherEntries: [EntryID: Entry],
+        turnedOff: Set<EntryID> = [],
+    ) -> [ContentIssue] {
         var entries = otherEntries
         var duplicates: [ContentIssue] = []
         for (index, entry) in pack.entries.enumerated() {
@@ -27,7 +34,7 @@ struct ContentValidator {
                 ))
             }
         }
-        var validator = ContentValidator(entries: entries)
+        var validator = ContentValidator(entries: entries, turnedOff: turnedOff)
         for (index, entry) in pack.entries.enumerated() {
             let parts = entry.id.string.split(separator: ":", maxSplits: 1)
             let isAnothers = parts.count == 2 && parts[0] != pack.id
@@ -40,10 +47,14 @@ struct ContentValidator {
     }
 
     /// Issues with one entry, with paths relative to it.
-    static func issues(entry: Entry, otherEntries: [EntryID: Entry]) -> [ContentIssue] {
+    static func issues(
+        entry: Entry,
+        otherEntries: [EntryID: Entry],
+        turnedOff: Set<EntryID> = [],
+    ) -> [ContentIssue] {
         var entries = otherEntries
         entries[entry.id] = entry
-        var validator = ContentValidator(entries: entries)
+        var validator = ContentValidator(entries: entries, turnedOff: turnedOff)
         validator.check(entry: entry, path: "")
         return validator.issues.map {
             ContentIssue(path: String($0.path.drop { $0 == "." }), message: $0.message)
@@ -51,8 +62,11 @@ struct ContentValidator {
     }
 
     /// Issues with entries that only refer to each other.
-    static func issues(entries: [EntryID: Entry]) -> [EntryID: [ContentIssue]] {
-        var validator = ContentValidator(entries: entries)
+    static func issues(
+        entries: [EntryID: Entry],
+        turnedOff: Set<EntryID> = [],
+    ) -> [EntryID: [ContentIssue]] {
+        var validator = ContentValidator(entries: entries, turnedOff: turnedOff)
         return entries.compactMapValues { entry in
             validator.issues = []
             validator.check(entry: entry, path: "entry")
@@ -291,7 +305,7 @@ struct ContentValidator {
         if
             let effect = action.effect,
             !hasEffect(effect, from: entry),
-            !isInMissingBook(effect.entry)
+            !isAbsent(effect.entry)
         {
             report("\(path).effect", "no effect '\(effect.string)'")
         }
@@ -349,7 +363,7 @@ struct ContentValidator {
             if costs[..<index].contains(where: { $0.resource == cost.resource }) {
                 report("\(path).resource", "listed twice")
             }
-            if !hasResource(cost.resource, from: entry), !isInMissingBook(cost.resource.entry) {
+            if !hasResource(cost.resource, from: entry), !isAbsent(cost.resource.entry) {
                 report("\(path).resource", "no resource '\(cost.resource.string)'")
             }
         }
@@ -493,7 +507,7 @@ struct ContentValidator {
                     report(path, "can't refer to another scaling value")
                 } else if let scaling = scaling(reference, from: entry) {
                     if !use.allowsDice, hasDice(scaling) { report(path, "can't contain dice") }
-                } else if !isInMissingBook(reference.entry) {
+                } else if !isAbsent(reference.entry) {
                     report(path, "no scaling value '\(reference.string)'")
                 }
             case .sum, .negative, .product, .maximum, .half:
@@ -529,7 +543,7 @@ struct ContentValidator {
 
     private mutating func check(reference: EntryID, kind: Details.Kind?, path: String) {
         guard let target = entries[reference] else {
-            if isInMissingBook(reference) { return }
+            if isAbsent(reference) { return }
             report(path, "no entry '\(reference.string)'")
             return
         }
@@ -543,7 +557,7 @@ struct ContentValidator {
         for link in text.matches(of: #/\]\(([^()]*)\)/#) {
             let target = String(link.output.1)
             let id = try? EntryID(string: target)
-            if id.flatMap({ entries[$0] }) == nil, !isInMissingBook(id) {
+            if id.flatMap({ entries[$0] }) == nil, !isAbsent(id) {
                 report(path, "link to unknown entry '\(target)'")
             }
         }
@@ -557,10 +571,12 @@ struct ContentValidator {
         return parts.count == 2 ? parts[0] : nil
     }
 
-    /// Books can refer to others that the player doesn't have. The sheet says
-    /// so if it matters.
-    private func isInMissingBook(_ id: EntryID?) -> Bool {
-        guard let id, let book = Self.book(id: id) else { return false }
+    /// Whether an entry is in a book that the player doesn't have, or a pack
+    /// that's turned off. The sheet says so if it matters.
+    private func isAbsent(_ id: EntryID?) -> Bool {
+        guard let id else { return false }
+        if turnedOff.contains(id) { return true }
+        guard let book = Self.book(id: id) else { return false }
         return !books.contains(book)
     }
 

@@ -110,6 +110,43 @@ struct ContentAPITests {
     }
 
     @Test
+    func turnsPacksOff() async throws {
+        let first = try #require(try await send("POST", "packs", ["name": "Tides"]).body["id"] as? String)
+        let second = try #require(try await send("POST", "packs", ["name": "Reefs"]).body["id"] as? String)
+        let used = UUID().uuidString
+        let user = UUID().uuidString
+        #expect(try await save(feature(id: used, grants: []), pack: first).status == 200)
+        let grants: [[String: Any]] = [["type": "entry", "entry": used]]
+        #expect(try await save(feature(id: user, grants: grants), pack: second).status == 200)
+
+        func turn(_ packs: [String], on isEnabled: Bool) async throws -> Int {
+            let body: [String: Any] = ["packs": packs, "isEnabled": isEnabled]
+            return try await send("POST", "packs/enabled", body).status
+        }
+        func inUse() async throws -> [Bool?] {
+            let list = try await send("GET", "packs").body
+            #expect((list["problems"] as? [Any])?.isEmpty == true)
+            return try #require(list["packs"] as? [[String: Any]]).map { $0["isInUse"] as? Bool }
+        }
+        #expect(try await turn([first], on: false) == 200)
+        // What uses it still works, and can be changed.
+        #expect(try await inUse().count { $0 == true } == 2)
+        #expect(try await send("GET", "entries/\(used)").status == 404)
+        #expect(try await save(feature(id: user, grants: grants)).status == 200)
+        #expect(try await save(feature(grants: []), pack: first).status == 400)
+
+        #expect(try await turn([second, first], on: false) == 200)
+        #expect(try await inUse() == [true, false, false])
+        #expect(try await turn([first, second], on: true) == 200)
+        #expect(try await inUse() == [true, true, true])
+        #expect(try await send("GET", "entries/\(used)").status == 200)
+        #expect(try await turn(["srd"], on: false) == 400)
+
+        try directory.write(Data("{".utf8), path: "settings.json")
+        #expect(try await turn([first], on: false) == 400)
+    }
+
+    @Test
     func importsBooks() async throws {
         let book: [String: Any] = [
             "schemaVersion": 1,

@@ -27,6 +27,29 @@ struct SheetTests {
         }
     }
 
+    // MARK: - Choices
+
+    @Test
+    func optionsSayWhatTheyDo() {
+        var entry = Entry(id: id("srd:feature/test"), name: "Test", grants: [])
+        entry.text = """
+        Choose one.
+
+        - **Bear.** You are tough.
+        - **Elk.** You are fast.
+
+        **Wolf.** You hunt.
+
+        In packs.
+
+        ### After
+        """
+        #expect(entry.text(option: "Bear Aspect") == "**Bear.** You are tough.")
+        #expect(entry.text(option: "Elk") == "**Elk.** You are fast.")
+        #expect(entry.text(option: "Wolf") == "**Wolf.** You hunt.\n\nIn packs.")
+        #expect(entry.text(option: "Bearded") == nil)
+    }
+
     // MARK: - The example Fighter, worked out by hand
 
     @Test
@@ -229,7 +252,7 @@ struct SheetTests {
             $0 == .init(value: saved[0], name: "Wall of Light (missing)")
         })
         #expect(wizard.race?.name == "Bugbear")
-        #expect(wizard.warnings.count { $0.contains("content you don't have") } == 1)
+        #expect(wizard.warnings.count { $0.contains("content that isn't here") } == 1)
         #expect(wizard.warnings[0].contains("Bugbear (MPMM), Wall of Light (XGE)."))
         #expect(!wizard.warnings.contains { $0.contains("isn't an option") })
     }

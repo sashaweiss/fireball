@@ -33,6 +33,7 @@ actor ContentStore {
         /// What could be read, even if it isn't used.
         let packs: [(file: URL, pack: Pack)]
         let edits: [(file: URL, edit: ContentEdit)]
+        let settings: Settings
         /// From reading the files.
         let problems: [ContentProblem]
         let content: Content
@@ -64,6 +65,7 @@ actor ContentStore {
     private var booksDirectory: URL { directory.appendingPathComponent("books") }
     private var packsDirectory: URL { directory.appendingPathComponent("packs") }
     private var editsDirectory: URL { directory.appendingPathComponent("edits") }
+    private var settingsFile: URL { directory.appendingPathComponent("settings.json") }
 
     /// The current content. Reads the files again if any have changed.
     func content() -> Content { load().content }
@@ -73,7 +75,11 @@ actor ContentStore {
         guard !loaded.content.problems.isEmpty else { return [] }
         let all = loaded.allEntries
         let issues = { (entry: Entry) in
-            ContentValidator.issues(entry: entry, otherEntries: all)
+            ContentValidator.issues(
+                entry: entry,
+                otherEntries: all,
+                turnedOff: Set(loaded.content.turnedOff.keys),
+            )
         }
         let edits = loaded.edits.map { $0.edit }.compactMap { edit -> RejectedEntry? in
             guard
@@ -89,7 +95,9 @@ actor ContentStore {
             )
         }
         let homebrew = loaded.packs.flatMap { _, pack in
-            pack.entries.filter { loaded.content.entries[$0.id] == nil }.map {
+            pack.entries.filter {
+                loaded.content.entries[$0.id] == nil && loaded.content.turnedOff[$0.id] == nil
+            }.map {
                 RejectedEntry(entry: $0, pack: pack, original: nil, issues: issues($0))
             }
         }
@@ -100,8 +108,10 @@ actor ContentStore {
         let bookFiles = files(directory: booksDirectory)
         let packFiles = files(directory: packsDirectory)
         let editFiles = files(directory: editsDirectory)
+        let settingsFiles = files(directory: directory).filter { $0.key == settingsFile }
         let files = packFiles.merging(editFiles) { first, _ in first }
             .merging(bookFiles) { first, _ in first }
+            .merging(settingsFiles) { first, _ in first }
         if let snapshot, snapshot.files == files { return snapshot }
 
         var problems: [ContentProblem] = []
@@ -126,11 +136,13 @@ actor ContentStore {
         let books = read(Pack.self, files: bookFiles).filter { $0.1.id != Self.srd.id }
         let packs = read(Pack.self, files: packFiles)
         let edits = read(ContentEdit.self, files: editFiles)
+        let settings = read(Settings.self, files: settingsFiles).first?.1 ?? Settings()
         let content = Content(
             srd: Self.srd,
             books: books.map { $0.1 },
             homebrew: packs.map { $0.1 },
             edits: edits.map { $0.1 },
+            disabledPacks: settings.disabledPacks,
             problems: problems,
         )
         for problem in content.problems {
@@ -141,6 +153,7 @@ actor ContentStore {
             books: books,
             packs: packs,
             edits: edits,
+            settings: settings,
             problems: problems,
             content: content,
         )
@@ -208,6 +221,10 @@ actor ContentStore {
                 packs.append((file, Pack(id: UUID().uuidString, name: "Homebrew")))
                 target = packs.count - 1
             }
+            let targetPack = packs[target].pack
+            guard home == target || !loaded.settings.disabledPacks.contains(targetPack.id) else {
+                throw ContentError("\(targetPack.name) is turned off; turn it on first")
+            }
             if let home {
                 changed.insert(packs[home].file)
                 if home == target {
@@ -267,7 +284,8 @@ actor ContentStore {
             throw ContentError("no such entry")
         }
         var pack = existing
-        let users = try loaded.content.entries.values.filter { entry in
+        let others = Array(loaded.content.entries.values) + loaded.content.turnedOff.values
+        let users = try others.filter { entry in
             guard entry.id != id else { return false }
             return try String(decoding: StrictJSON.write(entry), as: UTF8.self)
                 .contains(id.string)
@@ -298,6 +316,7 @@ actor ContentStore {
                 file: file?.path,
                 entryCount: pack.entries.count,
                 editCount: loaded.edits.count { ids.contains($0.edit.id) },
+                isEnabled: kind != .homebrew || !loaded.settings.disabledPacks.contains(pack.id),
                 isInUse: loaded.content.packs.contains { $0.id == pack.id },
             )
         }
@@ -308,6 +327,18 @@ actor ContentStore {
                 + loaded.packs.map { summary(pack: $0.pack, kind: .homebrew, file: $0.file) },
             problems: loaded.content.problems,
         )
+    }
+
+    /// Turns homebrew packs on or off. What uses one that's off keeps working,
+    /// but without its entries.
+    func setPacks(ids: [String], isEnabled: Bool) throws {
+        let loaded = load()
+        let known = Set(loaded.packs.map { $0.pack.id })
+        guard known.isSuperset(of: ids) else { throw Self.noSuchPack }
+        var settings = loaded.settings
+        settings.disabledPacks.removeAll { ids.contains($0) }
+        if !isEnabled { settings.disabledPacks += ids }
+        try write(settings, file: settingsFile, loaded: loaded)
     }
 
     /// Makes an empty homebrew pack.
@@ -383,6 +414,10 @@ actor ContentStore {
             edits: loaded.edits.map { $0.edit },
             loaded: loaded,
         )
+        if loaded.settings.disabledPacks.contains(id) {
+            // Or it would be off if it's imported again.
+            try setPacks(ids: [id], isEnabled: true)
+        }
         try keepRemoved(file: file)
         try FileManager.default.removeItem(at: file)
         snapshot = nil
@@ -434,7 +469,11 @@ actor ContentStore {
         let all = (isRepair ? loaded.allEntries : loaded.content.entries)
             .merging(saved) { _, saved in saved }
         let issues = entries.enumerated().flatMap { index, entry in
-            ContentValidator.issues(entry: entry, otherEntries: all).map {
+            ContentValidator.issues(
+                entry: entry,
+                otherEntries: all,
+                turnedOff: Set(loaded.content.turnedOff.keys),
+            ).map {
                 // The form shows the first one.
                 index == 0 ? $0 : ContentIssue(path: "", message: "\(entry.name): \($0)")
             }
@@ -464,6 +503,7 @@ actor ContentStore {
             books: books ?? loaded.books.map { $0.pack },
             homebrew: packs,
             edits: edits,
+            disabledPacks: loaded.settings.disabledPacks,
             problems: loaded.problems,
         )
     }
@@ -487,8 +527,9 @@ actor ContentStore {
 
     private func write(_ value: some Encodable, file: URL, loaded: Snapshot) throws {
         // Never replaces something that couldn't be read.
-        let isKnown = ((loaded.books + loaded.packs).map { $0.file } + loaded.edits.map { $0.file })
-            .contains(file)
+        let known = (loaded.books + loaded.packs).map { $0.file } + loaded.edits.map { $0.file }
+        let isKnown = known.contains(file)
+            || (file == settingsFile && !loaded.problems.contains { $0.source == "settings.json" })
         guard isKnown || !FileManager.default.fileExists(atPath: file.path) else {
             throw ContentError("\(file.lastPathComponent) has problems; fix or move it first")
         }
@@ -519,7 +560,9 @@ struct PackSummary: Encodable, Sendable {
     let entryCount: Int
     /// How many of its entries the player changed.
     let editCount: Int
-    /// False if it has problems.
+    /// False if the player turned it off.
+    let isEnabled: Bool
+    /// False if it's off, or has problems.
     let isInUse: Bool
 }
 

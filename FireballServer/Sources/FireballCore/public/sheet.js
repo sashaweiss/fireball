@@ -88,11 +88,26 @@ export async function sheetPage(id) {
     const open = sheet.choices.filter((x) => !x.isOptional && x.answer.length < x.count).length;
     return h("header", { class: "sheet-header" },
       h("div", { class: "row" },
-        h("h1", { class: "grow" }, sheet.name),
+        h("div", { class: "grow title" }, h("h1", {}, sheet.name),
+          h("button", { type: "button", class: "plain", "data-key": "rename", "aria-label": "Rename", title: "Rename", onclick: rename }, "✎")),
         open > 0 && h("a", { href: `/characters/${id}/build#choices` }, `${open} ${open === 1 ? "choice" : "choices"} to make`),
         h("a", { href: `/characters/${id}/build` }, "Edit character")),
       h("p", { class: "muted" }, parts.flatMap((part, index) => (index ? [" · ", part] : [part]))),
       sheet.notices.map((x) => h("p", { class: "muted small" }, x)));
+  }
+
+  function rename() {
+    showDialog("Rename", (close) => {
+      const name = h("input", { type: "text", value: sheet.name, required: true, autocomplete: "off" });
+      return h("form", {
+        onsubmit: async (event) => {
+          event.preventDefault();
+          if (await change("profile", { name: name.value.trim() })) close();
+        },
+      },
+      h("label", { class: "field" }, "Name", name),
+      h("button", { type: "submit", class: "primary" }, "Save"));
+    }).querySelector("input").select();
   }
 
   function warnings() {

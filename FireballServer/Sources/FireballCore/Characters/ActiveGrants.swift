@@ -198,11 +198,13 @@ struct ActiveGrants {
     }
 
     private var missingWarning: String {
-        let names = missing.filter { $0.pack != nil }
-            .map { "\($0.nameFromID) (\($0.pack!.uppercased()))" }
+        let names = missing.compactMap { id in
+            if let entry = content.turnedOff[id] { return "\(entry.name) (turned off)" }
+            return id.pack.map { "\(id.nameFromID) (\($0.uppercased()))" }
+        }
         let homebrew = missing.count - names.count
         let others = homebrew == 0 ? [] : ["\(homebrew) homebrew \(homebrew == 1 ? "entry" : "entries")"]
-        return "This character uses content you don't have: "
+        return "This character uses content that isn't here: "
             + (names + others).joined(separator: ", ")
             + ". Some numbers and options will be off until it's back. Your picks are kept."
     }
@@ -391,6 +393,7 @@ struct ActiveGrants {
             options: race.sizes.map {
                 Sheet.Choice.Option(value: $0.rawValue, name: $0.rawValue.capitalized)
             },
+            affectsAbilityScores: false,
             increase: nil,
         ))
     }
@@ -413,6 +416,7 @@ struct ActiveGrants {
             options: Ability.allCases.map {
                 Sheet.Choice.Option(value: $0.rawValue, name: $0.name)
             },
+            affectsAbilityScores: true,
             increase: Sheet.Choice.Increase(amount: increase.amount, usual: increase.ability),
         ))
         guard let ability else { return }
@@ -437,7 +441,7 @@ struct ActiveGrants {
         let missingPicks = missingPicks(saved: saved, source: choice.from)
         for id in missingPicks { addMissing(id: id) }
         let options = options(source: choice.from, owner: owner) + missingPicks.map {
-            Sheet.Choice.Option(value: $0.string, name: "\($0.nameFromID) (missing)")
+            Sheet.Choice.Option(value: $0.string, name: "\(content.name(id: $0)) (missing)")
         }
         if choice.isOptional, options.isEmpty { return [] }
         let names = Dictionary(
@@ -488,6 +492,7 @@ struct ActiveGrants {
             answer: answer,
             unusedPicks: unused,
             options: options,
+            affectsAbilityScores: choice.from.affectsAbilityScores,
             increase: nil,
         ))
         let missingValues = Set(missingPicks.map { $0.string })
@@ -590,7 +595,13 @@ struct ActiveGrants {
                 Sheet.Choice.Option(value: $0.rawValue, name: $0.name)
             }
         case .options(let options):
-            return options.map { Sheet.Choice.Option(value: $0.id.string, name: $0.name) }
+            return options.map {
+                Sheet.Choice.Option(
+                    value: $0.id.string,
+                    name: $0.name,
+                    text: owner.entry.text(option: $0.name),
+                )
+            }
         }
     }
 

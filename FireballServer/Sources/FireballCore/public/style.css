@@ -281,7 +281,22 @@ main.narrow > * + *, main.medium > * + * { margin-top: var(--space-4); }
 
 .warnings li + li, .warnings * + p { margin-top: 2px; }
 
+/* Stays in view, with room above what the browser scrolls to. */
+.pinned {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  margin-inline: -20px;
+  padding: var(--space-2) 20px;
+  background: var(--bg);
+}
+
+.pinned h1 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+html:has(.pinned) { scroll-padding-top: 72px; }
+
 /* Sheet */
+
+.title { display: flex; align-items: baseline; gap: var(--space-2); }
 
 .sheet-header .row { align-items: baseline; gap: var(--space-1) var(--space-4); }
 .sheet-header p { margin-top: var(--space-1); }
@@ -551,7 +566,7 @@ button.info { color: var(--muted); }
   display: flex;
   flex: 1;
   gap: var(--space-3);
-  align-items: baseline;
+  align-items: center;
   min-width: 0;
   padding: 6px var(--space-2);
   border-color: transparent;

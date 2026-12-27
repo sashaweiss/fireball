@@ -2,7 +2,7 @@
 import { ApiError, get, post, remove } from "./api.js";
 import { randomRoll } from "./dice.js";
 import { h, redraw, showDialog, signed, toast } from "./dom.js";
-import { openEntry } from "./entry.js";
+import { openEntry, openText } from "./entry.js";
 import { Form } from "./form.js";
 import { Catalog, describe, pick } from "./picker.js";
 import { abilities, adjustmentsType, assignIDs } from "./schema.js";
@@ -59,7 +59,7 @@ export async function buildPage(id) {
   function render() {
     document.title = `${character.name} · Fireball`;
     redraw(page, [
-      h("div", { class: "row" },
+      h("div", { class: "row pinned" },
         h("h1", { class: "grow" }, character.name), h("a", { class: "button primary", href: `/characters/${id}` }, "Open sheet")),
       sheet.warnings.length > 0 && h("ul", { class: "warnings", "aria-label": "Warnings" }, sheet.warnings.map((x) => h("li", {}, x))),
       sheet.notices.map((x) => h("p", { class: "muted small" }, x)),
@@ -133,7 +133,8 @@ export async function buildPage(id) {
     const costs = abilities.map((x) => pointCosts[base[x.value]]);
     const cost = costs.includes(undefined) ? undefined : costs.reduce((a, b) => a + b);
     const set = (value, score) => changeProfile(() => ({ baseAbilities: { ...character.baseAbilities, [value]: score } }));
-    return panel("Ability scores",
+    return h("section", { class: "panel", id: "scores", "aria-label": "Ability scores" }, h("h2", {}, "Ability scores"),
+      increases(),
       h("p", { class: "muted small" }, "Before any increases. The standard array is 15, 14, 13, 12, 10, and 8. ",
         cost === undefined ? "" : `As a point buy, these cost ${cost} of 27.`),
       h("ul", { class: "scores" }, abilities.map(({ value, name }) => {
@@ -145,18 +146,23 @@ export async function buildPage(id) {
         return h("li", {}, h("span", {}, name), input,
           h("span", { class: "muted small" }, `${summary.score.total} (${signed(summary.modifier)}) in all`));
       })),
-      increases(),
       h("button", { type: "button", onclick: rollScores }, "Roll for scores"));
   }
 
-  // Where the race's increases go.
+  // Choices that raise ability scores, besides those that come with a class
+  // level.
+  const isWithScores = (x) => x.count > 0 && !x.increase && x.affectsAbilityScores && !x.characterClass;
+
+  // How the race and such raise the scores.
   function increases() {
     const all = sheet.choices.filter((x) => x.increase);
-    if (!all.length) return null;
+    const others = sheet.choices.filter((x) => isWithScores(x));
+    if (!all.length && !others.length) return null;
     const isMoved = all.some((x) => x.increase.usual && x.answer[0] !== x.increase.usual);
     return [
-      h("h3", {}, "Increases from your race"),
-      h("div", { class: "row" }, all.map((item) => {
+      h("h3", {}, "Increases"),
+      others.map((x) => choice(x)),
+      all.length > 0 && h("div", { class: "row" }, all.map((item) => {
         const { usual } = item.increase;
         const select = h("select", {
           "aria-label": `${item.name} from ${item.source.name}`, "data-key": item.id,
@@ -167,7 +173,8 @@ export async function buildPage(id) {
       }), isMoved && h("button", {
         type: "button", "data-key": "usual-increases", onclick: () => all.filter((x) => x.increase.usual).forEach((x) => change("answer", { choice: x.id, answer: [] })),
       }, "Reset")),
-      h("p", { class: "muted small" }, "You can move each one, as long as they all go to different abilities."),
+      all.length > 0 && h("p", { class: "muted small" }, "You can move each one, as long as they all go to different abilities."),
+      h("h3", {}, "Scores"),
     ];
   }
 
@@ -194,8 +201,8 @@ export async function buildPage(id) {
   const isDone = (x) => !hasOldPicks(x) && (x.isOptional || x.answer.length >= x.count);
 
   function choices() {
-    const all = sheet.choices.filter((x) => x.count > 0 && !x.increase);
-    const unplaced = sheet.choices.some((x) => x.increase && !x.answer.length);
+    const all = sheet.choices.filter((x) => x.count > 0 && !x.increase && !isWithScores(x));
+    const unplaced = sheet.choices.some((x) => (x.increase && !x.answer.length) || (isWithScores(x) && !isDone(x)));
     // Picks already show with their choice, and what asks for a choice does too.
     const shown = new Set(all.flatMap((x) => [x.source.id, ...x.answer]));
     const features = sheet.features.filter((x) => !shown.has(x.id));
@@ -212,7 +219,7 @@ export async function buildPage(id) {
       : items.some((x) => x.choice) && h("span", { class: "muted" }, "✓ All made"));
     return h("section", { class: "panel", id: "choices", "aria-label": "Features and choices" }, h("h2", {}, "Features and choices"),
       !groups.length && h("p", { class: "muted" }, "None yet. Choose a class, race, and background first."),
-      unplaced && h("p", {}, "Pick where your race's increases go, in Ability scores."),
+      unplaced && h("p", {}, "There are increases to pick too, in ", h("a", { href: "#scores" }, "Ability scores"), "."),
       groups.map(({ id: key, name, items, levels }) => h("details", {
         class: "choice-group", "data-key": `group ${key}`, open: openChoices.get(`group ${key}`) ?? true,
         ontoggle: (event) => openChoices.set(`group ${key}`, event.target.open),
@@ -258,15 +265,17 @@ export async function buildPage(id) {
       type: "button", class: "plain", "aria-label": `Clear ${item.name}`, "data-key": `clear ${item.id}`,
       "data-next": `${item.id} ${item.answer[0]}`, onclick: () => answer(() => []),
     }, "Clear");
-    return element(h("div", { class: item.options.some((x) => x.alsoFrom) ? "checks noted" : "checks" }, item.options.map(({ value, name, alsoFrom }) => {
+    return element(h("div", { class: item.options.some((x) => x.alsoFrom) ? "checks noted" : "checks" }, item.options.map(({ value, name, alsoFrom, text }) => {
       const isPicked = item.answer.includes(value);
       return h("span", {}, h("label", {}, h("input", {
         type: item.count === 1 ? "radio" : "checkbox", name: item.id, checked: isPicked, "data-key": `${item.id} ${value}`,
         disabled: !isPicked && item.count > 1 && item.answer.length >= item.count,
         onchange: () => answer((picked) => (item.count === 1 ? [value] : isPicked ? picked.filter((x) => x !== value) : [...picked, value])),
-      }), name), info(value), also(alsoFrom, isPicked));
+      }), name), text ? textInfo(name, text) : info(value), also(alsoFrom, isPicked));
     }), clear));
   }
+
+  const textInfo = (name, text) => h("button", { type: "button", class: "plain info", "aria-label": `About ${name}`, onclick: () => openText(name, text) }, "ⓘ");
 
   // Says that the character already has an option.
   const also = (source, isPicked) => source && h("span", { class: isPicked ? "also small picked" : "also muted small" },
@@ -293,7 +302,7 @@ export async function buildPage(id) {
     const entries = new Map(catalog.entries.map((x) => [x.id, x]));
     const choices = item.options.map((x) => {
       const known = entries.get(x.value);
-      return { value: x.value, name: x.name, from: x.alsoFrom, note: known && describe(known), about: known?.id };
+      return { value: x.value, name: x.name, from: x.alsoFrom, note: known && describe(known), about: known?.id, text: x.text };
     });
     const isSingle = item.count === 1;
     const choose = () => pick(item.name, isSingle ? { choices, onPick: (x) => answer(() => [x.value]) } : {
@@ -301,8 +310,8 @@ export async function buildPage(id) {
     });
     return h("div", { class: "row" },
       item.answer.map((value) => {
-        const { name, alsoFrom } = item.options.find((x) => x.value === value);
-        return h("span", { class: "chip" }, name, also(alsoFrom, true), info(value),
+        const { name, alsoFrom, text } = item.options.find((x) => x.value === value);
+        return h("span", { class: "chip" }, name, also(alsoFrom, true), text ? textInfo(name, text) : info(value),
           h("button", { type: "button", class: "plain", "aria-label": `Remove ${name}`, "data-key": `remove ${item.id} ${value}`, "data-next": `add ${item.id}`,
             onclick: () => answer((picked) => picked.filter((x) => x !== value)) }, "✕"));
       }),

@@ -17,3 +17,6 @@ export async function openEntry(id) {
     toast(error.message);
   }
 }
+
+// Shows part of an entry's text, such as what's about one option.
+export const openText = (title, text) => showDialog(title, () => renderMarkdown(text, openEntry));

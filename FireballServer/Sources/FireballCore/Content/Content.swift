@@ -10,6 +10,8 @@ struct Content: Sendable {
     let entries: [EntryID: Entry]
     /// Edits in use.
     let edits: [EntryID: ContentEdit]
+    /// Entries in homebrew packs that the player turned off.
+    let turnedOff: [EntryID: Entry]
     let problems: [ContentProblem]
 
     /// `problems` are those already found reading the files.
@@ -18,12 +20,20 @@ struct Content: Sendable {
         books: [Pack] = [],
         homebrew: [Pack] = [],
         edits: [ContentEdit] = [],
+        disabledPacks: [String] = [],
         problems: [ContentProblem] = [],
     ) {
+        turnedOff = Self.index(packs: homebrew.filter { disabledPacks.contains($0.id) })
+        let turnedOffIDs = Set(turnedOff.keys)
         var problems = problems
         var packs = [srd]
-        for group in [books, homebrew] {
-            packs += Self.valid(packs: group, known: packs, problems: &problems)
+        for group in [books, homebrew.filter { !disabledPacks.contains($0.id) }] {
+            packs += Self.valid(
+                packs: group,
+                known: packs,
+                turnedOff: turnedOffIDs,
+                problems: &problems,
+            )
         }
         bookIDs = Set(([srd] + books).map { $0.id })
 
@@ -48,14 +58,22 @@ struct Content: Sendable {
         // Edits can refer to each other too, and break entries that aren't
         // edited.
         while !applied.isEmpty {
-            let issues = Self.issues(entries: unedited, edits: applied)
+            let issues = Self.issues(
+                entries: unedited,
+                edits: applied,
+                turnedOff: turnedOffIDs,
+            )
             guard !issues.isEmpty else { break }
             let culprits = applied.keys.filter { issues[$0] != nil }
             let rejected = culprits.isEmpty
                 ? applied.keys.filter { id in
                     var others = applied
                     others[id] = nil
-                    return Self.issues(entries: unedited, edits: others).count < issues.count
+                    return Self.issues(
+                        entries: unedited,
+                        edits: others,
+                        turnedOff: turnedOffIDs,
+                    ).count < issues.count
                 }
                 : culprits
             // None is to blame alone, so none can be trusted.
@@ -78,6 +96,11 @@ struct Content: Sendable {
         self.entries = entries
         self.edits = applied
         self.problems = problems
+    }
+
+    /// What an entry is called, even if it isn't here.
+    func name(id: EntryID) -> String {
+        (entries[id] ?? turnedOff[id])?.name ?? id.nameFromID
     }
 
     func effect(_ reference: PartReference) -> (effect: Effect, entry: Entry)? {
@@ -115,11 +138,12 @@ struct Content: Sendable {
     private static func valid(
         packs: [Pack],
         known: [Pack],
+        turnedOff: Set<EntryID>,
         problems: inout [ContentProblem],
     ) -> [Pack] {
         var pending = packs
         while
-            let rejected = invalid(packs: pending, known: known)
+            let rejected = invalid(packs: pending, known: known, turnedOff: turnedOff)
             ?? firstClash(packs: pending).map({ [$0] })
         {
             for (index, issues) in rejected {
@@ -133,7 +157,11 @@ struct Content: Sendable {
     }
 
     /// Packs with issues of their own, or nil if there are none.
-    private static func invalid(packs: [Pack], known knownPacks: [Pack]) -> [Rejection]? {
+    private static func invalid(
+        packs: [Pack],
+        known knownPacks: [Pack],
+        turnedOff: Set<EntryID>,
+    ) -> [Rejection]? {
         let bundled = index(packs: knownPacks)
         let rejected = packs.enumerated().compactMap { index, pack -> Rejection? in
             var others = Self.index(packs: packs.enumerated()
@@ -141,7 +169,11 @@ struct Content: Sendable {
                 .map { $0.element })
             for entry in pack.entries { others[entry.id] = nil }
             let known = others.merging(bundled) { _, bundled in bundled }
-            var issues = ContentValidator.issues(pack: pack, otherEntries: known)
+            var issues = ContentValidator.issues(
+                pack: pack,
+                otherEntries: known,
+                turnedOff: turnedOff,
+            )
             if knownPacks.contains(where: { $0.id == pack.id }) {
                 issues.append(ContentIssue(path: "id", message: "'\(pack.id)' is reserved"))
             }
@@ -175,9 +207,11 @@ struct Content: Sendable {
     private static func issues(
         entries: [EntryID: Entry],
         edits: [EntryID: ContentEdit],
+        turnedOff: Set<EntryID>,
     ) -> [EntryID: [ContentIssue]] {
         ContentValidator.issues(
             entries: entries.merging(edits.mapValues { $0.entry }) { _, edited in edited },
+            turnedOff: turnedOff,
         )
     }
 
@@ -186,6 +220,20 @@ struct Content: Sendable {
             packs.flatMap { $0.entries }.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first },
         )
+    }
+}
+
+/// The player's settings, in `settings.json`.
+struct Settings: VersionedFile, Sendable {
+    static let currentSchemaVersion = 1
+
+    let schemaVersion: Int
+    /// IDs of homebrew packs that are installed, but turned off.
+    var disabledPacks: [String]
+
+    init() {
+        schemaVersion = Self.currentSchemaVersion
+        disabledPacks = []
     }
 }
 

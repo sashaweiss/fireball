@@ -732,6 +732,22 @@ enum ChoiceSource: Codable, Equatable, Sendable {
         var grants: [LeveledGrant]
     }
 
+    /// Whether any answer can raise ability scores.
+    var affectsAbilityScores: Bool {
+        switch self {
+        case .abilityScores: true
+        case .options(let options):
+            options.flatMap { Entry.allGrants($0.grants) }.contains { grant in
+                switch grant {
+                case .abilityIncrease: true
+                case .choice(let choice): choice.from.affectsAbilityScores
+                default: false
+                }
+            }
+        case .entries, .proficiencies, .expertise, .spellcastingAbility: false
+        }
+    }
+
     private enum Kind: String, Codable {
         case entries
         case proficiencies

@@ -252,6 +252,9 @@ struct Sheet: Encodable, Sendable {
             let name: String
             /// What else gives the character the same thing.
             var alsoFrom: String?
+            /// What the source's text says about it, for options that aren't
+            /// entries.
+            var text: String?
         }
 
         let id: ChoiceKey
@@ -271,6 +274,8 @@ struct Sheet: Encodable, Sendable {
         /// Saved picks that don't fit.
         let unusedPicks: [String]
         var options: [Option]
+        /// Whether it can raise ability scores.
+        let affectsAbilityScores: Bool
         /// For where a race's ability score increase goes.
         let increase: Increase?
 

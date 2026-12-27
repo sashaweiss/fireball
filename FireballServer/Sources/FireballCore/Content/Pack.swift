@@ -76,7 +76,7 @@ struct Entry: Codable, Equatable, Sendable {
     /// Includes grants inside effects and choices' options.
     var allGrants: [Grant] { Self.allGrants(grants) }
 
-    private static func allGrants(_ grants: [LeveledGrant]) -> [Grant] {
+    static func allGrants(_ grants: [LeveledGrant]) -> [Grant] {
         grants.flatMap { leveled -> [Grant] in
             switch leveled.grant {
             case .effect(let effect):
@@ -92,6 +92,34 @@ struct Entry: Codable, Equatable, Sendable {
                 [leveled.grant]
             }
         }
+    }
+}
+
+// MARK: -
+
+extension Entry {
+    /// The part of the text about one of its options, which starts with the
+    /// name in bold: "**Bear.** While raging, ..." is for "Bear" and "Bear
+    /// Aspect".
+    func text(option name: String) -> String? {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        let start = lines.firstIndex { line in
+            guard let title = Self.boldTitle(line) else { return false }
+            return name == title || name.hasPrefix("\(title) ")
+        }
+        guard let start else { return nil }
+        let isListItem = lines[start].hasPrefix("- ")
+        let rest = lines[(start + 1)...].prefix { line in
+            Self.boldTitle(line) == nil && !line.hasPrefix("#")
+                && !(isListItem && (line.isEmpty || line.hasPrefix("- ")))
+        }
+        let part = ([lines[start].dropFirst(isListItem ? 2 : 0)] + rest).joined(separator: "\n")
+        return part.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The bold words that a line starts with, without a period.
+    private static func boldTitle(_ line: Substring) -> String? {
+        line.prefixMatch(of: #/(?:- )?\*{2,3}([^*]+?)[.:]?\*{2,3}/#).map { String($0.output.1) }
     }
 }
 
