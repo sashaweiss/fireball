@@ -113,9 +113,9 @@ jobs:
 
           foreach ($name in $attempts.Keys) {
             Write-Host "::group::Fireball, $name"
-            $built = "FireballServer\.build\debug\fireball.exe"
+            $built = "$(swift build --package-path FireballServer --show-bin-path)\fireball.exe"
             Remove-Item $built -ErrorAction Ignore
-            $flags = @($compile | ForEach-Object { "-Xswiftc", $_ }) +
+            $flags = @("--static-swift-stdlib", "-Xswiftc", "-L", "-Xswiftc", $lib) +
               @($attempts[$name] | ForEach-Object { "-Xlinker", $_ })
             $log = & swift build --package-path FireballServer --product fireball `
               --force-resolved-versions @flags 2>&1 | ForEach-Object ToString
