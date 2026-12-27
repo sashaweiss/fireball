@@ -1,5 +1,5 @@
 {
-  "originHash" : "83d3848386daca648b42c5cf137d44538eaed9f171f7e4bb19619cf3e1c0594a",
+  "originHash" : "1a0fd67fcf05e74f59c7b753543d8d3ec815ac238fab93fa0033a496918ffc49",
   "pins" : [
     {
       "identity" : "allez",
@@ -7,7 +7,7 @@
       "location" : "https://github.com/sashaweiss/allez.git",
       "state" : {
         "branch" : "main",
-        "revision" : "23a28464c7b481ef508326655c3e43433401cb87"
+        "revision" : "ec3a9908a75837a9db8c1fef68ca1f1c173204ca"
       }
     },
     {
