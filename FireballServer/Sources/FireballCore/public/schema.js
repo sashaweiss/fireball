@@ -1,6 +1,7 @@
 // Describes the content format, for `form.js` to build forms from. Each field
 // has a `key` in the JSON, a `label`, and a type. A field is hidden if `when`
 // says so, unless it already has a value. False and empty lists don't count.
+// `isUnused` hides it even then.
 
 export const capitalize = (text) => text && text[0].toUpperCase() + text.slice(1);
 // "bonusAction" to "Bonus action".
@@ -110,8 +111,8 @@ const action = [
   })), { initial: "action" }),
   field("costs", "Costs", costs),
   optional("attack", "Attack roll", object(
-    field("kind", "Kind", select(options("weapon", "spell")), { initial: "weapon" }),
-    field("range", "Range", select(ranges), { initial: "melee" }),
+    field("kind", "Kind", select(named({ weapon: "Weapon", spell: "Spell", unarmed: "Unarmed Strike" })), { initial: "weapon", rerenders: true }),
+    field("range", "Range", select(ranges), { initial: "melee", isUnused: (value) => value.kind === "unarmed" }),
     optional("bonus", "Fixed bonus", formula, { hint: "Instead of the character's own" }),
     optional("count", "How many attacks", formula, { hint: "Leave empty for one" }),
   )),

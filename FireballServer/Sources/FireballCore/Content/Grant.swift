@@ -554,9 +554,12 @@ struct Action: Codable, Equatable, Sendable {
         enum Kind: String, Codable, Sendable {
             case weapon
             case spell
+            /// With the bonus of the character's Unarmed Strikes.
+            case unarmed
         }
 
         var kind: Kind
+        /// Doesn't matter for an unarmed attack, which is always melee.
         var range: AttackRange
         /// Replaces the character's own bonus, for items with a fixed one.
         var bonus: Formula?

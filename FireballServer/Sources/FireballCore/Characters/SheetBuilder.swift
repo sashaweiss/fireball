@@ -826,22 +826,49 @@ struct SheetBuilder {
         return (included, separate)
     }
 
-    private func unarmedStrike() -> Sheet.Attack {
-        var ability = Ability.str
-        var damage = Amount(bonus: 1)
-        for (grant, owner) in active.grants {
+    /// What makes Unarmed Strikes better right now.
+    private var unarmedStrikes: [(strike: UnarmedStrike, owner: ActiveEntry)] {
+        active.grants.compactMap { grant, owner in
             guard
                 case .unarmedStrike(let strike) = grant,
                 strike.conditions.allSatisfy({ applies($0) })
-            else { continue }
+            else { return nil }
+            return (strike, owner)
+        }
+    }
+
+    private var unarmedAbility: Ability {
+        var ability = Ability.str
+        for option in unarmedStrikes.flatMap({ $0.strike.abilities })
+            where modifiers[option] ?? 0 > modifiers[ability] ?? 0
+        {
+            ability = option
+        }
+        return ability
+    }
+
+    private var unarmedToHit: Sheet.Value {
+        var toHit = abilityValue(unarmedAbility)
+        toHit.add("Proficiency", proficiencyBonus)
+        return modified(toHit, stat: .unarmedAttack)
+    }
+
+    private var unarmedMode: Sheet.RollMode {
+        let ability = unarmedAbility
+        return rollMode(
+            [.attack],
+            ability: ability,
+            disadvantages: armorDisadvantages(ability: ability),
+        )
+    }
+
+    private func unarmedStrike() -> Sheet.Attack {
+        let ability = unarmedAbility
+        var damage = Amount(bonus: 1)
+        for (strike, owner) in unarmedStrikes {
             let option = strike.damage.evaluate(context: context(owner: owner))
             if option.average > damage.average { damage = option }
-            for option in strike.abilities where modifiers[option] ?? 0 > modifiers[ability] ?? 0 {
-                ability = option
-            }
         }
-        var toHit = abilityValue(ability)
-        toHit.add("Proficiency", proficiencyBonus)
         let extraDamage = extraDamage(item: nil, weapon: nil, ability: ability)
         damage = damage + extraDamage.included + Amount(
             bonus: modified(abilityValue(ability), stat: .unarmedDamage).total,
@@ -850,12 +877,8 @@ struct SheetBuilder {
         return Sheet.Attack(
             name: "Unarmed Strike",
             entry: nil,
-            toHit: modified(toHit, stat: .unarmedAttack),
-            mode: rollMode(
-                [.attack],
-                ability: ability,
-                disadvantages: armorDisadvantages(ability: ability),
-            ),
+            toHit: unarmedToHit,
+            mode: unarmedMode,
             criticalFrom: criticalFrom,
             damage: Sheet.Damage(amount: damage, type: .bludgeoning, perExtra: nil),
             extraDamage: extraDamage.separate,
@@ -996,7 +1019,7 @@ struct SheetBuilder {
                 if let spellAttackBonus { return Sheet.Value(owner.entry.name, spellAttackBonus) }
                 return toHit(attack: $0, context: context)
             },
-            mode: action.attack == nil ? Sheet.RollMode() : rollMode([.attack]),
+            mode: action.attack.map { mode(attack: $0) } ?? Sheet.RollMode(),
             attackCount: action.attack.map {
                 max(1, $0.count?.evaluate(context: context).bonus ?? 1)
             },
@@ -1041,6 +1064,15 @@ struct SheetBuilder {
             }
             value.add("Proficiency", proficiencyBonus)
             return modified(value, stat: .weaponAttack(attack.range))
+        case .unarmed:
+            return unarmedToHit
+        }
+    }
+
+    private func mode(attack: Action.Attack) -> Sheet.RollMode {
+        switch attack.kind {
+        case .weapon, .spell: rollMode([.attack])
+        case .unarmed: unarmedMode
         }
     }
 

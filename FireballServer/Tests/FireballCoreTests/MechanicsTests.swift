@@ -343,6 +343,46 @@ struct MechanicsTests {
     }
 
     @Test
+    func unarmedActionsGoByUnarmedStrikes() throws {
+        let json = """
+        {"schemaVersion": 1, "id": "test", "name": "Test", "entries": [
+          {"id": "palm", "name": "Palm", "text": "", "details": {"kind": "feature"},
+           "isFullyAutomated": true,
+           "scaling": [{"id": "die", "name": "Die", "values": {"1": "1d4", "5": "1d8"}}],
+           "grants": [
+             {"type": "action", "id": "palm", "name": "Palm", "activation": "action",
+              "attack": {"kind": "unarmed", "range": "melee"},
+              "damage": [{"amount": "scale(die)", "type": "force"}]},
+             {"type": "modifier", "stat": "unarmedAttack", "operation": "add", "amount": "1"},
+             {"type": "rollMode", "on": "attack", "ability": "dex", "mode": "advantage"}]}
+        ]}
+        """
+        let content = Content(
+            srd: ContentStore.srd,
+            homebrew: [try StrictJSON.read(Pack.self, data: Data(json.utf8))],
+        )
+        try #require(content.problems.isEmpty, "\(content.problems)")
+        var character = try exampleFighter()
+        character.inventory = []
+        character.baseAbilities[.str] = 12
+        character.baseAbilities[.dex] = 18
+        let palm = Data(#"{"type": "entry", "entry": "palm"}"#.utf8)
+        character.grants = [try StrictJSON.decode(LeveledGrant.self, data: palm)]
+        func check(_ characterClass: String, mode: RollModeGrant.Mode?) throws {
+            character.classes = [.init(id: id("srd:class/\(characterClass)"), level: 5)]
+            let sheet = Sheet.derive(character: character, content: content)
+            let action = try #require(sheet.actions.first { $0.name == "Palm" })
+            let strike = try #require(sheet.attacks.last)
+            #expect(action.toHit?.total == strike.toHit.total)
+            #expect(action.mode.mode == mode && strike.mode.mode == mode)
+            #expect(action.damage[0].amount.string == "1d8")
+        }
+        try check("fighter", mode: nil)
+        // Martial Arts lets them use Dexterity.
+        try check("monk", mode: .advantage)
+    }
+
+    @Test
     func sharedUsesArePooled() throws {
         func feature(_ id: String, maximum: String, combining: String = "sum") -> String {
             """

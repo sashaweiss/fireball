@@ -81,7 +81,7 @@ export class Form {
     const isSet = (x) => x !== undefined && x !== false && !(Array.isArray(x) && !x.length);
     const render = () => element.replaceChildren(...getFields()
       .filter((x) => isSet(value[x.key]) || !x.when || x.when(this.context, value))
-      .filter((x) => x.type.is !== "partID")
+      .filter((x) => x.type.is !== "partID" && !x.isUnused?.(value))
       .map((x) => this.field(x, value, path ? `${path}.${x.key}` : x.key, () => {
         render();
         element.querySelector(`[data-path="${CSS.escape(path ? `${path}.${x.key}` : x.key)}"] select`)?.focus();
