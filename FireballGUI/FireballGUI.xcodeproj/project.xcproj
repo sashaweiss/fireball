@@ -56,7 +56,7 @@
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_RESOURCE_ACCESS_PHOTO_LIBRARY": "NO",
         "GENERATE_INFOPLIST_FILE": "YES",
-        "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.role-playing-games",
+        "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.utilities",
         "LD_RUNPATH_SEARCH_PATHS": "@executable_path/../Frameworks",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.alexanderweiss.FireballGUI",
         "REGISTER_APP_GROUPS": "YES",
