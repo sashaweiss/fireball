@@ -125,6 +125,44 @@ struct SheetRuleTests {
         #expect(after.costs[0].isMissing)
     }
 
+    /// The character is level 5, with 2 levels of Fighter.
+    @Test
+    func levelsCanBeTheCharacters() throws {
+        let feature = """
+        {"id": "%", "name": "%", "text": "", "details": {"kind": "%kind"},
+         "scaling": [
+           {"id": "own", "name": "Own", "values": {"1": "1", "5": "2"}},
+           {"id": "total", "name": "Total", "values": {"1": "10", "5": "20"},
+            "usesCharacterLevel": true}],
+         "grants": [
+           {"type": "modifier", "stat": "initiative", "operation": "add",
+            "amount": "scale(own) + scale(total)"},
+           {"type": "modifier", "stat": "initiative", "operation": "add", "amount": "100",
+            "level": 5},
+           {"type": "modifier", "stat": "initiative", "operation": "add", "amount": "1000",
+            "level": 5, "usesCharacterLevel": true}],
+         "isFullyAutomated": true}
+        """
+        func initiative(kind: String) throws -> Int {
+            let given = feature.replacingOccurrences(of: "%kind", with: kind)
+                .replacingOccurrences(of: "%", with: "given")
+            let content = try content(given, entry(
+                "class",
+                #"{"kind": "class", "hitDie": 8, "primaryAbilities": ["dex"], "startingEquipment": []}"#,
+                grants: #"{"type": "entry", "entry": "given"}"#,
+            ))
+            var fighter = try exampleFighter()
+            fighter.classes = [
+                .init(id: EntryID(trusted: "srd:class/fighter"), level: 3),
+                .init(id: EntryID(trusted: "class"), level: 2),
+            ]
+            return Sheet.derive(character: fighter, content: content).initiative.total - 1
+        }
+        #expect(try initiative(kind: "feature") == 1021)
+        // A feat goes by the character's level, whichever class it's from.
+        #expect(try initiative(kind: "feat") == 1122)
+    }
+
     @Test
     func increasesStopAtTheirMaximum() throws {
         let content = try content()

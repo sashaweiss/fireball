@@ -148,4 +148,14 @@ struct Scaling: Codable, Equatable, Sendable {
     /// Keyed by the level each value starts at. Levels count as they do for
     /// `LeveledGrant`.
     var values: [Int: Formula]
+    /// Whether the levels are always the character's.
+    var usesCharacterLevel: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(PartID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        values = try container.decode([Int: Formula].self, forKey: .values)
+        usesCharacterLevel = try container.decodeFlag(.usesCharacterLevel)
+    }
 }

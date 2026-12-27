@@ -11,6 +11,9 @@ struct ActiveEntry: Sendable {
     let characterClass: EntryID?
     /// The level its grants and scaling go by.
     let level: Int
+    /// Whether it's from a feat, which goes by the character's level even if a
+    /// class let them pick it.
+    var isFromFeat = false
     /// How many entries led to this one.
     var depth: Int
     /// Chosen for the spells it grants, if the player got to.
@@ -263,6 +266,7 @@ struct ActiveGrants {
         depth: Int = 0,
         spellcastingAbility: Ability? = nil,
         gainedAt: Int = 1,
+        isFromFeat: Bool = false,
     ) {
         guard let entry = content.entries[id] else {
             addMissing(id: id)
@@ -271,8 +275,10 @@ struct ActiveGrants {
         // Having something twice does nothing, except for some feats.
         var occurrence = id.string
         var classLevel = character.classes.first { $0.id == characterClass }?.level
+        var isFromFeat = isFromFeat
         switch entry.details {
         case .feat(let feat):
+            isFromFeat = true
             if feat.isRepeatable, let choice { occurrence = "\(choice.string)>\(id.string)" }
         case .spell:
             // Cantrips go by the character's level.
@@ -289,7 +295,8 @@ struct ActiveGrants {
             source: source,
             choice: choice,
             characterClass: characterClass,
-            level: classLevel ?? character.level,
+            level: isFromFeat ? character.level : classLevel ?? character.level,
+            isFromFeat: isFromFeat,
             depth: depth,
             spellcastingAbility: spellcastingAbility,
             gainedAt: gainedAt,
@@ -321,7 +328,8 @@ struct ActiveGrants {
         }
         for item in available {
             var owner = owner
-            owner.gainedAt = max(owner.gainedAt, item.level ?? 1)
+            // That's a level in its class.
+            if !item.usesCharacterLevel { owner.gainedAt = max(owner.gainedAt, item.level ?? 1) }
             switch item.grant {
             case .modifier, .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
                  .rollMode, .rollBonus, .rollMinimum, .hitDamage, .spellBonus, .unarmedStrike,
@@ -355,6 +363,7 @@ struct ActiveGrants {
                     depth: owner.depth + 1,
                     spellcastingAbility: owner.spellcastingAbility,
                     gainedAt: owner.gainedAt,
+                    isFromFeat: owner.isFromFeat,
                 )
             case .spellList(let list):
                 for spell in list.spells { spellTags[spell, default: []].append(list.tag) }
@@ -383,7 +392,8 @@ struct ActiveGrants {
     }
 
     private func isAvailable(_ grant: LeveledGrant, owner: ActiveEntry) -> Bool {
-        guard (grant.level ?? 0) <= owner.level else { return false }
+        let level = grant.usesCharacterLevel ? character.level : owner.level
+        guard (grant.level ?? 0) <= level else { return false }
         let isFirstClass = character.classes.first?.id == owner.characterClass
         return switch grant.classUse {
         case nil: true
@@ -583,6 +593,7 @@ struct ActiveGrants {
                     depth: owner.depth + 1,
                     spellcastingAbility: owner.spellcastingAbility,
                     gainedAt: owner.gainedAt,
+                    isFromFeat: owner.isFromFeat,
                 )
             case .spellcastingAbility:
                 break // Applied by the caller.
@@ -708,8 +719,10 @@ func scalingValue(
         entry = other
         level = character.classes.first { $0.id == id }?.level ?? owner.level
     }
+    let scaling = entry.scaling.first { $0.id == reference.part }
+    if scaling?.usesCharacterLevel == true { level = character.level }
     if isLowest { level = 1 }
-    let values = entry.scaling.first { $0.id == reference.part }?.values ?? [:]
+    let values = scaling?.values ?? [:]
     guard let start = values.keys.filter({ $0 <= level }).max(), let value = values[start] else {
         return Amount()
     }

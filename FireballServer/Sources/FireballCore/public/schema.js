@@ -220,11 +220,17 @@ const choiceSource = union("type", {
 // MARK: Grants
 
 // Levels only mean something here for these.
-const levelKinds = ["class", "subclass", "race", "subrace", "feature"];
+const levelKinds = ["class", "subclass", "race", "subrace", "feature", "feat"];
+// Where those are usually levels in a class.
+export const classLevelKinds = ["class", "subclass", "feature"];
 const common = [
   optional("level", "From level", integer, {
     when: ({ kind }) => levelKinds.includes(kind),
-    hint: "It does nothing before this level in the class it comes from, or the character's level if no class gives it",
+    hint: ({ kind }) => (classLevelKinds.includes(kind) ? "It does nothing before this level in the class it comes from, or the character's level if no class gives it"
+      : "It does nothing before the character has this level"),
+  }),
+  field("usesCharacterLevel", "That's always the character's level", flag, {
+    isLive: true, when: ({ kind }, value) => classLevelKinds.includes(kind) && value.level !== undefined,
   }),
   optional("classUse", "Applies to", select(named({ first: "A character's first class", additional: "Multiclassing into it" })), {
     when: ({ kind }) => kind === "class", hint: "Leave empty for both",

@@ -6,6 +6,8 @@ struct LeveledGrant: Codable, Equatable, Sendable {
     /// The level this starts at: in the class the entry came from, or the
     /// character's level if it didn't come from one. Nil means always.
     var level: Int?
+    /// Whether `level` is always the character's.
+    var usesCharacterLevel: Bool
     /// For a class's grants, whether it's the character's first class. Nil
     /// means either.
     var classUse: ClassUse?
@@ -18,12 +20,14 @@ struct LeveledGrant: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case level
+        case usesCharacterLevel
         case classUse
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         level = try container.decodeIfPresent(Int.self, forKey: .level)
+        usesCharacterLevel = try container.decodeFlag(.usesCharacterLevel)
         classUse = try container.decodeIfPresent(ClassUse.self, forKey: .classUse)
         grant = try Grant(from: decoder)
     }
@@ -31,6 +35,7 @@ struct LeveledGrant: Codable, Equatable, Sendable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(level, forKey: .level)
+        if usesCharacterLevel { try container.encode(true, forKey: .usesCharacterLevel) }
         try container.encodeIfPresent(classUse, forKey: .classUse)
         try grant.encode(to: encoder)
     }
