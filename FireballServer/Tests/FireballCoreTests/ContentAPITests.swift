@@ -335,6 +335,6 @@ struct ContentAPITests {
         try FileManager.default.createSymbolicLink(at: file, withDestinationURL: target)
         #expect(try await save(feature(grants: [])).status == 200)
         let path = try FileManager.default.destinationOfSymbolicLink(atPath: file.path)
-        #expect(path == target.path)
+        #expect(URL(fileURLWithPath: path).path == target.path)
     }
 }
