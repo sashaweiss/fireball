@@ -15,6 +15,7 @@ let uiFiles: [String: Data] = [
     "dom.js": Data(PackageResources.dom_js),
     "entry.js": Data(PackageResources.entry_js),
     "form.js": Data(PackageResources.form_js),
+    "layout.js": Data(PackageResources.layout_js),
     "markdown.js": Data(PackageResources.markdown_js),
     "packs.js": Data(PackageResources.packs_js),
     "picker.js": Data(PackageResources.picker_js),

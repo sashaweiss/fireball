@@ -346,6 +346,8 @@ struct Sheet: Encodable, Sendable {
     let copper: Int
     let choices: [Choice]
     let notes: String
+    /// Nil for the usual layout.
+    let layout: SheetLayout?
     /// Whether the character uses content that isn't installed.
     let isMissingContent: Bool
     /// Things that need the player's attention.

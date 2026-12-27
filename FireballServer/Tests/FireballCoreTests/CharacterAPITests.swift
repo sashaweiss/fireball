@@ -82,6 +82,24 @@ struct CharacterAPITests {
         #expect(await send("GET", "entries/srd:nope").status == 404)
     }
 
+    @Test
+    func savesLayouts() async throws {
+        #expect(fighter.layout == nil)
+        // Blocks from other versions are kept.
+        let layout = #"{"left": ["notes", "pets"], "middle": [], "right": ["spells"]}"#
+        let sheet = try await change("layout", #"{"layout": \#(layout)}"#)
+        #expect((sheet["layout"] as? [String: [String]])?["left"] == ["notes", "pets"])
+        let store = CharacterStore(directory: directory.url)
+        #expect(try await store.character(id: fighter.id).layout == SheetLayout(
+            left: [.known(.notes), .unknown("pets")],
+            middle: [],
+            right: [.known(.spells)],
+        ))
+        #expect(await rejects("layout", #"{"layout": {"left": []}}"#))
+        #expect(try await change("layout", "{}")["layout"] == nil)
+        #expect(try await store.character(id: fighter.id) == fighter)
+    }
+
     // MARK: - Equipment
 
     @Test

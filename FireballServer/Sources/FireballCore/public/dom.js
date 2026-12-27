@@ -47,7 +47,8 @@ export function watchPresses() {
     isPressed = true;
     pressed = event.target.closest("main [data-key]")?.dataset.key ?? pressed;
   }, true);
-  for (const name of ["pointerup", "pointercancel"]) {
+  // Safari ends a drag with only a `dragend`.
+  for (const name of ["pointerup", "pointercancel", "dragend"]) {
     document.addEventListener(name, () => setTimeout(() => {
       isPressed = false;
       waiting?.();

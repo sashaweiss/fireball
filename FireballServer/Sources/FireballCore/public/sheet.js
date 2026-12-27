@@ -2,6 +2,7 @@
 import { get, post } from "./api.js";
 import { h, redraw, showDialog, signed, toast } from "./dom.js";
 import { openEntry } from "./entry.js";
+import { blockNames, columnOrder, columns, completeLayout, moveBlock, pageColumns } from "./layout.js";
 import { renderMarkdown } from "./markdown.js";
 import { capitalize } from "./schema.js";
 import { Catalog, pick } from "./picker.js";
@@ -66,16 +67,17 @@ export async function sheetPage(id) {
   singleColumn.addEventListener("change", render);
 
   const content = () => [
-    header(), warnings(), vitals(),
-    h("div", { class: "columns" }, (singleColumn.matches ? [
-      [effects(), attacks(), actions(), abilities(), skills()],
-      [resources(), spells(), features(), inventory(), proficiencies(), notes()],
-    ] : [
-      [abilities(), skills(), proficiencies()],
-      [effects(), attacks(), actions(), resources(), spells()],
-      [features(), inventory(), notes()],
-    ]).map((sections) => h("div", { class: "column" }, sections))),
+    header(),
+    isRearranging ? rearranger() : [
+      warnings(), vitals(),
+      h("div", { class: "columns" }, pageColumns(sheet.layout, singleColumn.matches).map((names) =>
+        h("div", { class: "column" }, names.map((name) => blocks[name]())))),
+    ],
   ];
+
+  const blocks = {
+    abilities, skills, proficiencies, effects, attacks, actions, resources, spells, features, inventory, notes,
+  };
 
   function header() {
     const link = (reference) => reference && h("button", {
@@ -91,6 +93,9 @@ export async function sheetPage(id) {
         h("div", { class: "grow title" }, h("h1", {}, sheet.name),
           h("button", { type: "button", class: "plain", "data-key": "rename", "aria-label": "Rename", title: "Rename", onclick: rename }, "✎")),
         open > 0 && h("a", { href: `/characters/${id}/build#choices` }, `${open} ${open === 1 ? "choice" : "choices"} to make`),
+        !isRearranging && h("button", {
+          type: "button", class: "link", "data-key": "rearrange", "data-next": "rearrange-done", onclick: () => rearrange(true),
+        }, "Rearrange"),
         h("a", { href: `/characters/${id}/build` }, "Edit character")),
       h("p", { class: "muted" }, parts.flatMap((part, index) => (index ? [" · ", part] : [part]))),
       sheet.notices.map((x) => h("p", { class: "muted small" }, x)));
@@ -113,6 +118,100 @@ export async function sheetPage(id) {
   function warnings() {
     return sheet.warnings.length > 0 && h("ul", { class: "warnings", "aria-label": "Warnings" },
       sheet.warnings.map((warning) => h("li", {}, warning)));
+  }
+
+  // MARK: Rearranging
+
+  let isRearranging = false;
+  // The row being dragged, which moves along with the pointer.
+  let dragged;
+  // Outside the page, since it's only read aloud if it stays when that's redrawn.
+  const announcement = h("p", { class: "sr-only", role: "status" });
+  document.body.append(announcement);
+
+  function rearrange(isOn) {
+    isRearranging = isOn;
+    announcement.textContent = "";
+    render();
+  }
+
+  async function move(block, column, index) {
+    const layout = moveBlock(completeLayout(sheet.layout), block, column, index);
+    if (!await change("layout", { layout })) return render();
+    announcement.textContent =
+      `${blockNames[block]} is now ${layout[column].indexOf(block) + 1} of ${layout[column].length} in the ${column} column`;
+  }
+
+  async function resetLayout() {
+    if (await change("layout", {})) announcement.textContent = "The usual layout is back";
+  }
+
+  function rearranger() {
+    const layout = completeLayout(sheet.layout);
+    return [
+      h("div", { class: "row rearranging" },
+        h("p", { class: "grow muted" }, "Move sections with their arrows, or drag them. "
+          + "In a narrow window, the middle column comes first, then the left, then the right."),
+        h("button", { type: "button", "data-key": "rearrange-reset", onclick: resetLayout }, "Reset to the usual layout"),
+        h("button", {
+          type: "button", class: "primary", "data-key": "rearrange-done", "data-next": "rearrange", onclick: () => rearrange(false),
+        }, "Done")),
+      h("div", { class: "columns" }, columnOrder(singleColumn.matches).map((column) => {
+        const list = h("ul", {}, layout[column].map((block, index) => blockRow(block, column, index, layout)));
+        return h("section", {
+          class: "column panel arranged", "aria-label": `${capitalize(column)} column`,
+          ondragover: (event) => {
+            if (!dragged) return;
+            event.preventDefault();
+            const next = [...list.children].filter((row) => row !== dragged).find((row) => {
+              const { top, height } = row.getBoundingClientRect();
+              return event.clientY < top + height / 2;
+            });
+            if (dragged.parentElement !== list || dragged.nextElementSibling !== (next ?? null)) {
+              list.insertBefore(dragged, next ?? null);
+            }
+          },
+          ondrop: (event) => {
+            if (!dragged) return;
+            event.preventDefault();
+            const { block } = dragged.dataset;
+            const index = [...list.children].indexOf(dragged);
+            dragged = undefined;
+            move(block, column, index);
+          },
+        }, h("h2", {}, `${capitalize(column)} column`), list);
+      })),
+    ];
+  }
+
+  function blockRow(block, column, index, layout) {
+    const name = blockNames[block];
+    const position = columns.indexOf(column);
+    // One that can't be used keeps the focus, so it isn't `disabled`.
+    const button = (direction, arrow, label, isPossible, toColumn, toIndex) => h("button", {
+      type: "button", "aria-label": label, title: label, "data-key": `move-${direction}-${block}`,
+      "aria-disabled": !isPossible && "true", onclick: () => isPossible && move(block, toColumn, toIndex),
+    }, arrow);
+    return h("li", {
+      class: "row", draggable: "true", "data-block": block,
+      ondragstart: (event) => {
+        dragged = event.currentTarget;
+        event.dataTransfer.effectAllowed = "move";
+        // Not text, which the browser would search for if dropped on its toolbar.
+        event.dataTransfer.setData("application/x-fireball-block", block);
+      },
+      // Dropped somewhere else, or canceled.
+      ondragend: () => {
+        if (!dragged) return;
+        dragged = undefined;
+        render();
+      },
+    },
+    h("span", { class: "grow" }, name, !blocks[block]() && h("span", { class: "muted small" }, " (empty for now)")),
+    button("up", "↑", `Move ${name} up`, index > 0, column, index - 1),
+    button("down", "↓", `Move ${name} down`, index < layout[column].length - 1, column, index + 1),
+    button("left", "←", `Move ${name} to the column on the left`, position > 0, columns[position - 1], index),
+    button("right", "→", `Move ${name} to the column on the right`, position < 2, columns[position + 1], index));
   }
 
   // MARK: Vitals

@@ -100,7 +100,7 @@ button, a.button {
 
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:active:not(:disabled) { background: var(--soft); }
-button:disabled { opacity: 0.45; cursor: default; }
+button:disabled, button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 
 button.primary, a.button.primary {
   border-color: var(--accent);
@@ -394,6 +394,14 @@ html:has(.pinned) { scroll-padding-top: 72px; }
   gap: var(--space-4);
   min-width: 0;
 }
+
+.rearranging { margin: var(--space-4) 0; }
+.rearranging .grow { min-width: 240px; }
+.arranged { gap: 0; }
+/* Room to drop something in an empty column. */
+.arranged ul { min-height: 48px; }
+.arranged li { flex-wrap: nowrap; gap: var(--space-1); cursor: grab; }
+.arranged button { width: 32px; padding: 0; }
 
 .panel li, .panel details { padding: 7px 0; }
 .panel li + li, .panel details + details { border-top: 1px solid var(--hairline); }

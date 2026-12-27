@@ -102,6 +102,11 @@ enum CharacterChange: Sendable {
         let grants: [LeveledGrant]
     }
 
+    struct SetLayout: Codable, Sendable {
+        /// Nil goes back to the usual layout.
+        let layout: SheetLayout?
+    }
+
     /// Replaces the fields that are present.
     struct Profile: Codable, Sendable {
         let name: String?
@@ -127,6 +132,7 @@ enum CharacterChange: Sendable {
     case setQuantity(SetQuantity)
     case answer(Answer)
     case setGrants(SetGrants)
+    case setLayout(SetLayout)
     case profile(Profile)
 
     /// Nil if there's no change with this name.
@@ -148,6 +154,7 @@ enum CharacterChange: Sendable {
         case "quantity": self = .setQuantity(try StrictJSON.decode(SetQuantity.self, data: data))
         case "answer": self = .answer(try StrictJSON.decode(Answer.self, data: data))
         case "grants": self = .setGrants(try StrictJSON.decode(SetGrants.self, data: data))
+        case "layout": self = .setLayout(try StrictJSON.decode(SetLayout.self, data: data))
         case "profile": self = .profile(try StrictJSON.decode(Profile.self, data: data))
         default: return nil
         }
@@ -275,6 +282,8 @@ enum CharacterChange: Sendable {
                 .filter { issue in !known.contains { issue.path.hasPrefix($0) } }
             guard issues.isEmpty else { throw ContentError(issues: issues) }
             character.grants = change.grants
+        case .setLayout(let change):
+            character.layout = change.layout
         case .profile(let change):
             try Self.update(profile: change, character: &character, content: content)
         }

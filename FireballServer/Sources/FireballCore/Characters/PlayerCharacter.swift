@@ -38,6 +38,8 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     /// The player's own adjustments, for anything the rules content misses.
     var grants: [LeveledGrant]
     var notes: String
+    /// Nil for the usual layout.
+    var layout: SheetLayout?
 
     // Amounts used, not left, so that a new maximum needs no fix-up.
     var damageTaken: Int

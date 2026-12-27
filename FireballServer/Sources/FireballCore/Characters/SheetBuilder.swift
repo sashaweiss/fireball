@@ -189,6 +189,7 @@ struct SheetBuilder {
             copper: character.copper,
             choices: active.choices,
             notes: character.notes,
+            layout: character.layout,
             isMissingContent: !active.missing.isEmpty,
             warnings: warnings,
             notices: notices,
