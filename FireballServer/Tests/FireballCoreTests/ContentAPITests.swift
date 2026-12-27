@@ -177,11 +177,6 @@ struct ContentAPITests {
         }
         let imported = try await send("POST", "packs/import", book())
         #expect(imported.status == 200, "\(imported.body)")
-        let helper = UUID().uuidString
-        #expect(try await save(feature(id: helper, grants: [])).status == 200)
-        var edited = feature(id: used, grants: [["type": "entry", "entry": helper]])
-        edited["name"] = "Mine"
-        #expect(try await save(edited).status == 200)
         // The only item that the variant fits is in the book.
         let user = feature(grants: [["type": "entry", "entry": used]])
         var variant = feature(grants: [])
@@ -197,17 +192,10 @@ struct ContentAPITests {
         try await turn(on: false)
         let off = try await listed()
         #expect(off["isEnabled"] as? Bool == false && off["isInUse"] as? Bool == false)
-        #expect(off["editCount"] as? Int == 1)
         #expect(try await send("GET", "entries/\(used)").status == 404)
         #expect(try await send("GET", "entries/\(user["id"]!)").body["issues"] == nil)
         #expect(try await send("GET", "entries/\(variant["id"]!)").body["issues"] == nil)
         #expect(try await save(user, variant).status == 200)
-        // The edit is kept, and so is what it uses.
-        let refused = try await save(edited)
-        #expect(refused.body["error"] as? String == "Book of Tides is turned off; turn it on first")
-        #expect(try await send("DELETE", "edits/\(used)").status == 400)
-        #expect(try await send("DELETE", "entries/\(helper)").body["error"] as? String == "Mine still uses this")
-
         // Replacing it checks it, and leaves it off.
         let missing: [[String: Any]] = [["type": "entry", "entry": "tides:missing"]]
         #expect(try await send("POST", "packs/replace", book(grants: missing)).status == 400)
@@ -216,14 +204,12 @@ struct ContentAPITests {
 
         try await turn(on: true)
         #expect(try await listed()["isInUse"] as? Bool == true)
-        #expect(try await entry(used)["name"] as? String == "Mine")
 
         // Importing it again after removing it turns it on.
         try await turn(on: false)
         #expect(try await send("DELETE", "packs/tides").status == 200)
         #expect(try await send("POST", "packs/import", book()).status == 200)
         #expect(try await listed()["isInUse"] as? Bool == true)
-        #expect(try await entry(used)["name"] as? String == "Mine")
     }
 
     @Test
@@ -238,10 +224,11 @@ struct ContentAPITests {
         #expect(names("books") == ["tides.json"])
         var changed = feature(id: "tides:feature/a", grants: [])
         changed["name"] = "Changed"
-        #expect(try await save(changed).body["isHomebrew"] as? Bool == false)
+        let refused = try await save(changed)
+        #expect(refused.body["error"] as? String == "entries in books can't be changed; make a copy instead")
+        #expect(try await entry("tides:feature/a")["name"] as? String == "Test")
         let packs = try #require(try await send("GET", "packs").body["packs"] as? [[String: Any]])
         #expect(packs.map { $0["kind"] as? String } == ["srd", "book"])
-        #expect(packs[1]["editCount"] as? Int == 1)
 
         var broken = book
         broken["id"] = "broken"
@@ -267,24 +254,31 @@ struct ContentAPITests {
     }
 
     @Test
-    func editsAndRevertsTheSRD() async throws {
+    func leavesTheSRDAlone() async throws {
         let id = "srd:weapon/longsword"
         let original = try await entry(id)
-        var edited = original
-        edited["name"] = "Long Sword"
-        let result = try await save(edited)
-        #expect(result.status == 200 && names("edits").count == 1)
-        #expect((result.body["original"] as? [String: Any])?["name"] as? String == "Longsword")
-        #expect(try await entry(id)["name"] as? String == "Long Sword")
+        var changed = original
+        changed["name"] = "Long Sword"
+        #expect(try await save(changed).status == 400)
         #expect(try await send("DELETE", "entries/\(id)").status == 400)
+        #expect(try await entry(id)["name"] as? String == "Longsword")
 
-        #expect(try await send("DELETE", "edits/\(id)").status == 200)
-        #expect(try await entry(id)["name"] as? String == "Longsword" && names("edits").isEmpty)
+        // Edits from older versions are ignored.
+        let edit: [String: Any] = ["schemaVersion": 1, "original": original, "entry": changed]
+        try directory.write(JSONSerialization.data(withJSONObject: edit), path: "edits/a.json")
+        #expect(try await entry(id)["name"] as? String == "Longsword")
+        #expect((try await send("GET", "content").body["problems"] as? [Any])?.isEmpty == true)
+    }
 
-        // Saving the original again is the same as reverting.
-        _ = try await save(edited)
-        #expect(try await save(original).body["original"] == nil)
-        #expect(names("edits").isEmpty)
+    @Test
+    func deletesWhatHasCopies() async throws {
+        let id = UUID().uuidString
+        var copy = feature(grants: [])
+        copy["copiedFrom"] = [id, "srd:feature/ki"]
+        #expect(try await save(feature(id: id, grants: []), copy).status == 200)
+        #expect(try await send("DELETE", "entries/\(id)").status == 200)
+        let kept = try await entry(try #require(copy["id"] as? String))
+        #expect(kept["copiedFrom"] as? [String] == [id, "srd:feature/ki"])
     }
 
     @Test
@@ -308,12 +302,6 @@ struct ContentAPITests {
         #expect(try await save(user).status == 200)
         #expect(try await save(feature(id: id, grants: [])).status == 400)
         #expect(try await send("GET", "entries/\(user["id"]!)").status == 200)
-
-        // The same goes for editing the SRD.
-        var ki = try await entry("srd:feature/ki")
-        ki["grants"] = [Any]()
-        #expect(try await save(ki).status == 400)
-        #expect(names("edits").isEmpty)
     }
 
     @Test
@@ -387,23 +375,6 @@ struct ContentAPITests {
             #expect(try await save(feature(id: id, grants: [])).status == 200)
         }
         #expect(try await send("GET", "entries/\(ids[2])").body["issues"] == nil)
-    }
-
-    @Test
-    func opensBrokenEdits() async throws {
-        let id = "srd:feature/second-wind"
-        var edited = try await entry(id)
-        edited["name"] = "Mine"
-        _ = try await save(edited)
-        let name = try #require(names("edits").first)
-        try change("edits/\(name)") { edit in
-            edited["grants"] = [["type": "entry", "entry": "gone"]]
-            edit["entry"] = edited
-        }
-        let opened = try await send("GET", "entries/\(id)").body
-        #expect((opened["entry"] as? [String: Any])?["name"] as? String == "Mine")
-        #expect((opened["original"] as? [String: Any])?["name"] as? String == "Second Wind")
-        #expect((opened["issues"] as? [Any])?.count == 1)
     }
 
     @Test

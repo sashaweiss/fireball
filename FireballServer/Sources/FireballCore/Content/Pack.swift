@@ -47,6 +47,10 @@ struct Entry: Codable, Equatable, Sendable {
     var minimumLevel: Int?
     /// False if the text has rules that the grants don't cover.
     var isFullyAutomated: Bool
+    /// What this is a copy of, then what that was a copy of, and so on. For a
+    /// character who has this and not those, it stands in for them: a copy of
+    /// Ki is what features that spend Ki use.
+    var copiedFrom: [EntryID]
 
     /// A feature that only has grants.
     init(id: EntryID, name: String, grants: [LeveledGrant]) {
@@ -58,6 +62,7 @@ struct Entry: Codable, Equatable, Sendable {
         scaling = []
         self.grants = grants
         isFullyAutomated = true
+        copiedFrom = []
     }
 
     init(from decoder: Decoder) throws {
@@ -71,6 +76,18 @@ struct Entry: Codable, Equatable, Sendable {
         grants = try container.decodeList(.grants)
         minimumLevel = try container.decodeIfPresent(Int.self, forKey: .minimumLevel)
         isFullyAutomated = try container.decode(Bool.self, forKey: .isFullyAutomated)
+        copiedFrom = try container.decodeList(.copiedFrom)
+    }
+
+    /// Whether it has something that others can refer to by this ID.
+    func hasPart(_ id: PartID) -> Bool {
+        scaling.contains { $0.id == id } || allGrants.contains {
+            switch $0 {
+            case .resource(let resource): resource.id == id
+            case .effect(let effect): effect.id == id
+            default: false
+            }
+        }
     }
 
     /// Includes grants inside effects and choices' options.

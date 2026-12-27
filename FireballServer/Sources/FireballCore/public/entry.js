@@ -3,15 +3,17 @@ import { get } from "./api.js";
 import { h, showDialog, toast } from "./dom.js";
 import { renderMarkdown } from "./markdown.js";
 
+export const copyPath = (id) => `/content/new?copy=${encodeURIComponent(id)}`;
+
 export async function openEntry(id) {
   try {
-    const { entry, pack, original } = await get(`entries/${id}`);
+    const { entry, pack, isHomebrew } = await get(`entries/${id}`);
     showDialog(entry.name, () => [
       entry.text ? renderMarkdown(entry.text, openEntry) : h("p", { class: "muted" }, "No description."),
       h("p", { class: "row muted small" },
-        h("span", { class: "grow" }, pack, original && " (edited)"),
-        h("a", { href: `/content/edit/${id}` }, "Edit"),
-        h("a", { href: `/content/new?copy=${encodeURIComponent(id)}` }, "Make a copy")),
+        h("span", { class: "grow" }, pack),
+        isHomebrew && h("a", { href: `/content/edit/${id}` }, "Edit"),
+        h("a", { href: copyPath(id) }, "Make a copy")),
     ]);
   } catch (error) {
     toast(error.message);

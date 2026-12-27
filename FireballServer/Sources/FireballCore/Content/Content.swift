@@ -2,14 +2,12 @@ import Foundation
 
 /// All loaded rules content.
 struct Content: Sendable {
-    /// The SRD, other books, then homebrew. Doesn't include edits.
+    /// The SRD, other books, then homebrew.
     let packs: [Pack]
-    /// The packs that aren't homebrew. Changing their entries makes edits.
+    /// The packs that aren't homebrew, whose entries can't be changed.
     let bookIDs: Set<String>
-    /// Every pack's entries, with edits applied.
+    /// Every pack's entries.
     let entries: [EntryID: Entry]
-    /// Edits in use.
-    let edits: [EntryID: ContentEdit]
     /// Entries in books and homebrew that the player turned off.
     let turnedOff: [EntryID: Entry]
     let problems: [ContentProblem]
@@ -19,7 +17,6 @@ struct Content: Sendable {
         srd: Pack,
         books: [Pack] = [],
         homebrew: [Pack] = [],
-        edits: [ContentEdit] = [],
         disabledPacks: [String] = [],
         problems: [ContentProblem] = [],
     ) {
@@ -37,64 +34,8 @@ struct Content: Sendable {
         }
         bookIDs = Set(([srd] + books).map { $0.id })
 
-        let unedited = Self.index(packs: packs)
-        var applied: [EntryID: ContentEdit] = [:]
-        for edit in edits {
-            var issues: [ContentIssue] = []
-            // Its book is off or isn't here now, but might be back.
-            if unedited[edit.id] == nil, Self.isInMissingBook(id: edit.id, packs: packs) { continue }
-            if unedited[edit.id]?.details.kind != edit.entry.details.kind {
-                issues.append(ContentIssue(path: "original.id", message: "nothing to edit"))
-            }
-            if edit.entry.id != edit.id {
-                issues.append(ContentIssue(path: "entry.id", message: "can't change"))
-            }
-            if issues.isEmpty {
-                applied[edit.id] = edit
-            } else {
-                problems.append(ContentProblem(edit: edit, issues: issues))
-            }
-        }
-        // Edits can refer to each other too, and break entries that aren't
-        // edited.
-        while !applied.isEmpty {
-            let issues = Self.issues(
-                entries: unedited,
-                edits: applied,
-                turnedOff: turnedOff,
-            )
-            guard !issues.isEmpty else { break }
-            let culprits = applied.keys.filter { issues[$0] != nil }
-            let rejected = culprits.isEmpty
-                ? applied.keys.filter { id in
-                    var others = applied
-                    others[id] = nil
-                    return Self.issues(
-                        entries: unedited,
-                        edits: others,
-                        turnedOff: turnedOff,
-                    ).count < issues.count
-                }
-                : culprits
-            // None is to blame alone, so none can be trusted.
-            for id in rejected.isEmpty ? Array(applied.keys) : rejected {
-                guard let edit = applied.removeValue(forKey: id) else { continue }
-                problems.append(ContentProblem(
-                    edit: edit,
-                    issues: issues[id] ?? issues.sorted { $0.key.string < $1.key.string }
-                        .flatMap { id, issues in
-                            issues.map {
-                                ContentIssue(path: "\(id.string) \($0.path)", message: $0.message)
-                            }
-                        },
-                ))
-            }
-        }
-        let entries = unedited.merging(applied.mapValues { $0.entry }) { _, edited in edited }
-
+        entries = Self.index(packs: packs)
         self.packs = packs
-        self.entries = entries
-        self.edits = applied
         self.turnedOff = turnedOff
         self.problems = problems
     }
@@ -102,6 +43,13 @@ struct Content: Sendable {
     /// What an entry is called, even if it isn't here.
     func name(id: EntryID) -> String {
         (entries[id] ?? turnedOff[id])?.name ?? id.nameFromID
+    }
+
+    func resource(_ reference: PartReference) -> Resource? {
+        reference.entry.flatMap { entries[$0] }?.allGrants.lazy.compactMap { grant in
+            guard case .resource(let resource) = grant else { return nil }
+            return resource.id == reference.part ? resource : nil
+        }.first
     }
 
     func effect(_ reference: PartReference) -> (effect: Effect, entry: Entry)? {
@@ -112,25 +60,7 @@ struct Content: Sendable {
         }.first
     }
 
-    /// The entry as its pack has it, without any edit.
-    func original(id: EntryID) -> Entry? {
-        for pack in packs {
-            if let entry = pack.entries.first(where: { $0.id == id }) { return entry }
-        }
-        return nil
-    }
-
-    /// Whether an update changed the original since it was edited.
-    func isEditOutdated(id: EntryID) -> Bool {
-        edits[id].map { $0.original != original(id: id) } ?? false
-    }
-
     // MARK: - Checks
-
-    private static func isInMissingBook(id: EntryID, packs: [Pack]) -> Bool {
-        let parts = id.string.split(separator: ":", maxSplits: 1)
-        return parts.count == 2 && !packs.contains { $0.id == parts[0] }
-    }
 
     private typealias Rejection = (index: Int, issues: [ContentIssue])
 
@@ -205,17 +135,6 @@ struct Content: Sendable {
         return nil
     }
 
-    private static func issues(
-        entries: [EntryID: Entry],
-        edits: [EntryID: ContentEdit],
-        turnedOff: [EntryID: Entry],
-    ) -> [EntryID: [ContentIssue]] {
-        ContentValidator.issues(
-            entries: entries.merging(edits.mapValues { $0.entry }) { _, edited in edited },
-            turnedOff: turnedOff,
-        )
-    }
-
     private static func index(packs: [Pack]) -> [EntryID: Entry] {
         Dictionary(
             packs.flatMap { $0.entries }.map { ($0.id, $0) },
@@ -242,32 +161,4 @@ struct Settings: VersionedFile, Sendable {
 struct ContentProblem: Codable, Equatable, Sendable {
     let source: String
     let issues: [ContentIssue]
-
-    init(source: String, issues: [ContentIssue]) {
-        self.source = source
-        self.issues = issues
-    }
-
-    init(edit: ContentEdit, issues: [ContentIssue]) {
-        self.init(source: "Edit to \(edit.original.name)", issues: issues)
-    }
-}
-
-/// A replacement for a bundled entry. Kept in its own file, so reverting one is
-/// deleting it.
-struct ContentEdit: VersionedFile, Equatable, Sendable {
-    static let currentSchemaVersion = 1
-
-    let schemaVersion: Int
-    /// The entry as it was when edited, to notice when an update changes it.
-    let original: Entry
-    var entry: Entry
-
-    init(original: Entry, entry: Entry) {
-        schemaVersion = Self.currentSchemaVersion
-        self.original = original
-        self.entry = entry
-    }
-
-    var id: EntryID { original.id }
 }

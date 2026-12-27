@@ -99,8 +99,6 @@ export async function packsPage() {
 
   const plural = (count, one, many) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
-  const changes = (pack) => `you changed ${plural(pack.editCount, "entry", "entries")}`;
-
   function row(pack) {
     const facts = [
       plural(pack.entryCount, "entry", "entries"), pack.author && `by ${pack.author}`, pack.kind === "srd" && "built in, always on", !pack.isEnabled && "turned off",
@@ -115,8 +113,7 @@ export async function packsPage() {
         pack.kind === "homebrew" && h("button", { type: "button", "aria-label": `Rename ${pack.name}`, onclick: () => edit(pack) }, "Rename"),
         h("a", { class: "button", href: `/api/packs/${pack.id}/file`, download: "", "aria-label": `Export ${pack.name}` }, "Export"),
         pack.kind !== "srd" && h("button", { type: "button", "aria-label": `Remove ${pack.name}`, onclick: () => confirmRemove(pack) }, "Remove")),
-      h("div", { class: "muted small" }, facts,
-        pack.editCount > 0 && [" · ", pack.isEnabled ? h("a", { href: "/content?source=edited" }, changes(pack)) : changes(pack)]),
+      h("div", { class: "muted small" }, facts),
       pack.isEnabled && !pack.isInUse && h("p", { class: "issue" }, "Not in use, because of the problems above."));
   }
 

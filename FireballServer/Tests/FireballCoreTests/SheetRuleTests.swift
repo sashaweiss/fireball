@@ -42,6 +42,89 @@ struct SheetRuleTests {
         """)
     }
 
+    /// Others that use the original's resources, effects, and scaling get the
+    /// copy's, unless the character has the original too.
+    @Test
+    func copiesStandInForOriginals() throws {
+        func points(_ id: String, _ amount: Int, copiedFrom: String = "") -> String {
+            """
+            {"id": "\(id)", "name": "\(id)", "text": "", "details": {"kind": "feature"},
+             "scaling": [{"id": "die", "name": "Die", "values": {"1": "1d\(amount)"}}],
+             "grants": [
+               {"type": "resource", "id": "points", "name": "Points", "maximum": "\(amount)",
+                "recovery": []},
+               {"type": "effect", "id": "glow", "name": "Glow", "grants": []}],
+             "isFullyAutomated": true, "copiedFrom": [\(copiedFrom)]}
+            """
+        }
+        let content = try content(
+            points("first", 4),
+            points("second", 6, copiedFrom: #""first""#),
+            points("third", 8, copiedFrom: #""second", "first""#),
+            entry("user", #"{"kind": "feature"}"#, grants: """
+            {"type": "action", "id": "use", "name": "Use", "activation": "action",
+             "costs": [{"resource": "first#points", "amount": "1"}],
+             "roll": "scale(first#die)", "effect": "first#glow"}
+            """),
+        )
+        func use(_ ids: String...) throws -> Sheet.Action {
+            var fighter = try exampleFighter()
+            fighter.grants = try (["user"] + ids)
+                .map { try grant(#"{"type": "entry", "entry": "\#($0)"}"#) }
+            let sheet = Sheet.derive(character: fighter, content: content)
+            return try #require(sheet.actions.first { $0.name == "Use" })
+        }
+        #expect(try use("first").costs[0].resource.string == "first#points")
+        let copied = try use("third")
+        #expect(copied.costs[0].resource.string == "third#points" && copied.isAvailable)
+        #expect(copied.roll?.string == "1d8" && copied.effect?.string == "third#glow")
+        #expect(try use("second", "first").costs[0].resource.string == "first#points")
+        let unpaid = try use()
+        #expect(!unpaid.isAvailable && unpaid.costs[0].name == "Points" && unpaid.costs[0].isMissing)
+    }
+
+    /// A copy of the Monk with its own Ki, whose other features are the SRD's.
+    @Test
+    func copiedClassesCanChangeWhatFeaturesSpend() throws {
+        func copy(_ id: String, as newID: String, _ replacements: [String: String]) throws -> String {
+            let original = try #require(ContentStore.srd.entries.first { $0.id.string == id })
+            var json = String(decoding: try StrictJSON.write(original), as: UTF8.self)
+            for (old, new) in replacements {
+                try #require(json.contains(old))
+                json = json.replacingOccurrences(of: old, with: new)
+            }
+            var entry = try #require(
+                JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+            )
+            entry["id"] = newID
+            entry["copiedFrom"] = [id]
+            return String(decoding: try JSONSerialization.data(withJSONObject: entry), as: UTF8.self)
+        }
+        let monk = try copy("srd:class/monk", as: "monk", ["srd:feature/ki\"": "zonga\""])
+        let zonga = try copy("srd:feature/ki", as: "zonga", ["Ki Points": "Zonga Points"])
+        var fighter = try exampleFighter()
+        fighter.classes[0] = .init(id: EntryID(trusted: "monk"), level: 5)
+        func strike(_ content: Content) throws -> Sheet.Action {
+            let actions = Sheet.derive(character: fighter, content: content).actions
+            return try #require(actions.first { $0.name == "Stunning Strike" })
+        }
+
+        let changed = try content(monk, zonga)
+        let before = try strike(changed)
+        #expect(before.source.id.string == "srd:feature/stunning-strike" && before.isAvailable)
+        #expect(before.costs.map { $0.name } == ["Zonga Points"] && !before.costs[0].isMissing)
+        try CharacterChange.use(.init(action: before.id, healing: nil, amount: nil))
+            .apply(to: &fighter, content: changed)
+        let resources = Sheet.derive(character: fighter, content: changed).resources
+        #expect(resources.map { $0.name } == ["Zonga Points"] && resources[0].used == 1)
+
+        // Without the points, there's nothing to spend.
+        let removed = try content(monk, entry("zonga", #"{"kind": "feature"}"#))
+        let after = try strike(removed)
+        #expect(!after.isAvailable && after.costs.map { $0.name } == ["Ki Points"])
+        #expect(after.costs[0].isMissing)
+    }
+
     @Test
     func increasesStopAtTheirMaximum() throws {
         let content = try content()

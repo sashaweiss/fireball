@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { improvement, learningStyles, progressions, spellcastingFeature, subclassChoice } from "../FireballServer/Sources/FireballCore/public/classes.js";
-import { assignIDs, blankCase, blankEntry, entryType, grant, kinds, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
+import { assignIDs, blankCase, blankEntry, copyOf, entryType, grant, isSimilar, kinds, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
 const content = new URL("../content/", import.meta.url);
@@ -104,4 +104,19 @@ test("parts get unique IDs from their names, once", () => {
   assignIDs(entry);
   assert.equal(entry.grants[3].id, "part");
   assert.equal(entry.id, "");
+});
+
+test("copies say what they're copied from, nearest first", () => {
+  const first = copyOf({ id: "srd:feature/ki", name: "Ki", grants: [{ type: "resource" }] }, "a");
+  assert.deepEqual(first, { id: "a", name: "Ki", grants: [{ type: "resource" }], copiedFrom: ["srd:feature/ki"] });
+  assert.deepEqual(copyOf(first, "b").copiedFrom, ["a", "srd:feature/ki"]);
+  assert.notEqual(copyOf(first, "b").grants, first.grants);
+});
+
+test("offers similar entries to start from", () => {
+  const similar = (entry) => templates.flatMap((x) => x.items).filter((x) => isSimilar(entry, x)).map((x) => x.id);
+  assert.deepEqual(similar({ kind: "variant", itemKind: "weapon", isMagic: true }), ["magic-weapon"]);
+  assert.deepEqual(similar({ kind: "armor", itemKind: "armor", isMagic: false }), ["armor"]);
+  assert.deepEqual(similar({ kind: "gear", itemKind: "gear", isMagic: true }), ["wondrous"]);
+  assert.deepEqual(similar({ kind: "feat", isMagic: false }), ["feat"]);
 });

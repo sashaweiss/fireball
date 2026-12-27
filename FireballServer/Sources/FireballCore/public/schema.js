@@ -52,6 +52,22 @@ export const templates = [
 ].map(({ label, items }) => ({
   label, items: items.map((x) => (typeof x === "string" ? { id: x, kind: x, name: kinds.find((y) => y.value === x).name } : x)),
 }));
+
+// Whether an entry, as the content list has it, is like what a template makes.
+export function isSimilar(entry, { id, kind }) {
+  switch (id) {
+    case "wondrous": return entry.itemKind === "gear" && entry.isMagic;
+    case "magic-weapon": return entry.itemKind === "weapon" && entry.isMagic;
+    case "magic-armor": return entry.itemKind === "armor" && entry.isMagic;
+    case "weapon": case "armor": case "gear": return entry.kind === id && !entry.isMagic;
+    default: return entry.kind === kind;
+  }
+}
+
+// `copiedFrom` lets it stand in for the original, such as a copy of Ki for
+// features that spend Ki.
+export const copyOf = (entry, id) => structuredClone({ ...entry, id, copiedFrom: [entry.id, ...(entry.copiedFrom ?? [])] });
+
 const itemKinds = ["weapon", "armor", "gear", "variant"];
 
 // MARK: Types

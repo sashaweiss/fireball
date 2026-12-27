@@ -222,7 +222,8 @@ struct SheetBuilder {
             spellSaveDC: 0,
             speeds: speeds,
             scaling: { [character, content, active] reference in
-                scalingValue(
+                let reference = active.resolve(reference)
+                return scalingValue(
                     reference: reference,
                     owner: owner,
                     character: character,
@@ -965,7 +966,8 @@ struct SheetBuilder {
     /// What a cost spends. Its pool counts even if the character has it from
     /// something else.
     private func resourceID(cost: Action.Cost, owner: ActiveEntry) -> PartReference {
-        let id = cost.resource.entry ?? owner.entry.id
+        let reference = active.resolve(cost.resource)
+        let id = reference.entry ?? owner.entry.id
         let entry = id == owner.entry.id ? owner.entry : content.entries[id]
         let resource = entry?.allGrants.lazy.compactMap { grant -> Resource? in
             guard case .resource(let resource) = grant else { return nil }
@@ -987,9 +989,10 @@ struct SheetBuilder {
             }
             return Sheet.Action.Cost(
                 resource: id,
-                name: resource?.name ?? id.string,
+                name: resource?.name ?? content.resource(id)?.name ?? id.string,
                 amount: max(0, cost.amount.evaluate(context: context).bonus),
                 maximumAmount: maximum,
+                isMissing: resource == nil,
             )
         }
     }
@@ -1066,7 +1069,8 @@ struct SheetBuilder {
             },
             roll: action.roll.map { $0.evaluate(context: context) },
             effect: action.effect.map {
-                PartReference(entry: $0.entry ?? owner.entry.id, part: $0.part)
+                let reference = active.resolve($0)
+                return PartReference(entry: reference.entry ?? owner.entry.id, part: $0.part)
             }.flatMap { content.effect($0)?.effect.isForOthers == true ? nil : $0 },
             consumesItem: action.consumesItem,
             isAvailable: canPay(costs),

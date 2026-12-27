@@ -14,15 +14,17 @@ struct EntrySummary: Encodable {
     let pack: String
     let packID: String
     let isHomebrew: Bool
-    let isEdited: Bool
     /// The classes, race, and so on that give a feature.
-    let sources: [String]
+    let sources: [Sheet.Reference]
     let spellLevel: Int?
     let minimumLevel: Int?
     /// For a class, the levels at which most of its subclasses give features.
     let subclassLevels: [Int]?
     /// For a subclass, its class.
     let subclassOf: EntryID?
+    /// For an item, what it's a kind of. Differs from `kind` for a variant.
+    let itemKind: Variant.Bases.Kind?
+    let isMagic: Bool
     /// What other entries can refer to.
     let resources: [Part]
     let effects: [Part]
@@ -38,13 +40,13 @@ struct ContentSummary: Encodable {
     let broken: [Sheet.Reference]
 
     init(content: Content, rejected: [RejectedEntry]) {
-        var sources: [EntryID: Set<String>] = [:]
+        var sources: [EntryID: [EntryID: String]] = [:]
         for entry in content.entries.values {
             switch entry.details {
             case .characterClass, .subclass, .race, .subrace, .background:
                 for grant in entry.allGrants {
                     switch grant {
-                    case .entry(let id): sources[id, default: []].insert(entry.name)
+                    case .entry(let id): sources[id, default: [:]].updateValue(entry.name, forKey: entry.id)
                     default: break
                     }
                 }
@@ -53,8 +55,7 @@ struct ContentSummary: Encodable {
         }
         let subclassLevels = Self.subclassLevels(content: content)
         entries = content.packs.flatMap { pack in
-            pack.entries.map { original in
-                let entry = content.entries[original.id] ?? original
+            pack.entries.map { entry in
                 let grants = entry.allGrants
                 return EntrySummary(
                     id: entry.id,
@@ -64,12 +65,15 @@ struct ContentSummary: Encodable {
                     pack: pack.name,
                     packID: pack.id,
                     isHomebrew: !content.bookIDs.contains(pack.id),
-                    isEdited: content.edits[entry.id] != nil,
-                    sources: entry.details.kind == .feature ? (sources[entry.id] ?? []).sorted() : [],
+                    sources: entry.details.kind == .feature ? (sources[entry.id] ?? [:])
+                        .map { Sheet.Reference(id: $0.key, name: $0.value) }
+                        .sorted { ($0.name, $0.id.string) < ($1.name, $1.id.string) } : [],
                     spellLevel: entry.details.spell?.level,
                     minimumLevel: entry.minimumLevel,
                     subclassLevels: subclassLevels[entry.id],
                     subclassOf: entry.details.subclassOf,
+                    itemKind: entry.details.itemKind,
+                    isMagic: entry.details.item?.rarity != nil,
                     resources: grants.compactMap {
                         switch $0 {
                         case .resource(let part): EntrySummary.Part(id: part.id, name: part.name)

@@ -604,7 +604,7 @@ export async function sheetPage(id) {
           activationNames[action.activation],
           action.save && saveText(action.save),
           action.healing && healingText(action.healing),
-          ...action.costs.map((cost) => `Costs ${cost.amount}${cost.maximumAmount ? " or more" : ""} ${cost.name}`),
+          ...action.costs.map((cost) => `Costs ${cost.amount}${cost.maximumAmount ? " or more" : ""} ${cost.name}${cost.isMissing ? ", which you don't have" : ""}`),
           action.consumesItem && "Uses it up",
         ].filter(Boolean).join(" · ")))))));
   }

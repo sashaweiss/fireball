@@ -42,26 +42,6 @@ struct ContentStoreTests {
         glaive = try EntryID(string: "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a04")
     }
 
-    private func editedLongsword(
-        damage: String = "2d8",
-        original: Entry? = nil,
-    ) throws -> ContentEdit {
-        let bundled = try #require(ContentStore.srd.entries.first { $0.id == longsword })
-        var entry = bundled
-        guard case .weapon(var weapon) = entry.details else {
-            throw ParseError("not a weapon")
-        }
-        weapon.damage.amount = try Formula(string: damage)
-        entry.details = .weapon(weapon)
-        return ContentEdit(original: original ?? bundled, entry: entry)
-    }
-
-    private func write(edits: [ContentEdit], directory: TemporaryDirectory) throws {
-        for (index, edit) in edits.enumerated() {
-            try directory.write(StrictJSON.write(edit), path: "edits/\(index).json")
-        }
-    }
-
     @Test
     func loadsOnlySRDByDefault() async throws {
         let content = await ContentStore(directory: try TemporaryDirectory().url).content()
@@ -107,44 +87,5 @@ struct ContentStoreTests {
         #expect(Set(content.problems.map { $0.source }) == ["a", "c"])
         // The first of two packs with the same ID is kept.
         #expect(Content(srd: ContentStore.srd, homebrew: [b, b]).packs.count == 2)
-    }
-
-    @Test
-    func appliesAndRevertsEdits() async throws {
-        let directory = try TemporaryDirectory()
-        let store = ContentStore(directory: directory.url)
-        let original = await store.content().entries[longsword]
-
-        let edit = try editedLongsword()
-        try write(edits: [edit], directory: directory)
-        var content = await store.content()
-        #expect(content.entries[longsword] == edit.entry)
-        #expect(content.original(id: longsword) == original)
-        #expect(!content.isEditOutdated(id: longsword))
-
-        try FileManager.default.removeItem(
-            at: directory.url.appendingPathComponent("edits/0.json"),
-        )
-        content = await store.content()
-        #expect(content.entries[longsword] == original && content.edits.isEmpty)
-    }
-
-    @Test
-    func flagsOutdatedEdits() throws {
-        var old = try #require(ContentStore.srd.entries.first { $0.id == longsword })
-        old.text = "Before an update"
-        let edit = try editedLongsword(original: old)
-        let content = Content(srd: ContentStore.srd, edits: [edit])
-        #expect(content.entries[longsword] == edit.entry)
-        #expect(content.isEditOutdated(id: longsword))
-    }
-
-    @Test
-    func ignoresInvalidEdits() throws {
-        let edit = try editedLongsword(damage: "scale(missing)")
-        let content = Content(srd: ContentStore.srd, edits: [edit])
-        #expect(content.edits.isEmpty)
-        #expect(content.entries[longsword] == edit.original)
-        #expect(content.problems.first?.issues.first?.path == "entry.details.damage.amount")
     }
 }

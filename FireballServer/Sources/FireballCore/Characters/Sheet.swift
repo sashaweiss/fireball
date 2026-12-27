@@ -111,6 +111,8 @@ struct Sheet: Encodable, Sendable {
             let amount: Int
             /// If the player decides how much to spend.
             let maximumAmount: Int?
+            /// Whether the character doesn't have the resource at all.
+            let isMissing: Bool
         }
 
         struct Save: Encodable, Sendable {

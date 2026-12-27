@@ -503,6 +503,7 @@ export class Form {
     if (value.type !== "entry") return this.item(type, value, path, { noun: "benefit", index: 0, count: 1, remove });
     const name = this.catalog.name(value.entry);
     const canEdit = this.features.canEdit(value.entry);
+    const canChange = canEdit || this.features.canCopy(value.entry);
     return h("div", { class: "card row", "data-path": path },
       canEdit ? h("strong", { class: "grow" }, name)
         : h("span", { class: "grow" }, h("button", { type: "button", class: "link", onclick: () => openEntry(value.entry) }, name)),
@@ -510,7 +511,7 @@ export class Form {
         value.level = Number(target.value);
         redraw();
       } }, Array.from({ length: 20 }, (_, index) => h("option", { value: index + 1, selected: index + 1 === (value.level ?? 1) }, `Level ${index + 1}`))),
-      canEdit && h("button", { type: "button", "aria-label": `Edit ${name}`, onclick: () => this.features.edit(value.entry, redraw) }, "Edit"),
+      canChange && h("button", { type: "button", "aria-label": `Edit ${name}`, onclick: () => this.features.edit(value.entry, redraw) }, "Edit"),
       h("button", { type: "button", "aria-label": `Remove ${name}`, onclick: remove }, "Remove"));
   }
 
@@ -538,6 +539,11 @@ export class Form {
     const isScaling = type.fields?.some((x) => x.type.is === "levels");
     const usage = isScaling && h("p", { class: "muted small" });
     if (usage) fields.after(usage);
+    const original = value.id && this.catalog.originalPart(value.id, this.value.copiedFrom);
+    if (original) {
+      fields.before(h("p", { class: "muted small" },
+        `Any features that use the original ${original} will use this instead. If you remove this, those features will stop working.`));
+    }
     card.updateTitle = () => {
       heading.textContent = title(value, type, (x) => this.catalog.name(x));
       if (usage) usage.textContent = value.id

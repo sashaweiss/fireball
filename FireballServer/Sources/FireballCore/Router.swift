@@ -74,10 +74,6 @@ struct EntryResponse: Encodable {
     let pack: String
     let packID: String
     let isHomebrew: Bool
-    /// The entry before the player's edit, if there's one.
-    let original: Entry?
-    /// Whether an update changed the original after the edit.
-    let isEditOutdated: Bool
     /// What a variant can be a version of.
     let bases: [Sheet.Reference]?
     /// Set if the entry can't be used, because of these or others in its pack.
@@ -209,10 +205,6 @@ public struct Router: Sendable {
         case (_, "entries", 2...):
             // IDs can contain slashes.
             return try await entry(request, id: path.dropFirst().joined(separator: "/"))
-        case ("DELETE", "edits", 2...):
-            let id = path.dropFirst().joined(separator: "/")
-            try await content.revert(id: EntryID(string: id))
-            return await entry(id: id)
         default:
             return .error("not found", status: 404)
         }
@@ -324,9 +316,7 @@ public struct Router: Sendable {
                     entry: rejected.entry,
                     pack: rejected.pack.name,
                     packID: rejected.pack.id,
-                    isHomebrew: rejected.original == nil,
-                    original: rejected.original,
-                    isEditOutdated: false,
+                    isHomebrew: true,
                     bases: nil,
                     issues: rejected.issues,
                 ),
@@ -351,8 +341,6 @@ public struct Router: Sendable {
                 pack: pack.name,
                 packID: pack.id,
                 isHomebrew: !content.bookIDs.contains(pack.id),
-                original: content.edits[id] == nil ? nil : content.original(id: id),
-                isEditOutdated: content.isEditOutdated(id: id),
                 bases: bases,
                 issues: nil,
             ),

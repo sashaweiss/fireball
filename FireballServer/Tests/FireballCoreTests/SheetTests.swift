@@ -306,24 +306,6 @@ struct SheetTests {
         #expect(!sheet.actions.contains { $0.name == "Mend" })
     }
 
-    /// Edits change the sheet, and reverting them changes it back.
-    @Test
-    func editsApply() throws {
-        let original = try #require(
-            ContentStore.srd.entries.first { $0.id.string == "srd:weapon/longsword" },
-        )
-        var entry = original
-        guard case .weapon(var weapon) = entry.details else { return }
-        weapon.damage.amount = try Formula(string: "2d8")
-        entry.details = .weapon(weapon)
-        let edited = Content(
-            srd: ContentStore.srd,
-            edits: [ContentEdit(original: original, entry: entry)],
-        )
-        let sheet = Sheet.derive(character: try exampleFighter(), content: edited)
-        #expect(sheet.attacks[0].damage.amount.string == "2d8 + 2")
-    }
-
     // MARK: - Amounts
 
     @Test

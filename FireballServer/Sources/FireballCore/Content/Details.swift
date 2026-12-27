@@ -64,6 +64,19 @@ enum Details: Codable, Equatable, Sendable {
         }
     }
 
+    /// For a variant, what it's a version of.
+    var itemKind: Variant.Bases.Kind? {
+        switch self {
+        case .weapon: .weapon
+        case .armor: .armor
+        case .gear: .gear
+        case .variant(let variant): variant.bases.kind
+        case .characterClass, .subclass, .race, .subrace, .background, .feat, .feature, .spell,
+             .rule:
+            nil
+        }
+    }
+
     /// For a subclass, its class.
     var subclassOf: EntryID? {
         switch self {

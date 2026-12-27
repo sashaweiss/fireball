@@ -199,6 +199,19 @@ struct ActiveGrants {
         apply(grants: effect.grants, owner: owner.nested)
     }
 
+    /// What a reference means for this character: if they have a copy of its
+    /// entry instead, the same part of the copy.
+    func resolve(_ reference: PartReference) -> PartReference {
+        guard let id = reference.entry, !entries.contains(where: { $0.entry.id == id }) else {
+            return reference
+        }
+        let copies = entries.map { $0.entry }.filter {
+            $0.copiedFrom.contains(id) && $0.hasPart(reference.part)
+        }
+        guard let copy = copies.first else { return reference }
+        return PartReference(entry: copy.id, part: reference.part)
+    }
+
     private func hasEffect(_ id: PartReference) -> Bool {
         effects.contains { $0.owner.entry.id == id.entry && $0.effect.id == id.part }
     }
@@ -658,9 +671,9 @@ struct ActiveGrants {
             spellModifier: 0,
             spellSaveDC: 0,
             speeds: [:],
-            scaling: { [content, character] reference in
+            scaling: { [self] reference in
                 scalingValue(
-                    reference: reference,
+                    reference: resolve(reference),
                     owner: owner,
                     character: character,
                     content: content,

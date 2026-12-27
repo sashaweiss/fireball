@@ -1,12 +1,12 @@
 // The list of rules content, and the pages for making and changing it.
 import { ApiError, get, post, remove } from "./api.js";
 import { h, showDialog, toast } from "./dom.js";
-import { openEntry } from "./entry.js";
+import { copyPath, openEntry } from "./entry.js";
 import { Form } from "./form.js";
 import { newPack } from "./packs.js";
-import { Catalog, describe, find, kindName } from "./picker.js";
+import { Catalog, describe, find, kindName, pick } from "./picker.js";
 import { askForSpellcasting, improvement, improvementLevels, progressions, spellcastingFeature, subclassChoice } from "./classes.js";
-import { assignIDs, blankEntry, entryType, kinds, templates } from "./schema.js";
+import { assignIDs, blankEntry, copyOf, entryType, isSimilar, kinds, templates } from "./schema.js";
 
 const limit = 200;
 
@@ -20,17 +20,18 @@ export async function contentPage() {
   const select = (label, options, value) => h("select", { "aria-label": label },
     options.map(([key, name]) => h("option", { value: key, selected: key === value }, name)));
   const kind = select("Kind", [["", "Everything"], ...kinds.map((x) => [x.value, x.name])], saved.get("kind"));
-  const source = select("Source", [["", "Any source"], ["homebrew", "Homebrew"], ["edited", "Edited"], ...[...new Map(all.map((x) => [x.packID, x.pack]))].sort((a, b) => a[1].localeCompare(b[1]))], saved.get("source"));
+  const source = select("Source", [["", "Any source"], ["homebrew", "Homebrew"], ...[...new Map(all.map((x) => [x.packID, x.pack]))].sort((a, b) => a[1].localeCompare(b[1]))], saved.get("source"));
   const list = h("ul", { class: "entries" });
   const count = h("p", { class: "muted small", role: "status" });
 
   const render = () => {
     const matches = find(all, search.value.trim()).filter((x) => (!kind.value || x.kind === kind.value)
-      && (!source.value || (source.value === "homebrew" ? x.isHomebrew : source.value === "edited" ? x.isEdited : x.packID === source.value)));
+      && (!source.value || (source.value === "homebrew" ? x.isHomebrew : x.packID === source.value)));
     list.replaceChildren(...matches.slice(0, limit).map((x) => h("li", { class: "row" },
       h("button", { type: "button", class: "link", onclick: () => openEntry(x.id) }, x.name),
       h("span", { class: "grow muted small" }, x.note),
-      h("a", { href: `/content/edit/${x.id}`, "aria-label": `Edit ${x.name}` }, "Edit"))));
+      x.isHomebrew ? h("a", { href: `/content/edit/${x.id}`, "aria-label": `Edit ${x.name}` }, "Edit")
+        : h("a", { href: copyPath(x.id), "aria-label": `Make a copy of ${x.name}` }, "Make a copy"))));
     count.textContent = matches.length > limit ? `Showing ${limit} of ${matches.length}. Search to narrow them down.`
       : `${matches.length} ${matches.length === 1 ? "entry" : "entries"}`;
   };
@@ -43,7 +44,9 @@ export async function contentPage() {
   render();
 
   const create = h("select", { "aria-label": "Make something new", onchange: () => {
-    if (create.value) location.href = `/content/new?make=${create.value}`;
+    const template = findTemplate(create.value);
+    create.value = "";
+    if (template) start(template, all);
   } }, h("option", { value: "" }, "New…"), templates.map((x) => h("optgroup", { label: x.label }, x.items.map((y) => h("option", { value: y.id }, y.name)))));
 
   return h("main", { class: "medium" },
@@ -57,14 +60,30 @@ export async function contentPage() {
     attributions.map((x) => h("p", { class: "muted small" }, `${x} Adapted for Fireball.`)));
 }
 
+const findTemplate = (id) => templates.flatMap((x) => x.items).find((x) => x.id === id);
+
+// Asks what to make something new from.
+function start(template, entries) {
+  const name = newName(template);
+  const similar = entries.filter((x) => isSimilar(x, template));
+  pick(`New ${name}`, {
+    first: { name: "Start from scratch", run: () => { location.href = `/content/new?make=${template.id}`; } },
+    hint: "Or start from a copy of one of these:",
+    choices: similar.map((x) => ({ value: x.id, name: x.name, note: x.note, about: x.id, spellLevel: x.spellLevel })),
+    onPick: (x) => { location.href = copyPath(x.value); },
+  });
+}
+
+const newName = (template) => template.name.toLowerCase().replace(/^new /, "");
+
 // MARK: Editing
 
 export async function newPage(query) {
   const copied = query.get("copy");
-  const template = templates.flatMap((x) => x.items).find((x) => x.id === query.get("make"));
+  const template = findTemplate(query.get("make"));
   if (copied) {
     const { entry } = await get(`entries/${copied}`);
-    return editor({ entry: { ...entry, id: uuid(), name: `${entry.name} (copy)` }, isNew: true });
+    return editor({ entry: { ...copyOf(entry, uuid()), name: `${entry.name} (copy)` }, isNew: true });
   }
   if (!template) throw new Error("There's no such kind of content.");
   const entry = blankEntry(template.kind, uuid(), template);
@@ -74,7 +93,12 @@ export async function newPage(query) {
 }
 
 export async function editPage(id) {
-  const page = await editor(await get(`entries/${id}`));
+  const response = await get(`entries/${id}`);
+  if (!response.isHomebrew) {
+    location.replace(copyPath(id));
+    return h("main");
+  }
+  const page = await editor(response);
   if (new URLSearchParams(location.search).has("saved")) {
     history.replaceState(null, "", location.pathname);
     toast("Saved");
@@ -91,13 +115,13 @@ function uuid() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
-async function editor({ entry, isNew = false, isHomebrew = true, original, isEditOutdated = false, issues, pack, packID, template }) {
+async function editor({ entry, isNew = false, issues, packID, template }) {
   const catalog = await Catalog.load();
   const { kind } = entry.details;
   let saved = JSON.stringify(entry);
   const loaded = saved;
-  const newName = template?.name.toLowerCase().replace(/^new /, "") ?? kindName(kind).toLowerCase();
-  document.title = `${entry.name || `New ${newName}`} · Fireball`;
+  const title = `New ${template ? newName(template) : kindName(kind).toLowerCase()}`;
+  document.title = `${entry.name || title} · Fireball`;
 
   const problems = h("div", { class: "issues" });
   const save = h("button", { type: "submit", class: "primary" }, "Save");
@@ -105,13 +129,22 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
   const { drafts } = catalog;
 
   function featureEditor() {
-    const isHere = (x) => x.kind === "feature" && x.isHomebrew && (x.packID === packID || !isHomebrew);
-    const open = (feature, onDone) => {
+    // Those that something else gives too, or that are from a book, are copied
+    // first.
+    const isOwn = (x) => x.isHomebrew && x.packID === packID && x.sources.every((y) => y.id === entry.id);
+    const open = (feature, onDone, { isCopy = false } = {}) => {
       const value = structuredClone(feature);
       assignIDs(value, { onlyNamed: true });
       const before = JSON.stringify(value);
       const mayClose = () => JSON.stringify(value) === before || confirm("Close without keeping your changes to this feature?");
-      showDialog(feature.name || "New feature", (close) => featureForm(value, close, onDone), { mayClose });
+      showDialog(feature.name || "New feature", (close) => [
+        isCopy && h("p", { class: "muted" }, `Your changes make a copy, only for this ${kind}.`),
+        featureForm(value, close, () => {
+          if (isCopy && JSON.stringify(value) === before) return;
+          drafts.set(value.id, value);
+          onDone(value.id);
+        }),
+      ], { mayClose });
     };
     const featureForm = (value, close, onDone) => {
       const inner = new Form({
@@ -127,19 +160,25 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
           return;
         }
         assignIDs(value);
-        drafts.set(value.id, value);
         close();
-        onDone(value.id);
+        onDone();
       } }, inner.element, h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Done"),
         h("span", { class: "muted small" }, `Saved when you save the ${kind}`)));
     };
-    const canEdit = (id) => drafts.has(id) || catalog.entries.some((x) => x.id === id && isHere(x));
+    const canEdit = (id) => drafts.has(id) || catalog.entries.some((x) => x.id === id && x.kind === "feature" && isOwn(x));
+    const canCopy = (id) => !canEdit(id) && catalog.entries.some((x) => x.id === id && x.kind === "feature");
     return {
       canEdit,
+      canCopy,
       create: (onDone) => open(blankEntry("feature", uuid()), onDone),
       edit: async (id, onDone) => {
         try {
-          open(drafts.get(id) ?? (await get(`entries/${id}`)).entry, onDone);
+          const feature = drafts.get(id) ?? (await get(`entries/${id}`)).entry;
+          if (canEdit(id)) return open(feature, onDone);
+          open(copyOf(feature, uuid()), (newID) => {
+            for (const grant of entry.grants) if (grant.entry === id) grant.entry = newID;
+            onDone();
+          }, { isCopy: true });
         } catch (error) {
           toast(error.message);
         }
@@ -149,8 +188,10 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
         const newTag = `${(entry.name || kind).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-spell`;
         askForSpellcasting({ kind, tags: tags.filter((x) => x !== newTag), newTag, current: entry.details.spellcasting }, (answers) => {
           // Setting it up again replaces what it made before.
-          const isOld = (x) => x.type === "entry" && catalog.name(x.entry) === "Spellcasting" && canEdit(x.entry);
-          const feature = spellcastingFeature({ id: entry.grants.find((x) => isOld(x))?.entry ?? uuid(), ...answers });
+          const isOld = (x) => x.type === "entry" && catalog.name(x.entry) === "Spellcasting";
+          const old = entry.grants.find((x) => isOld(x))?.entry;
+          const feature = spellcastingFeature({ id: old && canEdit(old) ? old : uuid(), ...answers });
+          if (old && old !== feature.id) feature.copiedFrom = [old];
           entry.grants = entry.grants.filter((x) => !isOld(x));
           drafts.set(feature.id, feature);
           const { ability, slots, canCastRituals } = answers;
@@ -166,7 +207,7 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
 
   // A class's features go with it to another pack.
   const bringFeatures = async () => {
-    if (isNew || !target || target.value === packID || !["class", "subclass"].includes(kind)) return;
+    if (isNew || target.value === packID || !["class", "subclass"].includes(kind)) return;
     for (const { entry: id } of entry.grants) {
       if (id && features.canEdit(id) && !drafts.has(id)) drafts.set(id, (await get(`entries/${id}`)).entry);
     }
@@ -176,8 +217,8 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
     type: entryType(kind), value: entry, catalog, context: { kind }, features,
     onChange: ({ isTyping }) => { if (!isTyping) assignIDs(entry, { onlyNamed: true }); },
   });
-  const target = isHomebrew ? await packPicker(packID) : undefined;
-  const isChanged = () => drafts.size > 0 || JSON.stringify(entry) !== saved || (!isNew && target && target.value !== packID);
+  const target = await packPicker(packID);
+  const isChanged = () => drafts.size > 0 || JSON.stringify(entry) !== saved || (!isNew && target.value !== packID);
   const warn = (event) => { if (isChanged()) event.preventDefault(); };
   window.addEventListener("beforeunload", warn);
   // Filling in defaults isn't a change.
@@ -214,8 +255,8 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
     save.disabled = true;
     try {
       await bringFeatures();
-      await post("entries", { pack: target?.value || undefined, entries: [entry, ...usedDrafts()] });
-      if (target?.value) localStorage.setItem("pack", target.value);
+      await post("entries", { pack: target.value || undefined, entries: [entry, ...usedDrafts()] });
+      if (target.value) localStorage.setItem("pack", target.value);
       leave(`/content/edit/${entry.id}?saved`);
     } catch (error) {
       save.disabled = false;
@@ -236,10 +277,6 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
       }
     } }, action),
   ]);
-  const revert = () => confirm("Undo your edits?", `This brings back the original ${original.name}, and can't be undone.`, "Bring back the original", async () => {
-    await remove(`edits/${entry.id}`);
-    leave(`/content/edit/${entry.id}`);
-  });
   const deleteEntry = () => confirm(`Delete ${entry.name}?`, "Characters that have it will lose it. This can't be undone.", "Delete", async () => {
     await remove(`entries/${entry.id}`);
     leave("/content");
@@ -258,22 +295,19 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
   }
 
   return h("main", { class: "medium" },
-    h("h1", {}, isNew ? `New ${newName}` : entry.name),
+    h("h1", {}, isNew ? title : entry.name),
     template?.hint && h("p", {}, template.hint),
-    h("p", { class: "muted" }, isNew || isHomebrew ? h("label", { class: "row" }, `${kindName(kind)}, homebrew in`, target)
-      : `${kindName(kind)} from ${pack}. Your edits are kept separately, so you can always bring back the original.`),
-    issues && h("p", { class: "warnings", role: "alert" }, original ? "This edit isn't in use, so the original is used instead. " : "This isn't in use. ",
+    h("p", { class: "muted" }, h("label", { class: "row" }, `${kindName(kind)}, homebrew in`, target)),
+    issues && h("p", { class: "warnings", role: "alert" }, "This isn't in use. ",
       issues.length ? "Fix what's marked below." : "Something else in its pack has a problem."),
     isNew && kind === "class" && entry.name && h("p", { class: "warnings" },
       "Subclasses belong to one class, so this copy has none yet. Copy those you want too, and change their class to this one."),
-    isEditOutdated && h("p", { class: "warnings" }, "An update changed the original after you edited it. Yours is still in use."),
     h("form", { onsubmit: submit, novalidate: true },
       form.element, !isNew && kind === "class" && subclasses(), problems,
       h("div", { class: "row save-bar" }, save,
         h("button", { type: "button", onclick: formulaHelp }, "Formula help"),
         h("span", { class: "grow" }),
-        !isNew && isHomebrew && h("button", { type: "button", class: "danger", onclick: deleteEntry }, "Delete"),
-        original && h("button", { type: "button", class: "danger", onclick: revert }, "Undo your edits"))));
+        !isNew && h("button", { type: "button", class: "danger", onclick: deleteEntry }, "Delete"))));
 }
 
 // Which homebrew pack an entry goes in: the one it's in, or the last one used.

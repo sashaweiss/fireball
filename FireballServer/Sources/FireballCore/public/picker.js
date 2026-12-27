@@ -44,6 +44,13 @@ export class Catalog {
     return this.drafts.get(id)?.name ?? this.names.get(id) ?? id.replace(/^(tool|language)\./, "");
   }
 
+  // The name of the part that one in a copy stands in for, if others can refer
+  // to it.
+  originalPart(id, copiedFrom = []) {
+    const originals = copiedFrom.map((x) => this.entries.find((y) => y.id === x)).filter(Boolean);
+    return originals.flatMap((x) => [...x.resources, ...x.effects, ...x.scaling]).find((x) => x.id === id)?.name;
+  }
+
   // Every effect, with conditions first.
   effects() {
     const list = (entries) => entries.flatMap((entry) => entry.effects.map((x) => ({
@@ -113,8 +120,9 @@ let isSortedByLevel = true;
 // asks for any number up to `most` instead, starting with those in `picked`.
 // `group` only shows one kind of proficiency. Choices can have a `note`, what
 // the character has it `from` already, an entry they're `about` or `text`, and a
-// `spellLevel` or `section`. They should be in order by name.
-export function pick(title, { from, choices, group: only, onPick, onPickMany, picked = [], most = Infinity }) {
+// `spellLevel` or `section`. They should be in order by name. `first` is
+// something to do instead of picking, and `hint` is about the choices.
+export function pick(title, { from, choices, group: only, onPick, onPickMany, picked = [], most = Infinity, first, hint }) {
   let group = only ?? "";
   // What was picked before goes first, to be easy to find.
   const known = new Map(choices.map((x) => [x.value, x]));
@@ -229,7 +237,10 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
     });
     render();
     renderAdding();
-    return [search, groups, sorting, results, adding, h("div", { class: "row" }, count, selectAll, done)];
+    return [
+      first && h("p", {}, h("button", { type: "button", class: "primary", onclick: () => { close(); first.run(); } }, first.name)),
+      hint && h("p", {}, hint), search, groups, sorting, results, adding, h("div", { class: "row" }, count, selectAll, done),
+    ];
   });
 }
 
@@ -249,7 +260,7 @@ const spellLevel = (level) => (level ? `Level ${level} spell` : "Cantrip");
 
 // What tells an entry from others with the same name.
 export const describe = (entry) => [
-  entry.spellLevel === undefined ? kindName(entry.kind) : spellLevel(entry.spellLevel), entry.minimumLevel && `level ${entry.minimumLevel}+`, ...entry.sources, !entry.id.startsWith("srd:") && entry.pack, entry.isEdited && "edited",
+  entry.spellLevel === undefined ? kindName(entry.kind) : spellLevel(entry.spellLevel), entry.minimumLevel && `level ${entry.minimumLevel}+`, ...new Set(entry.sources.map((x) => x.name)), !entry.id.startsWith("srd:") && entry.pack,
 ].filter(Boolean).join(", ");
 
 export const kindName = (kind) => kindNames.get(kind) ?? capitalize(kind);
