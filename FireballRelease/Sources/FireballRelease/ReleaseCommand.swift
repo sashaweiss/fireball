@@ -4,7 +4,10 @@ import ArgumentParser
 private let project = Project(
     name: "fireball",
     versionSource: .xcconfig(path: "Version.xcconfig", key: "MARKETING_VERSION"),
-    product: .swiftPMExecutable(packagePath: "FireballServer", product: "fireball"),
+    products: [
+        .xcodeApp(projectPath: "FireballGUI/FireballGUI.xcodeproj", scheme: "FireballGUI"),
+        .swiftPMExecutable(packagePath: "FireballServer", product: "fireball"),
+    ],
     testCommand: { buildDirectory in ["make", "test", "SCRATCH=\(buildDirectory.path)"] },
     testTools: ["make", "node"],
 )
