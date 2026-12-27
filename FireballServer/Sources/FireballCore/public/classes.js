@@ -132,3 +132,18 @@ export function askForSpellcasting({ kind, tags, newTag, current }, onDone) {
     h("button", { type: "submit", class: "primary" }, "Add spellcasting"));
   });
 }
+
+// Moves a subclass's grants from the levels where one class's subclasses give
+// features to another's, in order. Returns the changes, such as `[7, 6]`.
+export function moveLevels(grants, from, to) {
+  const moved = new Map();
+  for (const grant of grants) {
+    if (grant.level === undefined) continue;
+    const index = from.indexOf(grant.level);
+    // Those that don't go by the class, such as when spells come, stay.
+    const level = (index < 0 ? undefined : to[index]) ?? Math.max(grant.level, index < 0 ? to[0] : to.at(-1));
+    if (level !== grant.level) moved.set(grant.level, level);
+    grant.level = level;
+  }
+  return [...moved].sort((a, b) => a[0] - b[0]);
+}

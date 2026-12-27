@@ -638,7 +638,7 @@ function tagsField(kind) {
 const isTaggedFirst = (kind) => kind === "spell" || kind === "feat";
 // Spells only turn things on.
 const limitsHint = (kind) => (kind === "spell" || canBeSometimes(kind) ? "" : ". For one that only counts some of the time, such as while raging, "
-  + "add an effect and put the benefit inside it");
+  + "add a feature and choose when it counts");
 const canBeSometimes = (kind) => kind === "feature" || kind === "feat";
 const hasLevels = (kind) => kind === "class" || kind === "subclass";
 

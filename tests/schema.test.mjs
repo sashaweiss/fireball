@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { improvement, learningStyles, progressions, spellcastingFeature, subclassChoice } from "../FireballServer/Sources/FireballCore/public/classes.js";
+import { improvement, learningStyles, moveLevels, progressions, spellcastingFeature, subclassChoice } from "../FireballServer/Sources/FireballCore/public/classes.js";
 import { assignIDs, blankCase, blankEntry, copyOf, entryGrants, entryType, grant, isSimilar, isUsed, kinds, partsOf, scaleIDs, templates, title, wholeEffect } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
@@ -137,4 +137,18 @@ test("finds what's inside an entry", () => {
   assert.equal(wholeEffect({ grants: [effect, effect.grants[0]] }), undefined);
   assert.equal(wholeEffect({ grants: [{ ...effect, outlastsRest: false }] }), undefined);
   assert.equal(wholeEffect({ grants: [] }), undefined);
+});
+
+test("moves a subclass's levels to another class's", () => {
+  const move = (levels, from, to) => {
+    const grants = levels.map((level) => (level === undefined ? {} : { level }));
+    const moved = moveLevels(grants, from, to);
+    return [grants.map((x) => x.level), moved];
+  };
+  const [fighter, monk, cleric] = [[3, 7, 10, 15, 18], [3, 6, 11, 17], [1, 2, 6, 8, 17]];
+  // What's past the other class's last level stays.
+  assert.deepEqual(move([3, 7, 10, 15, 18, undefined], fighter, monk), [[3, 6, 11, 17, 18, undefined], [[7, 6], [10, 11], [15, 17]]]);
+  // Spells keep their own levels, but not before there's a subclass.
+  assert.deepEqual(move([1, 1, 2, 3, 5, 17], cleric, [4, 7, 15, 20]), [[4, 4, 7, 4, 5, 20], [[1, 4], [2, 7], [3, 4], [17, 20]]]);
+  assert.deepEqual(move([3, 6], monk, monk), [[3, 6], []]);
 });

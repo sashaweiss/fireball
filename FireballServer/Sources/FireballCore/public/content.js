@@ -5,7 +5,7 @@ import { copyPath, openEntry } from "./entry.js";
 import { Form } from "./form.js";
 import { newPack } from "./packs.js";
 import { Catalog, describe, find, kindName, pick } from "./picker.js";
-import { askForSpellcasting, improvement, improvementLevels, progressions, spellcastingFeature, subclassChoice } from "./classes.js";
+import { askForSpellcasting, improvement, improvementLevels, moveLevels, progressions, spellcastingFeature, subclassChoice, subclassLevel, usualSubclassLevels } from "./classes.js";
 import { assignIDs, blankEntry, copyOf, entryGrants, entryType, isSimilar, kinds, templates } from "./schema.js";
 
 const limit = 200;
@@ -83,13 +83,35 @@ export async function newPage(query) {
   const template = findTemplate(query.get("make"));
   if (copied) {
     const { entry } = await get(`entries/${copied}`);
-    return editor({ entry: { ...copyOf(entry, uuid()), name: `${entry.name} (copy)` }, isNew: true });
+    const copy = { ...copyOf(entry, uuid()), name: `${entry.name} (copy)` };
+    const newClass = entry.details.kind === "subclass" && query.get("class");
+    const note = newClass ? await moveToClass(copy, newClass) : undefined;
+    return editor({ entry: copy, isNew: true, note });
   }
   if (!template) throw new Error("There's no such kind of content.");
   const entry = blankEntry(template.kind, uuid(), template);
   if (template.kind === "class") entry.grants = [subclassChoice(3), ...improvementLevels.map((x) => improvement(x))];
   if (template.kind === "subclass" && query.get("class")) entry.details.class = query.get("class");
   return editor({ entry, isNew: true, template });
+}
+
+// Makes a subclass one of another class's, and says what that changed.
+async function moveToClass(subclass, id) {
+  const { entries } = await get("content");
+  const levels = async (classID) => {
+    const { entry } = await get(`entries/${classID}`);
+    // A copied class might have no subclasses yet.
+    const known = [classID, ...(entry.copiedFrom ?? [])].map((x) => entries.find((y) => y.id === x)?.subclassLevels).find((x) => x?.length);
+    const first = subclassLevel(entry.grants);
+    const all = known ?? usualSubclassLevels;
+    return { name: entry.name, all: first ? [first, ...all.slice(1).filter((x) => x > first)] : all };
+  };
+  const [from, to] = await Promise.all([levels(subclass.details.class), levels(id)]);
+  subclass.details.class = id;
+  const moved = moveLevels(subclass.grants, from.all, to.all);
+  return `This is now a ${to.name} subclass. ${moved.length > 0
+    ? `Its features moved to the levels where that class gets them: ${moved.map(([old, level]) => `${old} to ${level}`).join(", ")}. You can change them below.`
+    : "Its features are at the same levels as before."}`;
 }
 
 export async function editPage(id) {
@@ -115,7 +137,7 @@ function uuid() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
-async function editor({ entry, isNew = false, issues, packID, template }) {
+async function editor({ entry, isNew = false, issues, packID, template, note }) {
   const catalog = await Catalog.load();
   const { kind } = entry.details;
   let saved = JSON.stringify(entry);
@@ -286,11 +308,24 @@ async function editor({ entry, isNew = false, issues, packID, template }) {
     });
   };
 
+  // From any class, with those of the class this is a copy of first.
+  const copySubclass = () => {
+    const summary = (id) => catalog.entries.find((x) => x.id === id);
+    const isSimilarClass = (x) => (entry.copiedFrom ?? []).includes(summary(x.value).subclassOf);
+    const all = catalog.choices({ source: "entries", kinds: ["subclass"] }).map((x) => ({ ...x, note: summary(summary(x.value).subclassOf)?.name ?? x.note }));
+    pick("Copy a subclass", {
+      choices: [...all.filter((x) => isSimilarClass(x)), ...all.filter((x) => !isSimilarClass(x))],
+      hint: "The copy belongs to this class, with its features at this class's levels.",
+      onPick: (x) => { location.href = `${copyPath(x.value)}&class=${encodeURIComponent(entry.id)}`; },
+    });
+  };
+
   const subclasses = () => {
     const all = catalog.choices({ source: "entries", kinds: ["subclass"] }).filter((x) => catalog.entries.find((y) => y.id === x.value).subclassOf === entry.id);
     return h("section", { class: "panel", "aria-label": "Subclasses" }, h("h2", {}, "Subclasses"),
       all.length > 0 && h("ul", {}, all.map((x) => h("li", {}, h("a", { href: `/content/edit/${x.value}` }, x.name)))),
-      h("p", {}, h("a", { class: "button", href: `/content/new?make=subclass&class=${encodeURIComponent(entry.id)}` }, "New subclass")));
+      h("p", {}, h("a", { class: "button", href: `/content/new?make=subclass&class=${encodeURIComponent(entry.id)}` }, "New subclass"), " ",
+        h("button", { type: "button", onclick: () => copySubclass() }, "Copy a subclass…")));
   };
 
   if (issues) {
@@ -301,11 +336,12 @@ async function editor({ entry, isNew = false, issues, packID, template }) {
   return h("main", { class: "medium" },
     h("h1", {}, isNew ? title : entry.name),
     template?.hint && h("p", {}, template.hint),
+    note && h("p", { class: "warnings" }, note),
     h("p", { class: "muted" }, h("label", { class: "row" }, `${kindName(kind)}, homebrew in`, target)),
     issues && h("p", { class: "warnings", role: "alert" }, "This isn't in use. ",
       issues.length ? "Fix what's marked below." : "Something else in its pack has a problem."),
     isNew && kind === "class" && entry.name && h("p", { class: "warnings" },
-      "Subclasses belong to one class, so this copy has none yet. Copy those you want too, and change their class to this one."),
+      "Subclasses belong to one class, so this copy has none yet. Save it, then use “Copy a subclass…” at the bottom for those you want."),
     h("form", { onsubmit: submit, novalidate: true },
       form.element, !isNew && kind === "class" && subclasses(), problems,
       h("div", { class: "row save-bar" }, save,
