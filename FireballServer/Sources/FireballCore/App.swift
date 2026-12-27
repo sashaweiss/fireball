@@ -103,10 +103,10 @@ public enum App {
     }
 
     /// The version of the fireball server on `port`, or nil if none answers.
-    public static func probe(port: Int) async -> String? {
+    public static func probe(port: Int, timeout: TimeInterval = 2) async -> String? {
         guard let url = URL(string: url(port: port) + "api/hello") else { return nil }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 2
+        request.timeoutInterval = timeout
         guard let (data, _) = try? await URLSession.shared.data(for: request) else { return nil }
         return (try? JSONDecoder().decode(Hello.self, from: data))?.fireball
     }

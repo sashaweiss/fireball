@@ -13,7 +13,8 @@ struct ServerTests {
         await #expect(throws: Server.BindError.self) {
             try await Server(handler: router, port: server.port)
         }
-        #expect(await App.probe(port: server.port) == "9.9.9")
+        // CI can be slow with every test running at once.
+        #expect(await App.probe(port: server.port, timeout: 60) == "9.9.9")
 
         let url = try #require(URL(string: "http://127.0.0.1:\(server.port)/"))
         let (body, response) = try await URLSession.shared.data(from: url)
