@@ -8,6 +8,15 @@ struct ContentTests {
     }
 
     @Test
+    func unknownGrantsSuggestUpdating() throws {
+        let error = try #require(throws: ContentError.self) {
+            try StrictJSON.decode(LeveledGrant.self, data: Data(#"{"type": "later"}"#.utf8))
+        }
+        #expect(error.issues.map { $0.path } == ["type"])
+        #expect(error.description.contains("'later'. It might need a newer version"))
+    }
+
+    @Test
     func fixturesRoundTrip() throws {
         let srdData = try fixture("srd-sample")
         let homebrewData = try fixture("homebrew")

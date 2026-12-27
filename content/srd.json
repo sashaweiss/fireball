@@ -4723,7 +4723,16 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "spellBonus",
+     "spells": [
+      "srd:spell/eldritch-blast"
+     ],
+     "damage": "mod(cha)"
+    }
+   ]
   },
   {
    "id": "srd:feature/arcane-recovery",
@@ -8449,7 +8458,16 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "spellBonus",
+     "spells": [
+      "srd:spell/eldritch-blast"
+     ],
+     "range": "300 feet"
+    }
+   ]
   },
   {
    "id": "srd:feature/elemental-affinity",
@@ -8511,7 +8529,18 @@
    "details": {
     "kind": "feature"
    },
-   "isFullyAutomated": false
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "spellBonus",
+     "schools": [
+      "evocation"
+     ],
+     "isClassOnly": true,
+     "damage": "mod(int)",
+     "note": "to one damage roll"
+    }
+   ]
   },
   {
    "id": "srd:feature/empowered-spell",
@@ -13269,7 +13298,15 @@
    "details": {
     "kind": "feature"
    },
-   "isFullyAutomated": false
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "rollMinimum",
+     "on": "abilityCheck.all",
+     "minimum": 10,
+     "needsProficiency": true
+    }
+   ]
   },
   {
    "id": "srd:feature/remarkable-athlete",
@@ -13298,7 +13335,16 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "isFullyAutomated": false
+   "isFullyAutomated": true,
+   "grants": [
+    {
+     "type": "spellBonus",
+     "spells": [
+      "srd:spell/eldritch-blast"
+     ],
+     "note": "A hit can push the creature up to 10 feet away from you"
+    }
+   ]
   },
   {
    "id": "srd:feature/retaliation",
@@ -19158,7 +19204,8 @@
      "activation": "action",
      "attack": {
       "kind": "spell",
-      "range": "ranged"
+      "range": "ranged",
+      "count": "scale(beams)"
      },
      "damage": [
       {
@@ -19168,7 +19215,19 @@
      ]
     }
    ],
-   "isFullyAutomated": true
+   "isFullyAutomated": true,
+   "scaling": [
+    {
+     "id": "beams",
+     "name": "Beams",
+     "values": {
+      "1": "1",
+      "5": "2",
+      "11": "3",
+      "17": "4"
+     }
+    }
+   ]
   },
   {
    "id": "srd:spell/enhance-ability",

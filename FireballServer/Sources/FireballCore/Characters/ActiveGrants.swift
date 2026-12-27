@@ -15,6 +15,8 @@ struct ActiveEntry: Sendable {
     var depth: Int
     /// Chosen for the spells it grants, if the player got to.
     var spellcastingAbility: Ability?
+    /// The level that gave it, in its class if it has one.
+    var gainedAt = 1
 
     /// For grants inside this entry's options and effects.
     var nested: ActiveEntry {
@@ -38,6 +40,8 @@ struct Preliminaries: Equatable {
     var abilityModifiers: [Ability: Int]
     /// Tags that spells have for this character.
     var spellTags: [EntryID: [String]] = [:]
+    /// Nil until they're known.
+    var proficiencies: Set<Proficiency>?
 }
 
 /// Follows grants from the character's race, background, classes, and items
@@ -230,6 +234,7 @@ struct ActiveGrants {
         characterClass: EntryID? = nil,
         depth: Int = 0,
         spellcastingAbility: Ability? = nil,
+        gainedAt: Int = 1,
     ) {
         guard let entry = content.entries[id] else {
             addMissing(id: id)
@@ -259,6 +264,7 @@ struct ActiveGrants {
             level: classLevel ?? character.level,
             depth: depth,
             spellcastingAbility: spellcastingAbility,
+            gainedAt: gainedAt,
         )
         entries.append(active)
         apply(grants: entry.grants, owner: active)
@@ -286,10 +292,12 @@ struct ActiveGrants {
             }
         }
         for item in available {
+            var owner = owner
+            owner.gainedAt = max(owner.gainedAt, item.level ?? 1)
             switch item.grant {
             case .modifier, .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
-                 .rollMode, .rollBonus, .hitDamage, .unarmedStrike, .weaponAbility, .resource,
-                 .action:
+                 .rollMode, .rollBonus, .rollMinimum, .hitDamage, .spellBonus, .unarmedStrike,
+                 .weaponAbility, .resource, .action:
                 grants.append((item.grant, owner))
             case .effect(let effect):
                 let id = PartReference(entry: owner.entry.id, part: effect.id)
@@ -313,6 +321,7 @@ struct ActiveGrants {
                     characterClass: owner.characterClass,
                     depth: owner.depth + 1,
                     spellcastingAbility: owner.spellcastingAbility,
+                    gainedAt: owner.gainedAt,
                 )
             case .spellList(let list):
                 for spell in list.spells { spellTags[spell, default: []].append(list.tag) }
@@ -373,6 +382,7 @@ struct ActiveGrants {
             name: "Size",
             source: Sheet.Reference(id: entry.id, name: entry.name),
             characterClass: nil,
+            level: 1,
             count: 1,
             maximumEach: 1,
             isOptional: false,
@@ -394,6 +404,7 @@ struct ActiveGrants {
             name: "+\(increase.amount)",
             source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
             characterClass: owner.characterClass,
+            level: owner.gainedAt,
             count: 1,
             maximumEach: 1,
             isOptional: false,
@@ -440,8 +451,15 @@ struct ActiveGrants {
         var problems: [String] = []
         for value in saved {
             if names[value] == nil {
+                let proficiency = (try? Proficiency(string: value))?.name
                 let name = (try? EntryID(string: value)).flatMap { content.entries[$0]?.name }
-                problems.append("\(name ?? value) isn't an option for \(choice.name)")
+                    ?? proficiency ?? value
+                switch choice.from {
+                case .expertise(let all) where all.contains { $0.string == value }:
+                    problems.append("Expertise in \(name) needs proficiency in it")
+                default:
+                    problems.append("\(name) isn't an option for \(choice.name)")
+                }
             } else if answer.count(where: { $0 == value }) >= maximumEach {
                 problems.append("\(names[value] ?? value) is picked too often for \(choice.name)")
             } else if answer.count == count {
@@ -463,6 +481,7 @@ struct ActiveGrants {
             name: choice.name,
             source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
             characterClass: owner.characterClass,
+            level: owner.gainedAt,
             count: count,
             maximumEach: maximumEach,
             isOptional: choice.isOptional,
@@ -514,6 +533,7 @@ struct ActiveGrants {
                     characterClass: owner.characterClass,
                     depth: owner.depth + 1,
                     spellcastingAbility: owner.spellcastingAbility,
+                    gainedAt: owner.gainedAt,
                 )
             case .spellcastingAbility:
                 break // Applied by the caller.
@@ -559,7 +579,11 @@ struct ActiveGrants {
             })
         case .spellcastingAbility(let abilities):
             return abilities.map { Sheet.Choice.Option(value: $0.rawValue, name: $0.name) }
-        case .proficiencies(let proficiencies), .expertise(let proficiencies):
+        case .expertise(let proficiencies):
+            return proficiencies
+                .filter { preliminaries.proficiencies?.contains($0) ?? true }
+                .map { Sheet.Choice.Option(value: $0.string, name: $0.name) }
+        case .proficiencies(let proficiencies):
             return proficiencies.map { Sheet.Choice.Option(value: $0.string, name: $0.name) }
         case .abilityScores(let scores):
             return scores.abilities.map {

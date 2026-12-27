@@ -1,6 +1,7 @@
 // Finds things to pick: entries, their parts, and names from the rules.
 import { get } from "./api.js";
 import { h, showDialog } from "./dom.js";
+import { openEntry } from "./entry.js";
 import { capitalize, kinds } from "./schema.js";
 
 const limit = 100;
@@ -46,7 +47,7 @@ export class Catalog {
   // Every effect, with conditions first.
   effects() {
     const list = (entries) => entries.flatMap((entry) => entry.effects.map((x) => ({
-      value: `${entry.id}#${x.id}`, name: x.name, note: entry.kind === "rule" ? "Condition" : describe(entry) + (entry.name === x.name ? "" : `: ${entry.name}`),
+      value: `${entry.id}#${x.id}`, name: x.name, about: entry.id, note: entry.kind === "rule" ? "Condition" : describe(entry) + (entry.name === x.name ? "" : `: ${entry.name}`),
     }))).sort((a, b) => a.name.localeCompare(b.name));
     return [...list(this.entries.filter((x) => x.kind === "rule")), ...list(this.entries.filter((x) => x.kind !== "rule"))];
   }
@@ -58,12 +59,12 @@ export class Catalog {
         return this.entries
           .filter((x) => from.kinds.includes(x.kind) && (!from.tags?.length || from.tags.some((tag) => x.tags.includes(tag))))
           .sort((a, b) => a.name.localeCompare(b.name))
-          .map((x) => ({ value: x.id, name: x.name, note: describe(x) }));
+          .map((x) => ({ value: x.id, name: x.name, note: describe(x), about: x.id }));
       case "parts":
         return [
           ...parts[from.kind].map((x) => ({ value: x.id, name: x.name || "Unnamed", note: "This entry" })),
           ...this.entries.flatMap((entry) => (entry[from.kind] ?? []).map((x) => ({
-            value: `${entry.id}#${x.id}`, name: x.name, note: entry.name,
+            value: `${entry.id}#${x.id}`, name: x.name, note: entry.name, about: entry.id,
           }))),
         ];
       case "tags":
@@ -93,33 +94,67 @@ const proficiencyGroups = [
   ["", "All"], ["skill", "Skills"], ["tool", "Tools"], ["language", "Languages"], ["weapon", "Weapons"], ["armor", "Armor"], ["savingThrow", "Saving throws"],
 ];
 
-// Asks for one of `choices()`, and calls `onPick` with it. With `onPickAll`, the
-// player can also take everything that's shown. `group` only shows one kind of
-// proficiency.
-export function pick(title, { from, choices, group: only, onPick, onPickAll }) {
+// Asks for one of `choices()`, and calls `onPick` with it. With `onPickMany`,
+// asks for any number up to `most` instead, starting with those in `picked`.
+// `group` only shows one kind of proficiency. Choices can have a `note`, what
+// the character has it `from` already, and an entry they're `about`.
+export function pick(title, { from, choices, group: only, onPick, onPickMany, picked = [], most = Infinity }) {
   let group = only ?? "";
+  // What was picked before goes first, to be easy to find.
+  const known = new Map(choices.map((x) => [x.value, x]));
+  const selected = new Map(picked.map((x) => [x, known.get(x) ?? { value: x, name: x }]));
+  let all = [...[...selected.values()].filter((x) => known.has(x.value)), ...choices.filter((x) => !selected.has(x.value))];
   showDialog(title, (close) => {
     const search = h("input", { type: "search", "aria-label": "Search", placeholder: "Search", autocomplete: "off" });
     const results = h("ul", { class: "results" });
     const count = h("p", { class: "muted small grow", role: "status" });
-    const all = h("button", { type: "button", onclick: () => { close(); onPickAll(matches); } });
+    const selectAll = h("button", { type: "button", onclick: () => {
+      for (const x of matches) selected.set(x.value, x);
+      render();
+    } });
+    const done = onPickMany && h("button", { type: "button", class: "primary", onclick: () => { close(); onPickMany([...selected.values()]); } }, "Done");
     const adding = h("div", { class: "row new-choices" });
     let shown = [];
     let matches = [];
-    const choose = (choice) => { close(); onPick(choice); };
+    const choose = (choice) => {
+      if (!onPickMany) {
+        close();
+        onPick(choice);
+        return;
+      }
+      if (!all.some((x) => x.value === choice.value)) all = [choice, ...all];
+      if (!selected.delete(choice.value) && selected.size < most) selected.set(choice.value, choice);
+      const { scrollTop } = results;
+      const focused = results.contains(document.activeElement) && choice.value;
+      render();
+      results.scrollTop = scrollTop;
+      if (focused) results.querySelector(`[value="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    };
+    const row = (choice) => {
+      const isPicked = selected.has(choice.value);
+      return h("li", {},
+        h("button", {
+          type: "button", class: "result", value: choice.value, onclick: () => choose(choice), disabled: onPickMany && !isPicked && selected.size >= most,
+          ...(onPickMany && { role: "checkbox", "aria-checked": String(isPicked) }),
+        },
+        onPickMany && h("span", { class: "tick", "aria-hidden": "true" }, isPicked ? "✓" : ""),
+        h("span", { class: "grow" }, choice.name, choice.from && h("span", { class: "have small" }, `You have it from ${choice.from}`)),
+        choice.note && h("span", { class: "muted small" }, choice.note)),
+        choice.about && h("button", { type: "button", class: "plain info", "aria-label": `About ${choice.name}`, onclick: () => openEntry(choice.about) }, "ⓘ"));
+    };
     const render = () => {
       const text = search.value.trim();
-      matches = find(choices.filter((x) => !group || x.value.startsWith(`${group}.`)), text);
+      matches = find(all.filter((x) => !group || x.value.startsWith(`${group}.`)), text);
       const isListed = matches.some((x) => x.name.toLowerCase() === text.toLowerCase());
       const created = text && !isListed ? creatable(from, group) : [];
       shown = [...matches.slice(0, limit), ...created.map(({ noun, make }) => ({ value: make(text), name: text, note: `New ${noun}` })).filter((x) => x.value)];
-      results.replaceChildren(...shown.map((choice) => h("li", {},
-        h("button", { type: "button", onclick: () => choose(choice) },
-          h("span", { class: "grow" }, choice.name), choice.note && h("span", { class: "muted small" }, choice.note)))));
-      count.textContent = matches.length > limit ? `${matches.length - limit} more. Search to narrow them down.`
-        : shown.length ? "" : "Nothing found.";
-      all.hidden = !onPickAll || !(group || text) || matches.length < 2;
-      all.textContent = `Add all ${matches.length}`;
+      results.replaceChildren(...shown.map((x) => row(x)));
+      count.textContent = [
+        onPickMany && (most === Infinity ? `${selected.size} picked` : `${selected.size} of ${most} picked`),
+        matches.length > limit ? `${matches.length - limit} more. Search to narrow them down.` : !shown.length && "Nothing found.",
+      ].filter(Boolean).join(" · ");
+      selectAll.hidden = !onPickMany || most !== Infinity || !(group || text) || matches.length < 2;
+      selectAll.textContent = `Select all ${matches.length}`;
     };
     const renderAdding = () => adding.replaceChildren(...creatable(from, group).map(({ noun, make }) => h("button", {
       type: "button", onclick: () => {
@@ -145,11 +180,13 @@ export function pick(title, { from, choices, group: only, onPick, onPickAll }) {
       }, name)));
     search.addEventListener("input", render);
     search.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && search.value.trim() && shown.length) choose(shown[0]);
+      if (event.key !== "Enter" || !search.value.trim() || !shown.length) return;
+      choose(shown[0]);
+      search.select();
     });
     render();
     renderAdding();
-    return [search, groups, results, h("div", { class: "row" }, count, all), adding];
+    return [search, groups, results, adding, h("div", { class: "row" }, count, selectAll, done)];
   });
 }
 

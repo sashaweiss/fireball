@@ -278,6 +278,10 @@ export async function sheetPage(id) {
     ];
   };
 
+  const extraDamage = (extra) => h("div", { class: "row small" },
+    h("span", { class: "grow muted" }, [extra.name, extra.note].filter(Boolean).join(", ")),
+    damageButtons(extra.name, extra.damage, true));
+
   function attacks() {
     return section("Attacks", "attacks",
       sheet.attacksPerAction > 1 && h("p", { class: "muted small" }, `${sheet.attacksPerAction} attacks per Attack action`),
@@ -295,9 +299,7 @@ export async function sheetPage(id) {
             onclick: () => rollTest(name, attack.toHit.total, { rollMode: attack.mode, criticalFrom: attack.criticalFrom }),
           }),
           damageButtons(name, attack.damage, true)),
-        attack.extraDamage.map((extra) => h("div", { class: "row small" },
-          h("span", { class: "grow muted" }, [extra.name, extra.note].filter(Boolean).join(", ")),
-          damageButtons(extra.name, extra.damage, true))),
+        attack.extraDamage.map((extra) => extraDamage(extra)),
         h("div", { class: "muted small" }, details));
     })));
   }
@@ -429,11 +431,15 @@ export async function sheetPage(id) {
           rollMode: action.mode,
           onclick: () => rollTest(spell.name, action.toHit.total, { rollMode: action.mode, criticalFrom: 20 }),
         }),
+        action.attackCount > 1 && h("span", { class: "muted" }, `${action.attackCount} attacks`),
         action.save && h("span", {}, saveText(action.save)),
         action.damage.map((damage) => damageButtons(spell.name, damage, Boolean(action.toHit))),
         action.healing && h("button", {
           type: "button", class: "rollable", onclick: () => rollAmount(spell.name, action.healing.amount),
         }, healingText(action.healing)))),
+      picked?.actions.flatMap((action) => action.extraDamage).map((extra) => extraDamage(extra)),
+      spell.notes.map((note) => h("div", { class: "small muted" },
+        h("button", { type: "button", class: "link", onclick: () => openEntry(note.source.id) }, note.source.name), `: ${note.text}`)),
       h("div", { class: "muted small" }, facts));
   }
 
@@ -540,7 +546,7 @@ export async function sheetPage(id) {
         onPick: async ({ value: item, name }) => {
           const { bases } = await get(`entries/${item}`);
           if (!bases) return add(item);
-          const choices = bases.map((x) => ({ value: x.id, name: x.name }));
+          const choices = bases.map((x) => ({ value: x.id, name: x.name, about: x.id }));
           return pick(`${name}: which kind?`, { choices, onPick: (base) => add(item, base.value) });
         },
       });

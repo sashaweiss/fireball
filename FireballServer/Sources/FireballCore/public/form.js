@@ -273,14 +273,14 @@ export class Form {
 
   picks(type, values, label) {
     const element = h("div", { class: "row" });
-    const append = (choices) => {
-      values.push(...choices.map((x) => x.value).filter((x) => !values.includes(x)));
+    const replace = (choices) => {
+      values.splice(0, values.length, ...choices.map((x) => x.value));
       render();
       this.changed();
       add.focus();
     };
     const add = h("button", {
-      type: "button", "aria-label": `Add to ${label}`, onclick: () => this.search(label, type.from, (x) => append([x]), { onPickAll: append }),
+      type: "button", "aria-label": `Add to ${label}`, onclick: () => this.search(label, type.from, undefined, { picked: [...values], onPickMany: replace }),
     }, "Add…");
     const render = () => element.replaceChildren(...values.map((value) => h("span", { class: "chip" }, this.name(type.from, value),
       h("button", { type: "button", class: "plain", "aria-label": `Remove ${this.name(type.from, value)}`, onclick: () => {
@@ -331,9 +331,9 @@ export class Form {
         },
       })));
     };
-    const append = (value) => {
+    const append = (value, { isOpen = true } = {}) => {
       values.push(value);
-      this.opened.add(value);
+      if (isOpen) this.opened.add(value);
       render();
       this.changed();
       items.lastElementChild.querySelector(".fields input, .fields select, .fields button, .fields textarea")?.focus();
@@ -346,8 +346,10 @@ export class Form {
         if (!choice) return;
         const value = blankGrant(choice);
         if (!choice.group) return append(value);
-        // Goes straight to picking which one.
-        this.search(choice.label, { source: "proficiencies" }, (x) => append(Object.assign(value, { proficiency: x.value })), { group: choice.group });
+        // Goes straight to picking which ones.
+        this.search(choice.label, { source: "proficiencies" }, undefined, {
+          group: choice.group, onPickMany: (list) => list.forEach((x) => append({ ...value, proficiency: x.value }, { isOpen: false })),
+        });
       } }, h("option", { value: "" }, `Add a ${type.noun}…`),
       menu.map((x) => h("optgroup", { label: x.label }, x.items.map((y) => h("option", { value: menu.flatMap((z) => z.items).indexOf(y) }, y.label)))))
       : h("button", { type: "button", onclick: () => append(blank(item)) }, `Add ${/^[aeiou]/.test(type.noun) ? "an" : "a"} ${type.noun}`);
@@ -366,9 +368,9 @@ export class Form {
     // Those without a level come with the class or subclass itself.
     const levelOf = (x) => x.level ?? suggested[0];
 
-    const insert = (value) => {
+    const insert = (value, { isOpen = true } = {}) => {
       values.push(value);
-      this.opened.add(value);
+      if (isOpen) this.opened.add(value);
       render();
       this.changed();
     };
@@ -382,7 +384,9 @@ export class Form {
         if (choice.run) return choice.run();
         const value = { ...blankGrant(choice), ...start };
         if (!choice.group) return insert(value);
-        return this.search(choice.label, { source: "proficiencies" }, (x) => insert(Object.assign(value, { proficiency: x.value })), { group: choice.group });
+        return this.search(choice.label, { source: "proficiencies" }, undefined, {
+          group: choice.group, onPickMany: (list) => list.forEach((x) => insert({ ...value, proficiency: x.value }, { isOpen: false })),
+        });
       } }, h("option", { value: "" }, "Add…"), extras.length > 0 && h("optgroup", { label: "Features" }, extras.map(option)),
       groups.map((x) => h("optgroup", { label: x.label }, x.items.map(option))));
       return select;
@@ -401,7 +405,9 @@ export class Form {
       const start = level === suggested[0] && !isClass ? {} : level === 1 ? {} : { level };
       const extras = [
         { label: "New feature…", run: () => this.features.create((id) => insert({ type: "entry", entry: id, ...start })) },
-        { label: "Existing feature or feat…", run: () => this.search("Feature", { source: "entries", kinds: ["feature", "feat"] }, (x) => insert({ type: "entry", entry: x.value, ...start })) },
+        { label: "Existing feature or feat…", run: () => this.search("Feature", { source: "entries", kinds: ["feature", "feat"] }, undefined, {
+          onPickMany: (list) => list.forEach((x) => insert({ type: "entry", entry: x.value, ...start })),
+        }) },
         isClass && { label: "Ability score improvement", run: () => insert(improvement(level)) },
       ].filter(Boolean);
       return row(`Level ${level}`, "", values.filter((x) => !x.classUse && levelOf(x) === level), adder(`Add at level ${level}`, start, { groups: menu, extras }));

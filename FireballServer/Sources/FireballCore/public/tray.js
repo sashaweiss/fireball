@@ -60,21 +60,24 @@ function setOpen(isOpen) {
 // afterwards. Only attacks have `criticalFrom`.
 export function rollTest(label, bonus, { rollMode, criticalFrom } = {}) {
   let mode = rollMode?.mode ?? "normal";
-  let result = rollD20(bonus, { mode });
+  const minimum = rollMode?.minimum ?? 1;
+  let result = rollD20(bonus, { mode, minimum });
   const extra = rollMode?.bonus ? rollDice(rollMode.bonus) : null;
   show((update) => {
-    const { rolls, kept, total } = result;
+    const { rolls, die, kept, total } = result;
+    const raised = kept > die && ` counts as ${kept}`;
     let note = null;
     if (criticalFrom && kept >= criticalFrom) note = { kind: "good", text: "Critical hit!" };
     if (criticalFrom && kept === 1) note = { kind: "bad", text: "Miss" };
-    const keptIndex = rolls.indexOf(kept);
-    const dice = mode === "normal" ? `(${kept})` : [
-      h("span", { class: "sr-only" }, `(${rolls.join(" and ")}, keeping ${kept})`),
+    const keptIndex = rolls.indexOf(die);
+    const dice = mode === "normal" ? [`(${die})`, raised] : [
+      h("span", { class: "sr-only" }, `(${rolls.join(" and ")}, keeping ${die})`),
       h("span", { "aria-hidden": "true" }, rolls.map((x, index) => h("span", { class: index === keptIndex ? "die kept" : "die" }, String(x)))),
+      raised,
     ];
     const setMode = (value) => {
       mode = mode === value ? "normal" : value;
-      result = rollD20(bonus, { mode, rolls });
+      result = rollD20(bonus, { mode, rolls, minimum });
       update(value);
     };
     return {

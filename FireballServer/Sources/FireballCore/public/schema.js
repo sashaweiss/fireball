@@ -84,6 +84,13 @@ const id = field("id", "ID", partID);
 const name = field("name", "Name", text);
 const formulaHint = "Such as 2, 1d6, or prof + mod(str)";
 
+// A limit in the player's own words.
+const onlyWhen = (example, result) => optional("note", "Only when", text, {
+  hint: `The situation in a few words, such as “${example}”. ${result}. Leave empty if it always applies`,
+});
+const reminder = "The sheet shows it as a reminder, and the player decides when it fits";
+const separate = "The sheet rolls it separately, and the player decides when it fits";
+
 // MARK: Actions and choices
 
 const costs = list(() => object(
@@ -106,6 +113,7 @@ const action = [
     field("kind", "Kind", select(options("weapon", "spell")), { initial: "weapon" }),
     field("range", "Range", select(ranges), { initial: "melee" }),
     optional("bonus", "Fixed bonus", formula, { hint: "Instead of the character's own" }),
+    optional("count", "How many attacks", formula, { hint: "Leave empty for one" }),
   )),
   optional("save", "Saving throw", object(
     field("ability", "Ability", select(abilities), { initial: "dex" }),
@@ -224,14 +232,36 @@ export const grant = union("type", {
       field("mode", "Mode", select(options("advantage", "disadvantage")), { initial: "advantage" }),
       field("on", "On", roll),
       optional("ability", "Only attacks with", select(abilities)),
-      optional("note", "When", text, { hint: "Leave empty for always. If set, the sheet only shows a reminder" }),
+      onlyWhen("against being frightened", reminder),
     ],
   },
   rollBonus: {
     label: "Extra dice on a d20 roll",
     fields: [
       field("on", "On", roll), field("amount", "Amount", formula, { hint: "Such as 1d4" }),
-      optional("note", "When", text, { hint: "Leave empty for always" }),
+      onlyWhen("against spells", reminder),
+    ],
+  },
+  rollMinimum: {
+    label: "Low d20 rolls count as more",
+    fields: [
+      field("on", "On", roll), field("minimum", "Lowest it can count as", integer, { initial: 10 }),
+      field("needsProficiency", "Only with proficiency", flag), onlyWhen("to tell if someone is lying", reminder),
+    ],
+  },
+  spellBonus: {
+    label: "Better spells, such as extra damage",
+    fields: [
+      field("spells", "Only these spells", entries("spell"), { hint: "Leave empty for any" }),
+      optional("damage", "Extra damage", formula, { hint: "Such as mod(cha). It goes on each damage roll" }),
+      optional("range", "New range", text, { hint: "Such as 300 feet" }),
+      optional("note", "Note", text, {
+        hint: "With extra damage, when it applies, such as “to one damage roll”, and it's rolled separately. Without, anything else the spell does",
+      }),
+      field("isCantripOnly", "Only cantrips", flag),
+      field("isClassOnly", "Only spells from the class that gives this", flag),
+      field("schools", "Only from schools", checks(schools), { hint: "Leave empty for any" }),
+      field("damageTypes", "Only for damage of type", checks(damageTypes), { hint: "Leave empty for any" }),
     ],
   },
   hitDamage: {
@@ -242,7 +272,7 @@ export const grant = union("type", {
       optional("range", "Only for", select(ranges)),
       optional("ability", "Only attacks with", select(abilities)),
       field("includesUnarmed", "Unarmed Strikes too", flag),
-      optional("note", "When", text, { hint: "Leave empty for always" }),
+      onlyWhen("once per turn", separate),
     ],
   },
   unarmedStrike: {
@@ -328,7 +358,7 @@ export const grant = union("type", {
 // The grants to pick from, sorted by what they're for. `group` is one kind of
 // proficiency.
 const menu = [
-  ["Numbers and rolls", "modifier", "rollMode", "rollBonus"],
+  ["Numbers and rolls", "modifier", "rollMode", "rollBonus", "rollMinimum"],
   ["Proficiencies and languages",
     { type: "proficiency", group: "skill", label: "Skill proficiency" }, { type: "proficiency", group: "tool", label: "Tool proficiency" },
     { type: "proficiency", group: "language", label: "Language" },
@@ -336,7 +366,7 @@ const menu = [
     { type: "proficiency", group: "savingThrow", label: "Saving throw proficiency" },
     { type: "choice", from: "proficiencies", label: "Player's choice of skills, tools, or languages" }, "expertise"],
   ["Things to do", "action", "resource", "effect"],
-  ["Spells", "spell", { type: "choice", from: "entries", kind: "spell", label: "Player's choice of spells" }, "spellList"],
+  ["Spells", "spell", { type: "choice", from: "entries", kind: "spell", label: "Player's choice of spells" }, "spellList", "spellBonus"],
   ["Attacks", "hitDamage", "unarmedStrike", "weaponAbility"],
   ["Defenses", "resistance", "immunity", "conditionImmunity"],
   ["Features and choices", "choice", "entry", "abilityIncrease"],
@@ -576,6 +606,12 @@ export function title(value, type, names) {
       case "conditionImmunity": return value.condition && `Immunity to ${value.condition}`;
       case "rollMode": return value.on && join(capitalize(value.mode), "on", names(value.on), value.note && `(${value.note})`);
       case "rollBonus": return value.on && join(`+${value.amount ?? ""}`, "on", names(value.on), value.note && `(${value.note})`);
+      case "rollMinimum": return value.on && join(names(value.on), "rolls count as at least", value.minimum, value.note && `(${value.note})`);
+      case "spellBonus": {
+        const which = value.spells?.length ? value.spells.map((x) => names(x)).join(", ") : value.isCantripOnly ? "Cantrips" : "Spells";
+        const what = [value.damage && `+${value.damage} damage`, value.range, value.note].filter(Boolean).join(", ");
+        return what && `${which}: ${what}`;
+      }
       case "hitDamage": return value.amount && join("Hits deal", value.amount, "extra", value.damageType, "damage");
       case "unarmedStrike": return value.damage && `Unarmed Strikes deal ${value.damage}`;
       case "spell": return value.spell && `Cast ${names(value.spell)}`;

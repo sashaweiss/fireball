@@ -48,7 +48,9 @@ enum Grant: Codable, Equatable, Sendable {
     case conditionImmunity(StatusCondition)
     case rollMode(RollModeGrant)
     case rollBonus(RollBonus)
+    case rollMinimum(RollMinimum)
     case hitDamage(HitDamage)
+    case spellBonus(SpellBonus)
     case unarmedStrike(UnarmedStrike)
     case weaponAbility(WeaponAbility)
     case resource(Resource)
@@ -71,7 +73,9 @@ enum Grant: Codable, Equatable, Sendable {
         case conditionImmunity
         case rollMode
         case rollBonus
+        case rollMinimum
         case hitDamage
+        case spellBonus
         case unarmedStrike
         case weaponAbility
         case resource
@@ -100,7 +104,15 @@ enum Grant: Codable, Equatable, Sendable {
                 debugDescription: "too many nested choices",
             ))
         }
-        switch try container.decode(Kind.self, forKey: .type) {
+        let type = try container.decode(String.self, forKey: .type)
+        guard let kind = Kind(rawValue: type) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .type,
+                in: container,
+                debugDescription: "unknown type '\(type)'. It might need a newer version of Fireball",
+            )
+        }
+        switch kind {
         case .modifier:
             self = .modifier(try Modifier(from: decoder))
         case .abilityIncrease:
@@ -123,6 +135,10 @@ enum Grant: Codable, Equatable, Sendable {
             self = .rollMode(try RollModeGrant(from: decoder))
         case .rollBonus:
             self = .rollBonus(try RollBonus(from: decoder))
+        case .rollMinimum:
+            self = .rollMinimum(try RollMinimum(from: decoder))
+        case .spellBonus:
+            self = .spellBonus(try SpellBonus(from: decoder))
         case .hitDamage:
             self = .hitDamage(try HitDamage(from: decoder))
         case .unarmedStrike:
@@ -176,6 +192,12 @@ enum Grant: Codable, Equatable, Sendable {
             try rollMode.encode(to: encoder)
         case .rollBonus(let bonus):
             try container.encode(Kind.rollBonus, forKey: .type)
+            try bonus.encode(to: encoder)
+        case .rollMinimum(let minimum):
+            try container.encode(Kind.rollMinimum, forKey: .type)
+            try minimum.encode(to: encoder)
+        case .spellBonus(let bonus):
+            try container.encode(Kind.spellBonus, forKey: .type)
             try bonus.encode(to: encoder)
         case .hitDamage(let damage):
             try container.encode(Kind.hitDamage, forKey: .type)
@@ -276,6 +298,54 @@ struct RollBonus: Codable, Equatable, Sendable {
     var amount: Formula
     /// When it applies, as for `RollModeGrant`.
     var note: String?
+}
+
+/// Counts a low d20 as a higher one, as Reliable Talent does.
+struct RollMinimum: Codable, Equatable, Sendable {
+    var on: D20Test
+    var minimum: Int
+    /// Only for rolls that add the character's proficiency bonus.
+    var needsProficiency: Bool
+    /// When it applies, as for `RollModeGrant`.
+    var note: String?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        on = try container.decode(D20Test.self, forKey: .on)
+        minimum = try container.decode(Int.self, forKey: .minimum)
+        needsProficiency = try container.decodeFlag(.needsProficiency)
+        note = try container.decodeIfPresent(String.self, forKey: .note)
+    }
+}
+
+/// Improves some of the character's spells, as Agonizing Blast does.
+struct SpellBonus: Codable, Equatable, Sendable {
+    /// Empty for any.
+    var spells: [EntryID]
+    var schools: [Spell.School]
+    /// Only for damage of these types. Empty for any.
+    var damageTypes: [DamageType]
+    var isCantripOnly: Bool
+    /// Only for spells from the class that gives this.
+    var isClassOnly: Bool
+    /// Added to each damage roll, or if there's a note, rolled separately.
+    var damage: Formula?
+    /// Replaces the spell's own.
+    var range: String?
+    /// When the damage applies, or what else the spell does.
+    var note: String?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        spells = try container.decodeList(.spells)
+        schools = try container.decodeList(.schools)
+        damageTypes = try container.decodeList(.damageTypes)
+        isCantripOnly = try container.decodeFlag(.isCantripOnly)
+        isClassOnly = try container.decodeFlag(.isClassOnly)
+        damage = try container.decodeIfPresent(Formula.self, forKey: .damage)
+        range = try container.decodeIfPresent(String.self, forKey: .range)
+        note = try container.decodeIfPresent(String.self, forKey: .note)
+    }
 }
 
 /// More damage when a weapon attack hits. If a weapon grants it, it's only for
@@ -490,6 +560,8 @@ struct Action: Codable, Equatable, Sendable {
         var range: AttackRange
         /// Replaces the character's own bonus, for items with a fixed one.
         var bonus: Formula?
+        /// How many attacks to make, such as Eldritch Blast's beams. Nil for 1.
+        var count: Formula?
     }
 
     struct Save: Codable, Equatable, Sendable {

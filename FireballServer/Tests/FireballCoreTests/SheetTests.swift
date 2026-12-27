@@ -316,4 +316,63 @@ struct SheetTests {
         #expect(abilityModifier(score: 9) == -1 && abilityModifier(score: 1) == -5)
         #expect([1, 4, 5, 8, 9, 20].map { proficiencyBonus(level: $0) } == [2, 2, 3, 3, 4, 6])
     }
+
+    // MARK: - Features that change rolls and spells
+
+    private func character(_ classID: String, level: Int, answers: [String: [String]]) throws -> Sheet {
+        var character = try exampleFighter()
+        character.classes = [PlayerCharacter.ClassLevel(id: id(classID), level: level)]
+        character.baseAbilities[.cha] = 16
+        character.inventory = []
+        character.answers = try Dictionary(uniqueKeysWithValues: answers.map {
+            (try ChoiceKey(string: $0.key), $0.value)
+        })
+        return Sheet.derive(character: character, content: content)
+    }
+
+    @Test
+    func reliableTalentNeedsProficiency() throws {
+        let answers = ["srd:class/rogue#skills": ["skill.stealth", "skill.athletics"]]
+        let low = try character("srd:class/rogue", level: 10, answers: answers)
+        #expect(low.skills.allSatisfy { $0.mode.minimum == nil })
+        let sheet = try character("srd:class/rogue", level: 11, answers: answers)
+        #expect(sheet.skills.allSatisfy { $0.mode.minimum == ($0.isProficient ? 10 : nil) })
+        #expect(sheet.skills.contains { $0.isProficient })
+        #expect(sheet.abilities.allSatisfy { $0.checkMode.minimum == nil && $0.saveMode.minimum == nil })
+    }
+
+    @Test
+    func expertiseOnlyOffersProficiencies() throws {
+        let sheet = try character("srd:class/rogue", level: 1, answers: [
+            "srd:class/rogue#skills": ["skill.stealth", "skill.athletics"],
+            "srd:feature/rogue-expertise#skills": ["skill.stealth", "skill.arcana"],
+        ])
+        let choice = try #require(sheet.choices.first { $0.name == "Expertise" })
+        let proficient = Set(sheet.skills.filter { $0.isProficient }.map { "skill.\($0.id.rawValue)" })
+        #expect(Set(choice.options.map { $0.value }) == proficient.union(["tool.Thieves’ Tools"]))
+        #expect(choice.answer == ["skill.stealth"] && choice.unusedPicks == ["skill.arcana"])
+        #expect(sheet.warnings.contains { $0.contains("Expertise in Arcana needs proficiency") })
+    }
+
+    @Test
+    func invocationsImproveEldritchBlast() throws {
+        let sheet = try character("srd:class/warlock", level: 5, answers: [
+            "srd:feature/pact-magic#cantrips": ["srd:spell/eldritch-blast", "srd:spell/chill-touch"],
+            "srd:feature/eldritch-invocations#picks": [
+                "srd:feature/agonizing-blast",
+                "srd:feature/eldritch-spear",
+                "srd:feature/repelling-blast",
+            ],
+        ])
+        let blast = try #require(sheet.spells.first { $0.name == "Eldritch Blast" })
+        let action = blast.castings[0].actions[0]
+        #expect(action.damage[0].amount.string == "1d10 + 3" && action.attackCount == 2)
+        #expect(blast.details.range == "300 feet")
+        #expect(blast.notes.map { $0.source.name } == ["Repelling Blast"])
+        let touch = try #require(sheet.spells.first { $0.name == "Chill Touch" })
+        #expect(!touch.castings[0].actions[0].damage[0].amount.string.contains("+"))
+        #expect(touch.notes.isEmpty)
+        let feature = try #require(sheet.features.first { $0.name == "Agonizing Blast" })
+        #expect(feature.level == 2 && feature.characterClass == id("srd:class/warlock"))
+    }
 }

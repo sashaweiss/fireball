@@ -32,6 +32,8 @@ struct Sheet: Encodable, Sendable {
         var mode: RollModeGrant.Mode?
         /// Added to the roll, for bonuses that are dice.
         var bonus: Amount?
+        /// What lower results on the d20 count as.
+        var minimum: Int?
         var notes: [String] = []
     }
 
@@ -130,8 +132,11 @@ struct Sheet: Encodable, Sendable {
         let costs: [Cost]
         let toHit: Value?
         let mode: RollMode
+        /// Nil if it's not an attack.
+        let attackCount: Int?
         let save: Save?
         let damage: [Damage]
+        let extraDamage: [ExtraDamage]
         let healing: Healing?
         let roll: Amount?
         let effect: PartReference?
@@ -164,10 +169,17 @@ struct Sheet: Encodable, Sendable {
             let isAvailable: Bool
         }
 
+        struct Note: Encodable, Sendable {
+            let source: Reference
+            let text: String
+        }
+
         let id: EntryID
         let name: String
         let source: String
-        let details: FireballCore.Spell
+        var details: FireballCore.Spell
+        /// What the character's features add to it.
+        var notes: [Note] = []
         var castings: [Casting]
     }
 
@@ -211,6 +223,9 @@ struct Sheet: Encodable, Sendable {
         let text: String
         /// What it came from, such as the class.
         let source: String
+        let characterClass: EntryID?
+        /// The level that gave it, in its class if it has one.
+        let level: Int
         let isFullyAutomated: Bool
     }
 
@@ -245,6 +260,8 @@ struct Sheet: Encodable, Sendable {
         let source: Reference
         /// The class that led to it, if any.
         let characterClass: EntryID?
+        /// The level that gave it, in its class if it has one.
+        let level: Int
         let count: Int
         /// How often one option can be picked.
         let maximumEach: Int

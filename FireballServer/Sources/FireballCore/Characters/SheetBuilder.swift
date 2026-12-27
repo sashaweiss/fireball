@@ -96,7 +96,11 @@ struct SheetBuilder {
 
     /// For building it again with what this found.
     var preliminaries: Preliminaries {
-        Preliminaries(abilityModifiers: modifiers, spellTags: active.spellTags)
+        Preliminaries(
+            abilityModifiers: modifiers,
+            spellTags: active.spellTags,
+            proficiencies: proficiencies,
+        )
     }
 
     private mutating func checkMulticlassing() {
@@ -328,10 +332,12 @@ struct SheetBuilder {
         _ tests: [D20Test],
         ability: Ability? = nil,
         disadvantages: [String] = [],
+        isProficient: Bool = false,
     ) -> Sheet.RollMode {
         var modes: Set<RollModeGrant.Mode> = disadvantages.isEmpty ? [] : [.disadvantage]
         var notes = disadvantages
         var total = Amount()
+        var minimum: Int?
         func addNote(_ text: String, when note: String?, owner: ActiveEntry) {
             notes.append("\([text, note].compactMap { $0 }.joined(separator: " ")) (\(owner.entry.name))")
         }
@@ -345,6 +351,11 @@ struct SheetBuilder {
                 let amount = bonus.amount.evaluate(context: context(owner: owner))
                 if bonus.note == nil { total = total + amount }
                 addNote("Add \(amount.string)", when: bonus.note, owner: owner)
+            case .rollMinimum(let roll) where tests.contains(roll.on)
+                && (isProficient || !roll.needsProficiency):
+                if roll.note == nil { minimum = max(minimum ?? 0, roll.minimum) }
+                let text = "A d20 below \(roll.minimum) counts as \(roll.minimum)"
+                addNote(text, when: roll.note, owner: owner)
             default:
                 continue
             }
@@ -353,6 +364,7 @@ struct SheetBuilder {
             // Having both cancels out, however many there are.
             mode: modes.count == 1 ? modes.first : nil,
             bonus: total == Amount() ? nil : total,
+            minimum: minimum,
             notes: notes,
         )
     }
@@ -421,6 +433,7 @@ struct SheetBuilder {
             saveMode: rollMode(
                 [.savingThrow(ability), .savingThrow(nil)],
                 disadvantages: armorDisadvantages(ability: ability),
+                isProficient: isProficient,
             ),
             isSaveProficient: isProficient,
         )
@@ -448,6 +461,7 @@ struct SheetBuilder {
                     ability: skill.ability,
                     isStealth: skill == .stealth,
                 ),
+                isProficient: isProficient,
             ),
             isProficient: isProficient,
             isExpert: isExpert,
@@ -545,6 +559,8 @@ struct SheetBuilder {
                     name: active.entry.name,
                     text: active.entry.text,
                     source: active.source,
+                    characterClass: active.characterClass,
+                    level: active.gainedAt,
                     isFullyAutomated: active.entry.isFullyAutomated,
                 )
             case .characterClass, .subclass, .race, .subrace, .background, .weapon, .armor, .gear,
@@ -960,6 +976,14 @@ struct SheetBuilder {
                 + extra * (perExtra?.evaluate(context: context) ?? Amount())
         }
         let costs = costs(action.costs, owner: owner, context: context)
+        var damage = action.damage.map {
+            Sheet.Damage(
+                amount: total($0.amount, perExtra: $0.perExtra),
+                type: $0.type,
+                perExtra: $0.perExtra?.evaluate(context: context),
+            )
+        }
+        let extraDamage = addSpellDamage(to: &damage, spell: owner)
         return Sheet.Action(
             id: PartReference(entry: owner.entry.id, part: action.id),
             name: action.name,
@@ -971,6 +995,9 @@ struct SheetBuilder {
                 return toHit(attack: $0, context: context)
             },
             mode: action.attack == nil ? Sheet.RollMode() : rollMode([.attack]),
+            attackCount: action.attack.map {
+                max(1, $0.count?.evaluate(context: context).bonus ?? 1)
+            },
             save: action.save.map {
                 Sheet.Action.Save(
                     ability: $0.ability,
@@ -978,13 +1005,8 @@ struct SheetBuilder {
                     isHalfOnSuccess: $0.isHalfOnSuccess,
                 )
             },
-            damage: action.damage.map {
-                Sheet.Damage(
-                    amount: total($0.amount, perExtra: $0.perExtra),
-                    type: $0.type,
-                    perExtra: $0.perExtra?.evaluate(context: context),
-                )
-            },
+            damage: damage,
+            extraDamage: extraDamage,
             healing: action.healing.map {
                 Sheet.Action.Healing(
                     amount: total($0.amount, perExtra: $0.perExtra),
@@ -1154,7 +1176,83 @@ struct SheetBuilder {
                 ))
             }
         }
+        for index in spells.indices { applyBonuses(to: &spells[index]) }
         return spells.sorted { ($0.details.level, $0.name) < ($1.details.level, $1.name) }
+    }
+
+    /// The bonuses for a spell, whatever damage it does.
+    private func spellBonuses(
+        id: EntryID,
+        details: Spell,
+        characterClass: EntryID?,
+    ) -> [(bonus: SpellBonus, owner: ActiveEntry)] {
+        active.grants.compactMap { grant, owner in
+            guard
+                case .spellBonus(let bonus) = grant,
+                bonus.spells.isEmpty || bonus.spells.contains(id),
+                bonus.schools.isEmpty || bonus.schools.contains(details.school),
+                !bonus.isCantripOnly || details.level == 0,
+                !bonus.isClassOnly
+                || characterClass != nil && characterClass == owner.characterClass
+            else { return nil }
+            return (bonus, owner)
+        }
+    }
+
+    /// Adds plain amounts to the damage they're for, and returns the others.
+    private func addSpellDamage(
+        to damage: inout [Sheet.Damage],
+        spell: ActiveEntry,
+    ) -> [Sheet.ExtraDamage] {
+        guard case .spell(let details) = spell.entry.details else { return [] }
+        var separate: [Sheet.ExtraDamage] = []
+        let bonuses = spellBonuses(
+            id: spell.entry.id,
+            details: details,
+            characterClass: spell.characterClass,
+        )
+        for (bonus, owner) in bonuses {
+            guard
+                let formula = bonus.damage,
+                let index = damage.firstIndex(where: { damage in
+                    bonus.damageTypes.isEmpty
+                        || damage.type.map { bonus.damageTypes.contains($0) } ?? false
+                })
+            else { continue }
+            let amount = formula.evaluate(context: context(owner: owner))
+            let old = damage[index]
+            if bonus.note == nil, amount.dice.isEmpty {
+                damage[index] = Sheet.Damage(
+                    amount: old.amount + amount,
+                    type: old.type,
+                    perExtra: old.perExtra,
+                )
+            } else {
+                separate.append(Sheet.ExtraDamage(
+                    name: owner.entry.name,
+                    damage: Sheet.Damage(amount: amount, type: old.type, perExtra: nil),
+                    note: bonus.note,
+                ))
+            }
+        }
+        return separate
+    }
+
+    private func applyBonuses(to spell: inout Sheet.Spell) {
+        let characterClass = active.entries.first { $0.entry.id == spell.id }?.characterClass
+        let bonuses = spellBonuses(
+            id: spell.id,
+            details: spell.details,
+            characterClass: characterClass,
+        )
+        for (bonus, owner) in bonuses {
+            if let range = bonus.range { spell.details.range = range }
+            guard bonus.damage == nil, let note = bonus.note else { continue }
+            spell.notes.append(Sheet.Spell.Note(
+                source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
+                text: note,
+            ))
+        }
     }
 
     private func canCastRituals(characterClass id: EntryID?) -> Bool {

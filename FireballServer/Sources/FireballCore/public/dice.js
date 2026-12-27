@@ -43,10 +43,12 @@ export function rollDice(text, { critical = false, random = randomRoll } = {}) {
 }
 
 // Rolls a d20. `mode` is "normal", "advantage", or "disadvantage". With `rolls`
-// from before, only rolls a second one if the mode needs it.
-export function rollD20(bonus, { mode = "normal", rolls: earlier = [], random = randomRoll } = {}) {
+// from before, only rolls a second one if the mode needs it. Lower results
+// than `minimum` count as it.
+export function rollD20(bonus, { mode = "normal", rolls: earlier = [], minimum = 1, random = randomRoll } = {}) {
   const rolls = [...earlier];
   while (rolls.length < (mode === "normal" ? 1 : 2)) rolls.push(random(20));
-  const kept = { normal: rolls[0], advantage: Math.max(...rolls), disadvantage: Math.min(...rolls) }[mode];
-  return { rolls, kept, bonus, total: kept + bonus };
+  const die = { normal: rolls[0], advantage: Math.max(...rolls), disadvantage: Math.min(...rolls) }[mode];
+  const kept = Math.max(die, minimum);
+  return { rolls, die, kept, bonus, total: kept + bonus };
 }

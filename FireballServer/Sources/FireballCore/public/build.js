@@ -196,19 +196,39 @@ export async function buildPage(id) {
   function choices() {
     const all = sheet.choices.filter((x) => x.count > 0 && !x.increase);
     const unplaced = sheet.choices.some((x) => x.increase && !x.answer.length);
+    // Picks already show with their choice, and what asks for a choice does too.
+    const shown = new Set(all.flatMap((x) => [x.source.id, ...x.answer]));
+    const features = sheet.features.filter((x) => !shown.has(x.id));
+    const group = (id, name) => {
+      const isHere = (x) => (x.characterClass ?? "") === id;
+      const items = [...features.filter((x) => isHere(x)).map((x) => ({ level: x.level, feature: x })), ...all.filter((x) => isHere(x)).map((x) => ({ level: x.level, choice: x }))];
+      return { id, name, items, levels: [...new Set(items.map((x) => x.level))].sort((a, b) => a - b) };
+    };
     const groups = [
-      { name: "Race, background, and more", items: all.filter((x) => !x.characterClass) },
-      ...character.classes.map((x) => ({ name: catalog.name(x.id), items: all.filter((y) => y.characterClass === x.id) })),
+      group("", "Race, background, and more"), ...character.classes.map((x) => group(x.id, catalog.name(x.id))),
     ].filter((x) => x.items.length);
-    const left = (items) => items.filter((x) => !isDone(x)).length;
-    return h("section", { class: "panel", id: "choices", "aria-label": "Choices" }, h("h2", {}, "Choices"),
-      !all.length && h("p", { class: "muted" }, "None yet. Choose a class, race, and background first."),
+    const left = (items) => items.filter((x) => x.choice && !isDone(x.choice)).length;
+    const status = (items) => (left(items) ? h("span", { class: "left" }, `${left(items)} left`)
+      : items.some((x) => x.choice) && h("span", { class: "muted" }, "✓ All made"));
+    return h("section", { class: "panel", id: "choices", "aria-label": "Features and choices" }, h("h2", {}, "Features and choices"),
+      !groups.length && h("p", { class: "muted" }, "None yet. Choose a class, race, and background first."),
       unplaced && h("p", {}, "Pick where your race's increases go, in Ability scores."),
-      groups.map(({ name, items }) => [
-        h("h3", { class: "choice-group" }, name, h("span", { class: left(items) ? "left" : "muted" }, left(items) ? `${left(items)} left` : "✓ All made")),
-        items.map((x) => choice(x)),
-      ]));
+      groups.map(({ id: key, name, items, levels }) => h("details", {
+        class: "choice-group", "data-key": `group ${key}`, open: openChoices.get(`group ${key}`) ?? true,
+        ontoggle: (event) => openChoices.set(`group ${key}`, event.target.open),
+      },
+      h("summary", {}, h("h3", {}, name), status(items)),
+      levels.map((level) => [
+        (key || levels.length > 1) && h("h4", {}, `Level ${level}`),
+        items.filter((x) => x.level === level).map((x) => (x.choice ? choice(x.choice) : featureRow(x.feature, name))),
+      ]))));
   }
+
+  const featureRow = (feature, groupName) => h("div", { class: "feature-row" },
+    h("button", { type: "button", class: "link", onclick: () => openEntry(feature.id) }, feature.name),
+    feature.source !== groupName && feature.source !== character.name && h("span", { class: "muted small" }, feature.source));
+
+  const isFeature = (id) => sheet.features.some((x) => x.id === id);
 
   function choice(item) {
     const answer = (update) => change("answer", () => {
@@ -226,6 +246,7 @@ export async function buildPage(id) {
       ontoggle: (event) => openChoices.set(item.id, event.target.open),
     },
       h("summary", {}, h("span", {}, item.name, detail && h("span", { class: "choice-detail" }, detail)), h("span", { class: "muted small" }, progress)),
+      isFeature(item.source.id) && h("p", {}, h("button", { type: "button", class: "link small", onclick: () => openEntry(item.source.id) }, `About ${item.source.name}`)),
       control,
       hasOldPicks(item) && h("button", {
         type: "button", "data-key": `old ${item.id}`, "aria-label": `Remove picks that no longer fit ${item.name}`, onclick: () => answer((picked) => picked),
@@ -237,19 +258,19 @@ export async function buildPage(id) {
       type: "button", class: "plain", "aria-label": `Clear ${item.name}`, "data-key": `clear ${item.id}`,
       "data-next": `${item.id} ${item.answer[0]}`, onclick: () => answer(() => []),
     }, "Clear");
-    return element(h("div", { class: "checks" }, item.options.map(({ value, name, alsoFrom }) => {
+    return element(h("div", { class: item.options.some((x) => x.alsoFrom) ? "checks noted" : "checks" }, item.options.map(({ value, name, alsoFrom }) => {
       const isPicked = item.answer.includes(value);
       return h("span", {}, h("label", {}, h("input", {
         type: item.count === 1 ? "radio" : "checkbox", name: item.id, checked: isPicked, "data-key": `${item.id} ${value}`,
         disabled: !isPicked && item.count > 1 && item.answer.length >= item.count,
         onchange: () => answer((picked) => (item.count === 1 ? [value] : isPicked ? picked.filter((x) => x !== value) : [...picked, value])),
-      }), name), also(alsoFrom, isPicked), info(value));
+      }), name), info(value), also(alsoFrom, isPicked));
     }), clear));
   }
 
   // Says that the character already has an option.
   const also = (source, isPicked) => source && h("span", { class: isPicked ? "also small picked" : "also muted small" },
-    isPicked ? `also from ${source}` : `have it from ${source}`);
+    isPicked ? `also from ${source}` : `You have it from ${source}`);
 
   // For picking the same thing several times.
   function counters(item, answer) {
@@ -270,10 +291,14 @@ export async function buildPage(id) {
 
   function searchable(item, answer) {
     const entries = new Map(catalog.entries.map((x) => [x.id, x]));
-    const free = item.options.filter((x) => !item.answer.includes(x.value))
-      .map((x) => ({
-        ...x, note: [x.alsoFrom && `✓ Have it from ${x.alsoFrom}`, entries.has(x.value) && describe(entries.get(x.value))].filter(Boolean).join(" · "),
-      }));
+    const choices = item.options.map((x) => {
+      const known = entries.get(x.value);
+      return { value: x.value, name: x.name, from: x.alsoFrom, note: known && describe(known), about: known?.id };
+    });
+    const isSingle = item.count === 1;
+    const choose = () => pick(item.name, isSingle ? { choices, onPick: (x) => answer(() => [x.value]) } : {
+      choices, picked: item.answer, most: item.count, onPickMany: (list) => answer(() => list.map((x) => x.value)),
+    });
     return h("div", { class: "row" },
       item.answer.map((value) => {
         const { name, alsoFrom } = item.options.find((x) => x.value === value);
@@ -281,10 +306,9 @@ export async function buildPage(id) {
           h("button", { type: "button", class: "plain", "aria-label": `Remove ${name}`, "data-key": `remove ${item.id} ${value}`, "data-next": `add ${item.id}`,
             onclick: () => answer((picked) => picked.filter((x) => x !== value)) }, "✕"));
       }),
-      item.answer.length < item.count && h("button", {
-        type: "button", "data-key": `add ${item.id}`, "aria-label": `Add to ${item.name}`,
-        onclick: () => pick(item.name, { choices: free, onPick: (x) => answer((picked) => [...picked, x.value]) }),
-      }, "Add…"));
+      h("button", {
+        type: "button", "data-key": `add ${item.id}`, "aria-label": `${item.answer.length ? "Change" : "Choose"} ${item.name}`, onclick: choose,
+      }, item.answer.length ? "Change…" : "Choose…"));
   }
 
   // MARK: Languages and adjustments
@@ -306,7 +330,7 @@ export async function buildPage(id) {
           type: "button", "data-key": "add-language", "aria-label": "Add a language",
           onclick: () => pick("Language", {
             from: { source: "languages" }, choices: options,
-            onPick: (x) => setGrants((grants) => [...grants, { type: "proficiency", proficiency: x.value }]),
+            onPickMany: (list) => setGrants((grants) => [...grants, ...list.map((x) => ({ type: "proficiency", proficiency: x.value }))]),
           }),
         }, "Add…")));
   }

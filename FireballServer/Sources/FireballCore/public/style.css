@@ -512,14 +512,20 @@ button.info { color: var(--muted); }
 .panel .scores li { display: flex; flex-direction: column; gap: var(--space-1); padding: 0; border: 0; }
 .scores input { width: 100%; max-width: 104px; }
 
-.choice-group { display: flex; align-items: baseline; justify-content: space-between; margin-top: var(--space-4); }
-.choice-group .muted, .choice-group .left { font: 400 var(--size-small) var(--sans); }
+.choice-group { padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.choice-group > summary h3 { margin: 0; }
+.choice-group > summary > span { margin-left: auto; font-size: var(--size-small); }
 .choice-group .left { color: var(--accent); font-weight: 600; }
+.choice-group h4 { margin: var(--space-3) 0 var(--space-1); color: var(--muted); font-size: var(--size-small); }
+.feature-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: 6px 0; border-top: 1px solid var(--hairline); }
 .choice { padding: var(--space-1) 0; border-top: 1px solid var(--hairline); }
 .choice[open] { padding-bottom: var(--space-3); }
 .choice-detail { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); font-size: var(--size-small); font-weight: 400; }
 .choice.unmade summary .muted { color: var(--accent); font-weight: 600; }
 .also.picked { color: var(--bad); }
+.checks.noted { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-items: start; }
+.checks.noted > span { flex-wrap: wrap; row-gap: 0; }
+.checks.noted .also { flex-basis: 100%; padding-left: 22px; }
 .choice p { margin-bottom: 6px; }
 .big { font: 700 24px/1.2 var(--serif); }
 
@@ -539,19 +545,38 @@ button.info { color: var(--muted); }
 
 .results { max-height: 50vh; overflow-y: auto; }
 
-.results button {
+.results li { display: flex; align-items: center; gap: var(--space-1); }
+
+.results .result {
   display: flex;
+  flex: 1;
   gap: var(--space-3);
   align-items: baseline;
-  width: 100%;
-  padding: 5px var(--space-2);
+  min-width: 0;
+  padding: 6px var(--space-2);
   border-color: transparent;
   text-align: left;
 }
 
-.results .muted { text-align: right; }
-.results button:hover, .results button:focus-visible { background: var(--soft); }
+.result .grow { flex: 1 1 55%; }
+.result .muted { flex: 0 1 auto; max-width: 45%; text-align: right; }
+.result .have { display: block; color: var(--good); }
+.result:hover:not(:disabled), .result:focus-visible { background: var(--soft); }
 .results button:focus-visible { outline-offset: -2px; }
+.results .info { flex: none; width: 32px; height: 32px; }
+
+.tick {
+  flex: none;
+  align-self: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--field-border);
+  border-radius: 4px;
+  font: 700 13px/16px var(--sans);
+  text-align: center;
+}
+
+[aria-checked="true"] > .tick { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .dialog-body > input[type="search"] { width: 100%; }
 
 .fields {

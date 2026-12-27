@@ -37,6 +37,13 @@ test("advantage and disadvantage", () => {
   assert.equal(rollD20(5, { random: fixed(20) }).kept, 20);
 });
 
+test("low rolls can count as more", () => {
+  const roll = (mode, ...rolls) => rollD20(3, { mode, minimum: 10, random: fixed(...rolls) });
+  assert.deepEqual([roll("normal", 4).die, roll("normal", 4).total], [4, 13]);
+  assert.equal(roll("normal", 15).total, 18);
+  assert.equal(roll("disadvantage", 15, 2).total, 13);
+});
+
 test("changing the mode keeps the same dice", () => {
   const random = fixed(12, 5);
   const first = rollD20(2, { random });

@@ -202,6 +202,13 @@ struct ContentValidator {
                 break
             case .rollBonus(let bonus):
                 check(formula: bonus.amount, use: .roll, entry: entry, path: "\(path).amount")
+            case .rollMinimum(let minimum):
+                check(minimum.minimum, 2...20, path: "\(path).minimum")
+            case .spellBonus(let bonus):
+                for (index, spell) in bonus.spells.enumerated() {
+                    check(reference: spell, kind: .spell, path: "\(path).spells[\(index)]")
+                }
+                check(formula: bonus.damage, use: .roll, entry: entry, path: "\(path).damage")
             case .hitDamage(let damage):
                 check(formula: damage.amount, use: .roll, entry: entry, path: "\(path).amount")
             case .unarmedStrike(let strike):
@@ -296,6 +303,12 @@ struct ContentValidator {
             use: .number,
             entry: entry,
             path: "\(path).attack.bonus",
+        )
+        check(
+            formula: action.attack?.count,
+            use: .number,
+            entry: entry,
+            path: "\(path).attack.count",
         )
         check(formula: action.save?.dc, use: .numberWithDC, entry: entry, path: "\(path).save.dc")
         for (index, damage) in action.damage.enumerated() {
