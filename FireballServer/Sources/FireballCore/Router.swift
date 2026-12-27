@@ -20,6 +20,7 @@ let uiFiles: [String: Data] = [
     "picker.js": Data(PackageResources.picker_js),
     "schema.js": Data(PackageResources.schema_js),
     "sheet.js": Data(PackageResources.sheet_js),
+    "theme.js": Data(PackageResources.theme_js),
     "tray.js": Data(PackageResources.tray_js),
     "favicon.svg": Data(PackageResources.favicon_svg),
 ]

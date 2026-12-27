@@ -9,12 +9,20 @@
 <title>Fireball</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
 </head>
 <body>
 <nav class="topbar">
   <a class="wordmark" href="/">Fireball</a>
   <a href="/">Characters</a>
   <a href="/content">Content</a>
+  <label class="theme">Theme
+    <select id="theme" autocomplete="off">
+      <option value="">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
 </nav>
 <main></main>
 <script type="module" src="/app.js"></script>
