@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1
+
+### Characters
+
+- Infuse items as an Artificer: choose "Infuse an item" under Inventory. The item becomes a magic one that you can equip, attune to, or give to someone else, and it turns back when the infusion ends.
+- The sheet shows how many items you have infused, and how many you can.
+- Replicate Magic Item has a list of items to choose from.
+- Under Features, what you pick for a feature is now inside it, such as infusions in Infuse Item and invocations in Eldritch Invocations.
+- The Long Rest window reminds you when something recharges at dawn instead.
+
+### Content
+
+- Homebrew features can be infusions, and homebrew magic items can have a bonus that grows with level.
+- To use infusions, import the new version of the book they're from, and choose "Replace it".
+
 ## 0.3.0
 
 ### Characters
