@@ -51,12 +51,12 @@ jobs:
             ForEach-Object FullName
           $system = "ws2_32", "crypt32", "bcrypt", "iphlpapi", "normaliz", "secur32", "advapi32",
             "shell32", "shlwapi", "ole32", "userenv", "rpcrt4", "user32" | ForEach-Object { "$_.lib" }
-          $runtime = "/nodefaultlib:msvcrt.lib", "/nodefaultlib:msvcprt.lib", "/nodefaultlib:vcruntime.lib",
-            "/nodefaultlib:libucrt.lib", "libcmt.lib", "libcpmt.lib", "libvcruntime.lib", "ucrt.lib"
+          # Swift asks for curl.lib, but it's installed as libcurl.lib.
+          $curl = "/nodefaultlib:curl.lib", "$lib\libcurl.lib", "$lib\zlibstatic.lib",
+            "$lib\brotlidec.lib", "$lib\brotlicommon.lib"
           $attempts = [ordered]@{
-            "1-static-stdlib" = @()
-            "2-all-libraries" = @($all) + $system
-            "3-static-vc-runtime" = @($all) + $system + $runtime
+            "1-curl" = $curl + $system
+            "2-all-libraries" = @("/nodefaultlib:curl.lib") + @($all) + $system
           }
 
           # The DLLs a program needs that aren't part of Windows.
@@ -113,11 +113,11 @@ jobs:
 
           foreach ($name in $attempts.Keys) {
             Write-Host "::group::Fireball, $name"
-            $built = "FireballServer\.build\release\fireball.exe"
+            $built = "FireballServer\.build\debug\fireball.exe"
             Remove-Item $built -ErrorAction Ignore
             $flags = @($compile | ForEach-Object { "-Xswiftc", $_ }) +
               @($attempts[$name] | ForEach-Object { "-Xlinker", $_ })
-            $log = & swift build --package-path FireballServer -c release --product fireball `
+            $log = & swift build --package-path FireballServer --product fireball `
               --force-resolved-versions @flags 2>&1 | ForEach-Object ToString
             $exe = "out\fireball-$name.exe"
             if (Test-Path $built) { Copy-Item $built $exe }
@@ -126,14 +126,38 @@ jobs:
           }
           exit 0
 
-      # Loads a page from each version that needs nothing but Windows.
-      - name: Run
+      # Loads a page from each version, with the Visual C++ DLLs in a subfolder.
+      - name: Run with DLLs in a subfolder
         run: |
+          $ErrorActionPreference = "Continue"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
+            -latest -products * -property installationPath
+          $mt = Get-Item "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\mt.exe" | Select-Object -Last 1
+          $names = "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"
+          $identity = '<assemblyIdentity type="win32" name="runtime" version="1.0.0.0" processorArchitecture="amd64"/>'
+          $open = '<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">'
+          "$open<dependency><dependentAssembly>$identity</dependentAssembly></dependency></assembly>" |
+            Set-Content out\app.manifest
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+
           foreach ($exe in Get-ChildItem out\fireball-*.exe) {
-            $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-            $server = Start-Process $exe.FullName "start --verbose" -PassThru -NoNewWindow
+            $folder = "out\$($exe.BaseName)"
+            New-Item -ItemType Directory $folder\runtime | Out-Null
+            Copy-Item $exe $folder\fireball.exe
+            foreach ($name in $names) {
+              Copy-Item "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\$name" $folder\runtime
+            }
+            $files = $names | ForEach-Object { "<file name=`"$_`"/>" }
+            "$open$identity$files</assembly>" | Set-Content $folder\runtime\runtime.manifest
+            & $mt -nologo -manifest out\app.manifest "-outputresource:$folder\fireball.exe;1"
+            Write-Host "RESULT $($exe.Name): mt exited with $LASTEXITCODE"
+
+            $server = Start-Process $folder\fireball.exe "start --verbose" -PassThru -NoNewWindow
             curl.exe -sS --retry 10 --retry-connrefused --retry-delay 1 --max-time 30 `
               -o NUL -w "RESULT $($exe.Name): %{http_code} %{size_download}\n" http://127.0.0.1:4634/api/content
+            (Get-Process -Id $server.Id -ErrorAction Ignore).Modules.FileName |
+              Where-Object { $_ -match "vcruntime|msvcp" } |
+              ForEach-Object { Write-Host "RESULT $($exe.Name): loaded $_" }
             Stop-Process $server -ErrorAction Ignore
             Wait-Process $server.Id -ErrorAction Ignore
           }
