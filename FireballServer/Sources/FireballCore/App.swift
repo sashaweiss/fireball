@@ -36,7 +36,8 @@ public enum App {
             return
         }
         let server = try await bind(port: port, version: version, verbose: verbose)
-        say("serving on \(url(port: server.port)); Ctrl-C stops it")
+        say("serving on \(url(port: server.port)); "
+            + "press Ctrl-C or close this window to stop it")
         openBrowser(url: url(port: server.port))
         await server.serve()
     }

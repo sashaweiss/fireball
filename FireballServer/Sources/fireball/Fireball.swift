@@ -9,6 +9,8 @@ struct Fireball: AsyncParsableCommand {
         abstract: "Fireball: local DnD character sheets",
         version: version,
         subcommands: [Start.self, Open.self, Import.self],
+        // Double-clicking the executable in Finder runs it with no arguments.
+        defaultSubcommand: Open.self,
     )
 }
 
