@@ -14,7 +14,7 @@ struct EntrySummary: Encodable {
     let pack: String
     let packID: String
     let isHomebrew: Bool
-    /// The classes, race, and so on that give a feature.
+    /// The classes, feats, and so on that give a feature.
     let sources: [Sheet.Reference]
     let spellLevel: Int?
     let minimumLevel: Int?
@@ -42,15 +42,11 @@ struct ContentSummary: Encodable {
     init(content: Content, rejected: [RejectedEntry]) {
         var sources: [EntryID: [EntryID: String]] = [:]
         for entry in content.entries.values {
-            switch entry.details {
-            case .characterClass, .subclass, .race, .subrace, .background:
-                for grant in entry.allGrants {
-                    switch grant {
-                    case .entry(let id): sources[id, default: [:]].updateValue(entry.name, forKey: entry.id)
-                    default: break
-                    }
+            for grant in entry.allGrants {
+                switch grant {
+                case .entry(let id): sources[id, default: [:]].updateValue(entry.name, forKey: entry.id)
+                default: break
                 }
-            default: break
             }
         }
         let subclassLevels = Self.subclassLevels(content: content)

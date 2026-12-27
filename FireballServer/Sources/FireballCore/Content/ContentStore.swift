@@ -222,31 +222,56 @@ actor ContentStore {
             && file.lastPathComponent.lowercased() == "homebrew.json"
     }
 
-    /// Deletes a homebrew entry that no other entry uses.
+    /// Deletes a homebrew entry that no other entry uses, and the homebrew
+    /// features that only it gives.
     func delete(id: EntryID) throws {
         let loaded = load()
-        guard let (file, existing) = loaded.pack(entry: id) else {
+        guard let (_, existing) = loaded.pack(entry: id) else {
             throw ContentError("no such entry")
         }
-        var pack = existing
-        let others = Array(loaded.content.entries.values)
-            + Array(loaded.content.turnedOff.values)
-        let users = try others.filter { entry in
-            guard entry.id != id else { return false }
+        let all = Array(loaded.content.entries.values) + Array(loaded.content.turnedOff.values)
+        let written = try all.map { entry in
             // Copies work without it.
-            var entry = entry
-            entry.copiedFrom = []
-            return try String(decoding: StrictJSON.write(entry), as: UTF8.self)
-                .contains(id.string)
+            var copy = entry
+            copy.copiedFrom = []
+            return (entry, String(decoding: try StrictJSON.write(copy), as: UTF8.self))
         }
+        func users(_ id: EntryID, besides ids: Set<EntryID>) -> [Entry] {
+            written.filter { !ids.contains($0.0.id) && $0.1.contains(id.string) }.map { $0.0 }
+        }
+        // Features can use what's in the entry that gives them, so they go
+        // together.
+        var ids: Set<EntryID> = [id]
+        var pending = existing.entries.filter { $0.id == id }
+        while let entry = pending.popLast() {
+            for grant in entry.allGrants {
+                guard
+                    case .entry(let given) = grant,
+                    !ids.contains(given),
+                    let feature = loaded.pack(entry: given)?.pack.entries.first(where: { $0.id == given }),
+                    case .feature = feature.details
+                else { continue }
+                ids.insert(given)
+                pending.append(feature)
+            }
+        }
+        // Keeps those that something else uses, and in turn what they use.
+        while let kept = ids.first(where: { $0 != id && !users($0, besides: ids).isEmpty }) {
+            ids.remove(kept)
+        }
+        let users = users(id, besides: ids)
         guard users.isEmpty else {
             let names = users.map { $0.name }.sorted().formatted(.list(type: .and))
             throw ContentError("\(names) still \(users.count == 1 ? "uses" : "use") this")
         }
-        pack.entries.removeAll { $0.id == id }
-        let packs = loaded.packs.filter { $0.file != file }.map { $0.pack } + [pack]
-        try check(packs: packs, loaded: loaded)
-        try write(pack, file: file, loaded: loaded)
+        var packs = loaded.packs
+        for index in packs.indices { packs[index].pack.entries.removeAll { ids.contains($0.id) } }
+        try check(packs: packs.map { $0.pack }, loaded: loaded)
+        for (index, (file, pack)) in packs.enumerated()
+            where pack.entries.count != loaded.packs[index].pack.entries.count
+        {
+            try write(pack, file: file, loaded: loaded)
+        }
     }
 
     // MARK: - Packs
@@ -419,8 +444,8 @@ actor ContentStore {
                 otherEntries: all,
                 turnedOff: loaded.content.turnedOff,
             ).map {
-                // The form shows the first one.
-                index == 0 ? $0 : ContentIssue(path: "", message: "\(entry.name): \($0)")
+                // The form shows the others inside the first one.
+                index == 0 ? $0 : ContentIssue(path: "entries[\(index)].\($0.path)", message: $0.message)
             }
         }
         guard issues.isEmpty else { throw ContentError(issues: issues) }

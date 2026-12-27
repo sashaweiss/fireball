@@ -5,15 +5,19 @@ import { openEntry } from "./entry.js";
 import { renderMarkdown } from "./markdown.js";
 import { pick } from "./picker.js";
 import { improvement, usualSubclassLevels } from "./classes.js";
-import { blank, blankCase, blankGrant, title } from "./schema.js";
+import { anyScale, assignIDs, blank, blankCase, blankGrant, copyOf, entryGrants, entryType, isUsed, levelKinds, partsOf, scaleIDs, title, usesClassLevels, wholeEffect } from "./schema.js";
 
 let lastID = 0;
+const scaleOf = (id) => new RegExp(`scale\\(\\s*${id}\\s*\\)`, "g");
 
 export class Form {
   // `context.kind` is the kind of entry. `onChange` is called after each change.
-  // `features` makes and changes features that are saved along with a class.
-  constructor({ type, value, catalog, context, onChange, features }) {
-    Object.assign(this, { type, value, catalog, onChange, features });
+  // `features` makes and changes features that are saved along with the entry.
+  // `context.isInside` is for a feature in another entry's form, and
+  // `isCopying` is for one that becomes a copy once it changes.
+  constructor({ type, value, catalog, context, onChange, features, isCopying = false }) {
+    Object.assign(this, { type, value, catalog, onChange, features, isCopying });
+    this.featureCards = new WeakMap();
     this.context = { ...context, entry: value };
     // List items stay open when the list is drawn again.
     this.opened = new WeakSet();
@@ -37,8 +41,10 @@ export class Form {
   // Shows issues from the server next to their fields. Returns those that
   // don't belong to any.
   showIssues(issues) {
-    for (const element of this.element.querySelectorAll(".issue")) element.remove();
-    const fields = [...this.element.querySelectorAll("[data-path]")].filter((x) => x.dataset.path);
+    for (const element of this.element.querySelectorAll(".issue")) {
+      if (element.closest(".form") === this.element) element.remove();
+    }
+    const fields = [...this.element.querySelectorAll("[data-path]")].filter((x) => x.dataset.path && x.closest(".form") === this.element);
     const unplaced = [];
     let first;
     for (const issue of issues) {
@@ -128,7 +134,7 @@ export class Form {
           ...attributes, type: "checkbox", checked: parent[key], onchange: (event) => set(event.target.checked),
         }), label), hintElement);
     }
-    const isGroup = ["object", "list", "progression", "union", "levels", "checks", "picks"].includes(type.is);
+    const isGroup = ["object", "list", "benefits", "progression", "union", "levels", "checks", "picks"].includes(type.is);
     if (optional && (type.is === "object" || type.is === "list")) {
       return this.toggle({ key, label, type }, parent, path, attributes, hintElement);
     }
@@ -142,7 +148,7 @@ export class Form {
         h("legend", {}, label), hintElement, this.group(type, parent, key, path, label));
     }
     return h("div", { class: `field${type.is === "markdown" ? " wide" : ""}`, "data-path": path },
-      h("label", { for: id }, label), this.control(type, parent[key], set, attributes, label, optional), hintElement);
+      h("label", { for: id }, label), this.control(type, parent[key], set, attributes, label, optional, parent), hintElement);
   }
 
   // An object or list that might not be there.
@@ -165,6 +171,7 @@ export class Form {
     switch (type.is) {
       case "object": return h("div", { class: "nested" }, this.object(type, parent[key], path));
       case "list": return this.list(type, parent[key], path);
+      case "benefits": return this.benefits(type);
       case "progression": return this.progression(type, parent[key], path);
       case "union": return this.union(type, parent, key, path, label);
       case "levels": return this.levels(parent, key);
@@ -176,7 +183,7 @@ export class Form {
 
   // MARK: Controls
 
-  control(type, value, set, attributes, label, optional) {
+  control(type, value, set, attributes, label, optional, parent) {
     const number = (scale, step) => h("input", {
       ...attributes, type: "number", step, inputmode: step === 1 ? "numeric" : "decimal",
       value: value === undefined ? "" : String(value / scale),
@@ -192,36 +199,93 @@ export class Form {
           type.options.map((x) => h("option", { value: x.value, selected: x.value === value }, x.name)));
       case "pick": return this.pick(type, value, set, attributes, label, optional);
       case "markdown": return this.markdown(value, set, attributes);
-      case "text": case "formula":
+      case "formula": return this.formula(value, set, attributes, label, optional, parent);
+      case "text":
         return h("input", {
-          ...attributes, type: "text", value: value ?? "", autocomplete: "off", spellcheck: type.is === "text" ? null : "false",
-          class: type.is === "formula" ? "formula" : null,
-          onfocus: type.is === "formula" && (({ target }) => target.after(this.inserter(target))),
-          oninput: ({ target }) => set(target.value.trim() === "" && (optional || type.is === "formula") ? undefined : target.value),
+          ...attributes, type: "text", value: value ?? "", autocomplete: "off",
+          oninput: ({ target }) => set(target.value.trim() === "" && optional ? undefined : target.value),
         });
       default: throw new Error(`unknown type: ${type.is}`);
     }
   }
 
-  // A button for the formula being typed. There's only one, which moves.
-  inserter(input) {
-    this.insertButton?.remove();
-    this.insertButton = h("button", { type: "button", class: "insert", onclick: () => {
-      this.search("Pick a number that grows with level", { source: "parts", kind: "scaling" }, (choice) => {
-        const before = input.value.slice(0, input.selectionStart).trimEnd();
-        const after = input.value.slice(input.selectionEnd).trimStart();
-        const start = before && !/[-+*(,]$/.test(before) ? " + " : "";
-        const end = after && !/^[-+),]/.test(after) ? " + " : "";
-        input.setRangeText(`${start}scale(${choice.value})${end}`, input.selectionStart, input.selectionEnd, "end");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.focus();
-      });
-    } }, "Make it grow with level…");
-    return this.insertButton;
+  // A number or dice. It can have a different value from some levels on, which
+  // is kept in the entry's `scaling`.
+  formula(value, set, attributes, label, optional, parent) {
+    const { scaling } = this.value;
+    const input = h("input", {
+      ...attributes, type: "text", value: value ?? "", autocomplete: "off", spellcheck: "false", class: "formula",
+      oninput: () => {
+        set(input.value.trim() || undefined);
+        if (key() !== shown) render();
+      },
+    });
+    const more = h("div", { class: "growth" });
+    const element = h("div", {}, input, more);
+    const replace = (text) => {
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const used = () => scaleIDs(input.value);
+    const own = () => (scaling ?? []).filter((x) => used().includes(x.id));
+    const canGrow = () => !used().length && (!optional || input.value.trim() !== "");
+    const key = () => `${canGrow()} ${own().length > 0} ${used().join()}`;
+    let shown;
+
+    const swap = (id, text) => {
+      replace(input.value.replace(scaleOf(id), text));
+      // Others might still use it.
+      if (!isUsed(this.value, id)) scaling.splice(scaling.findIndex((x) => x.id === id), 1);
+      input.focus();
+    };
+    const search = (onPick) => this.search("Pick a number that grows with level", { source: "parts", kind: "scaling" }, onPick);
+    const grow = () => {
+      const text = input.value.trim();
+      if (!scaling) {
+        search((x) => replace(text ? `${text} + scale(${x.value})` : `scale(${x.value})`));
+        return;
+      }
+      const isPlain = /^[\dd+\-\s]*$/.test(text);
+      const ids = new Set(scaling.map((x) => x.id));
+      let id = "growing";
+      for (let n = 2; ids.has(id); n++) id = `growing-${n}`;
+      scaling.push({ id, name: [parent.name, label].filter(Boolean).join(": "), values: isPlain && text ? { [parent.level ?? 1]: text } : {} });
+      replace(isPlain ? `scale(${id})` : `${text} + scale(${id})`);
+      more.querySelector("button.add-level")?.click();
+    };
+
+    const panel = (number, isAlone) => h("div", { class: "nested" },
+      !isAlone && h("strong", { class: "small" }, number.name),
+      this.levels(number, "values"),
+      usesClassLevels(this.context) && h("select", {
+        "aria-label": "Which levels count", onchange: ({ target }) => {
+          if (target.value) number.usesCharacterLevel = true;
+          else delete number.usesCharacterLevel;
+        },
+      }, h("option", { value: "" }, "Levels in the class"), h("option", { value: "character", selected: number.usesCharacterLevel }, "The character's levels")),
+      isUsed(this.value, number.id, 2) && h("p", { class: "muted small" }, "This is used elsewhere here too, and changes there as well."),
+      h("div", { class: "row small" },
+        h("button", { type: "button", onclick: () => swap(number.id, Object.values(number.values)[0] ?? "") }, "Same at every level"),
+        h("button", { type: "button", onclick: () => search((x) => { if (x.value !== number.id) swap(number.id, `scale(${x.value})`); }) }, "Use another number…")));
+
+    const render = () => {
+      shown = key();
+      const numbers = own();
+      const isAlone = numbers.length === 1 && input.value.trim() === `scale(${numbers[0].id})`;
+      input.hidden = isAlone;
+      const others = used().filter((x) => !numbers.some((y) => y.id === x));
+      more.replaceChildren(...[
+        ...others.map((x) => h("p", { class: "muted small" }, `Grows with level: ${this.name({ source: "parts", kind: "scaling" }, x)}`)),
+        ...numbers.map((x) => panel(x, isAlone)),
+        canGrow() && h("button", { type: "button", class: "link small", "aria-label": `${label} grows with level`, onclick: grow }, "Grows with level…"),
+      ].filter(Boolean));
+    };
+    render();
+    return element;
   }
 
   markdown(value, set, attributes) {
-    const input = h("textarea", { ...attributes, rows: 8, value: value ?? "", oninput: () => set(input.value) });
+    const input = h("textarea", { ...attributes, rows: this.context.isInside ? 4 : 8, value: value ?? "", oninput: () => set(input.value) });
     const preview = h("div", { class: "preview", hidden: true });
     const link = h("button", { type: "button", onclick: () => this.search("Link to", { source: "entries", kinds: this.allKinds() }, (choice) => {
       const name = input.value.slice(input.selectionStart, input.selectionEnd) || choice.name;
@@ -280,27 +344,29 @@ export class Form {
 
   // Parts of the entry in this form.
   parts() {
-    const parts = { resources: [], effects: [], choices: [], scaling: (this.value.scaling ?? []).filter((x) => x.id) };
-    const visit = (value) => {
-      if (!value || typeof value !== "object") return;
-      if (value.type === "resource" && value.id) parts.resources.push(value);
-      if (value.type === "effect" && value.id) parts.effects.push(value);
-      if (value.type === "choice" && value.id) parts.choices.push(value);
-      Object.values(value).forEach((child) => visit(child));
-    };
-    visit(this.value.grants);
-    return parts;
+    return partsOf(this.value);
+  }
+
+  // Those of the other entries in the form, which might not be saved yet.
+  unsavedParts(kind) {
+    return (this.features?.unsaved() ?? []).filter((x) => x !== this.value && x.id !== this.value.id)
+      .flatMap((entry) => partsOf(entry)[kind].map((x) => ({ value: `${entry.id}#${x.id}`, name: x.name, note: entry.name || "Around this one" })));
   }
 
   name(from, value) {
-    const own = from.source === "parts" && this.parts()[from.kind].find((x) => x.id === value);
+    const own = from.source === "parts" && (this.parts()[from.kind].find((x) => x.id === value) ?? this.unsavedParts(from.kind).find((x) => x.value === value));
     return own ? own.name : this.catalog.name(value);
   }
 
   async search(title, from, onPick, rest = {}) {
     // There might be new entries, but the old ones will do.
     await this.catalog.refresh().catch(() => {});
-    pick(title, { from, choices: this.catalog.choices(from, this.parts()), onPick, ...rest });
+    const unsaved = from.source === "parts" ? this.unsavedParts(from.kind) : [];
+    const known = new Set(unsaved.map((x) => x.value));
+    const choices = this.catalog.choices(from, this.parts());
+    const own = choices.filter((x) => !x.value.includes("#"));
+    const all = from.source === "parts" ? [...own, ...unsaved, ...choices.filter((x) => x.value.includes("#") && !known.has(x.value))] : choices;
+    pick(title, { from, choices: all, onPick, ...rest });
   }
 
   pick(type, value, set, attributes, label, optional) {
@@ -393,12 +459,15 @@ export class Form {
       this.changed();
       items.lastElementChild.querySelector(".fields input, .fields select, .fields button, .fields textarea")?.focus();
     };
-    const menu = item.is === "union" ? item.menu(this.context) : [];
+    const extras = item.is === "union" && this.features && this.context.kind !== "spell"
+      ? [{ label: "Features", items: this.featureMenu((x, rest) => append(x, rest)) }] : [];
+    const menu = item.is === "union" ? [...extras, ...item.menu(this.context)] : [];
     const add = item.is === "union"
       ? h("select", { "aria-label": `Add a ${type.noun}`, onchange: () => {
         const choice = menu.flatMap((x) => x.items)[Number(add.value)];
         add.value = "";
         if (!choice) return;
+        if (choice.run) return choice.run();
         const value = blankGrant(choice);
         if (!choice.group) return append(value);
         // Goes straight to picking which ones.
@@ -459,10 +528,7 @@ export class Form {
     const levelRow = (level) => {
       const start = level === suggested[0] && !isClass ? {} : level === 1 ? {} : { level };
       const extras = [
-        { label: "New feature…", run: () => this.features.create((id) => insert({ type: "entry", entry: id, ...start })) },
-        { label: "Existing feature or feat…", run: () => this.search("Feature", { source: "entries", kinds: ["feature", "feat"] }, undefined, {
-          onPickMany: (list) => list.forEach((x) => insert({ type: "entry", entry: x.value, ...start })),
-        }) },
+        ...this.featureMenu((x, rest) => insert({ ...x, ...start }, rest)),
         isClass && { label: "Ability score improvement", run: () => insert(improvement(level)) },
       ].filter(Boolean);
       return row(`Level ${level}`, "", values.filter((x) => !x.classUse && levelOf(x) === level), adder(`Add at level ${level}`, start, { groups: menu, extras }));
@@ -486,7 +552,7 @@ export class Form {
     };
     // A card's own level field moves it.
     element.addEventListener("change", (event) => {
-      if (/^grants\[\d+\]\.(level|classUse)$/.test(event.target.closest("[data-path]")?.dataset.path ?? "")) render();
+      if (event.target.closest(".form") === this.element && /^grants\[\d+\]\.(level|classUse)$/.test(event.target.closest("[data-path]")?.dataset.path ?? "")) render();
     });
     render();
     return element;
@@ -498,24 +564,163 @@ export class Form {
     return parent?.subclassLevels?.length ? parent.subclassLevels : usualSubclassLevels;
   }
 
-  // A feature is one line. Anything else opens for changes.
+  // Anything besides features can only move to another level or be removed, or
+  // opens for changes.
   levelItem(type, value, path, { canMove, redraw, remove }) {
-    if (value.type !== "entry") return this.item(type, value, path, { noun: "benefit", index: 0, count: 1, remove });
+    if (value.type !== "entry" || this.isFeature(value)) return this.item(type, value, path, { noun: "benefit", index: 0, count: 1, remove, redraw });
     const name = this.catalog.name(value.entry);
-    const canEdit = this.features.canEdit(value.entry);
-    const canChange = canEdit || this.features.canCopy(value.entry);
     return h("div", { class: "card row", "data-path": path },
-      canEdit ? h("strong", { class: "grow" }, name)
-        : h("span", { class: "grow" }, h("button", { type: "button", class: "link", onclick: () => openEntry(value.entry) }, name)),
-      canMove && h("select", { "aria-label": `Level for ${name}`, onchange: ({ target }) => {
-        value.level = Number(target.value);
-        redraw();
-      } }, Array.from({ length: 20 }, (_, index) => h("option", { value: index + 1, selected: index + 1 === (value.level ?? 1) }, `Level ${index + 1}`))),
-      canChange && h("button", { type: "button", "aria-label": `Edit ${name}`, onclick: () => this.features.edit(value.entry, redraw) }, "Edit"),
+      h("span", { class: "grow" }, h("button", { type: "button", class: "link", onclick: () => openEntry(value.entry) }, name)),
+      canMove && this.levelPicker(value, name, redraw),
       h("button", { type: "button", "aria-label": `Remove ${name}`, onclick: remove }, "Remove"));
   }
 
-  item(type, value, path, { noun, index, count, move, remove }) {
+  levelPicker(value, name, onPick) {
+    const isAlways = !["class", "subclass"].includes(this.context.kind);
+    const level = value.level ?? (isAlways ? "" : 1);
+    return h("select", { "aria-label": `Level for ${name}`, onchange: ({ target }) => {
+      if (target.value) value.level = Number(target.value);
+      else delete value.level;
+      onPick();
+    } }, isAlways && h("option", { value: "" }, "At any level"),
+    Array.from({ length: 20 }, (_, index) => h("option", { value: index + 1, selected: index + 1 === level }, `${isAlways ? "From level" : "Level"} ${index + 1}`)));
+  }
+
+  // MARK: Features
+
+  isFeature(value) {
+    return value.type === "entry" && Boolean(this.features) && this.catalog.isFeature(value.entry);
+  }
+
+  // A feature that this entry gives, with its own form inside. The same card
+  // is used each time what's around it is drawn, so that it keeps its place.
+  featureCard(grant, path, buttons, redraw = () => {}) {
+    const known = this.featureCards.get(grant);
+    if (known) {
+      known.update(path, buttons, redraw);
+      return known;
+    }
+    const heading = h("strong", {});
+    const about = h("span", { class: "muted small" });
+    const body = h("div", { class: "feature-body" });
+    const footer = h("div", {});
+    const card = h("details", { class: "card feature" }, h("summary", {}, heading, " ", about), body, footer);
+    this.featureCards.set(grant, card);
+    let value;
+    card.update = (newPath, newButtons, newRedraw) => {
+      card.dataset.path = newPath;
+      footer.replaceChildren(newButtons);
+      redraw = newRedraw;
+    };
+    card.updateTitle = () => {
+      heading.textContent = value?.name || this.catalog.name(grant.entry) || "New feature";
+      const effect = value && wholeEffect(value);
+      about.textContent = [grant.level && !["class", "subclass"].includes(this.context.kind) && `from level ${grant.level}`, effect?.name].filter(Boolean).join(" · ");
+    };
+    const build = async () => {
+      const isOwn = this.features.isOwn(grant.entry, this.value.id);
+      value = await this.features.load(grant.entry);
+      const note = !isOwn && h("p", { class: "muted small" }, "Changing this makes a copy, only for here. The original stays as it is.");
+      let isKept = isOwn && this.catalog.drafts.has(grant.entry);
+      let before;
+      const keep = () => {
+        isKept = true;
+        if (!isOwn) {
+          const original = value.id;
+          const { id, copiedFrom } = copyOf(value, this.features.newID());
+          Object.assign(value, { id, copiedFrom });
+          for (const x of entryGrants(this.value)) if (x.entry === original) x.entry = id;
+          note.remove();
+        }
+        this.catalog.drafts.set(value.id, value);
+        this.features.forms.set(value.id, form);
+      };
+      const form = new Form({
+        type: entryType("feature"), value, catalog: this.catalog, features: this.features, isCopying: !isOwn,
+        context: { kind: "feature", isInside: true, isInCharacterLevels: !usesClassLevels(this.context) },
+        onChange: ({ isTyping }) => {
+          if (before === undefined) return;
+          if (!isTyping) assignIDs(value, { onlyNamed: true });
+          if (!isKept && JSON.stringify(value) !== before) {
+            keep();
+            this.changed({ isTyping });
+          } else card.updateTitle();
+        },
+      });
+      before = JSON.stringify(value);
+      if (isKept) this.features.forms.set(value.id, form);
+      const usesLevels = levelKinds.includes(this.context.kind);
+      body.replaceChildren(...[
+        note,
+        usesLevels && h("div", { class: "row" }, h("span", {}, "They get it"), this.levelPicker(grant, "this feature", () => {
+          redraw();
+          this.changed();
+        }), usesClassLevels(this.context) && h("label", { class: "small" }, h("input", {
+          type: "checkbox", checked: grant.usesCharacterLevel, onchange: ({ target }) => {
+            if (target.checked) grant.usesCharacterLevel = true;
+            else delete grant.usesCharacterLevel;
+          },
+        }), "That's the character's level")),
+        form.element,
+      ].filter(Boolean));
+      card.updateTitle();
+    };
+    let isBuilt = false;
+    const open = () => {
+      if (!card.open || isBuilt) return;
+      isBuilt = true;
+      build().catch((error) => {
+        isBuilt = false;
+        body.replaceChildren(h("p", { class: "issue" }, error.message));
+      });
+    };
+    card.addEventListener("toggle", open);
+    card.update(path, buttons, redraw);
+    card.updateTitle();
+    if (this.opened.has(grant)) {
+      card.open = true;
+      open();
+    }
+    return card;
+  }
+
+  // What to add besides single benefits.
+  featureMenu(insert) {
+    return [
+      { label: "New feature, with its own benefits", run: () => insert({ type: "entry", entry: this.features.create() }) },
+      { label: "Existing feature or feat…", run: () => this.search("Feature", { source: "entries", kinds: ["feature", "feat"] }, undefined, {
+        onPickMany: (list) => list.forEach((x) => insert({ type: "entry", entry: x.value }, { isOpen: false })),
+      }) },
+    ];
+  }
+
+  // All of an entry's benefits. If they only count some of the time, they're in
+  // one effect that the player turns on and off.
+  benefits(type) {
+    const element = h("div", {});
+    const render = () => {
+      const effect = wholeEffect(this.value);
+      const when = effect && h("input", {
+        type: "text", value: effect.name, placeholder: "While raging", "aria-label": "When", oninput: () => { effect.name = when.value; },
+      });
+      element.replaceChildren(...[
+        h("div", { class: "row counts" }, h("select", { "aria-label": "When these count", onchange: ({ target }) => {
+          this.value.grants = target.value
+            ? [{ type: "effect", id: "", name: "", grants: this.value.grants, isForOthers: false, outlastsRest: true }] : effect.grants;
+          render();
+          this.changed();
+          element.querySelector("input, select").focus();
+        } }, h("option", { value: "" }, "These always count"), h("option", { value: "sometimes", selected: Boolean(effect) }, "These only count sometimes")),
+        when && h("span", { class: "grow", "data-path": "grants[0]" }, when)),
+        effect && h("p", { class: "muted small" }, "Say when in a few words. The sheet shows it as a reminder, and the player turns it on and off there. While it's off, nothing below counts."),
+        effect ? this.list(type, effect.grants, "grants[0].grants") : this.list(type, this.value.grants, "grants"),
+      ].filter(Boolean));
+    };
+    render();
+    return element;
+  }
+
+  item(type, value, path, { noun, index, count, move, remove, redraw }) {
     const fields = this.fields(
       () => (type.is === "union" ? [...type.cases[value[type.key]].fields, ...type.common] : type.fields), value, path,
     );
@@ -524,7 +729,8 @@ export class Form {
         h("button", { type: "button", disabled: index === 0, onclick: () => move(-1) }, "Move up"),
         h("button", { type: "button", disabled: index === count - 1, onclick: () => move(1) }, "Move down"),
       ],
-      h("button", { type: "button", onclick: remove }, `Remove this ${noun}`));
+      h("button", { type: "button", onclick: remove }, `Remove this ${this.isFeature(value) ? "feature" : noun}`));
+    if (this.isFeature(value)) return this.featureCard(value, path, buttons, redraw);
     const isNamed = type.is === "union" || type.fields.some((x) => x.key === "name");
     if (!isNamed) return h("div", { class: "card", "data-path": path }, fields, buttons);
 
@@ -539,18 +745,26 @@ export class Form {
     const isScaling = type.fields?.some((x) => x.type.is === "levels");
     const usage = isScaling && h("p", { class: "muted small" });
     if (usage) fields.after(usage);
-    const original = value.id && this.catalog.originalPart(value.id, this.value.copiedFrom);
+    const original = value.id && this.catalog.originalPart(value.id, [this.isCopying && this.value.id, ...(this.value.copiedFrom ?? [])]);
     if (original) {
       fields.before(h("p", { class: "muted small" },
         `Any features that use the original ${original} will use this instead. If you remove this, those features will stop working.`));
     }
     card.updateTitle = () => {
-      heading.textContent = title(value, type, (x) => this.catalog.name(x));
+      heading.textContent = title(value, type, (x) => this.catalog.name(x), (x) => this.grown(x));
       if (usage) usage.textContent = value.id
-        ? `To use it, click in a formula, then “Make it grow with level”, or type scale(${value.id})` : "Once it has a name, formulas can use it";
+        ? `Formulas can use it as scale(${value.id})` : "Once it has a name, formulas can use it";
     };
     card.updateTitle();
     return card;
+  }
+
+  // A formula with what its numbers grow through, such as "1d6/1d8".
+  grown(formula) {
+    return formula?.replace(anyScale, (text, id) => {
+      const values = Object.values(this.value.scaling?.find((x) => x.id === id)?.values ?? {});
+      return values.length ? values.join("/") : text;
+    });
   }
 
   // Formulas by the level they start at.
@@ -586,7 +800,7 @@ export class Form {
       } }, "✕"))));
       check();
     };
-    const add = h("button", { type: "button", onclick: () => {
+    const add = h("button", { type: "button", class: "add-level", onclick: () => {
       const highest = Math.max(0, ...rows.map((x) => Number(x.level)));
       rows.push({ level: String(Math.min(highest + 1, 20)), formula: "" });
       render();

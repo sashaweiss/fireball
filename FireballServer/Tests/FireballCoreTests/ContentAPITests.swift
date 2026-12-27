@@ -72,8 +72,8 @@ struct ContentAPITests {
 
         let refused = try await send("DELETE", "entries/\(id)")
         #expect(refused.status == 400 && refused.body["error"] as? String == "Test still uses this")
+        // Only that one gave it, so it goes too.
         #expect(try await send("DELETE", "entries/\(user["id"]!)").status == 200)
-        #expect(try await send("DELETE", "entries/\(id)").status == 200)
         #expect(try await send("GET", "entries/\(id)").status == 404)
     }
 
@@ -268,6 +268,55 @@ struct ContentAPITests {
         try directory.write(JSONSerialization.data(withJSONObject: edit), path: "edits/a.json")
         #expect(try await entry(id)["name"] as? String == "Longsword")
         #expect((try await send("GET", "content").body["problems"] as? [Any])?.isEmpty == true)
+    }
+
+    @Test
+    func deletesFeaturesWithWhatGivesThem() async throws {
+        let ids = (0..<4).map { _ in UUID().uuidString }
+        let pool: [String: Any] = [
+            "type": "resource",
+            "id": "pool",
+            "name": "Pool",
+            "maximum": "1",
+            "recovery": [Any](),
+        ]
+        func gives(_ id: String) -> [String: Any] { ["type": "entry", "entry": id] }
+        let use: [String: Any] = [
+            "type": "action",
+            "id": "use",
+            "name": "Use",
+            "activation": "action",
+            "costs": [["resource": "\(ids[0])#pool", "amount": "1"]],
+        ]
+        var feat = feature(id: ids[0], grants: [pool, gives(ids[1]), gives(ids[3])])
+        feat["details"] = ["kind": "feat"]
+        let saved = try await save(
+            feat,
+            feature(id: ids[1], grants: [use, gives(ids[2])]),
+            feature(id: ids[2], grants: []),
+            feature(id: ids[3], grants: []),
+            feature(grants: [gives(ids[3])]),
+        )
+        #expect(saved.status == 200, "\(saved.body)")
+        #expect(try await send("DELETE", "entries/\(ids[1])").status == 400)
+        #expect(try await send("DELETE", "entries/\(ids[0])").status == 200)
+        // Something else gives the last one.
+        for (id, status) in zip(ids, [404, 404, 404, 200]) {
+            #expect(try await send("GET", "entries/\(id)").status == status)
+        }
+    }
+
+    @Test
+    func saysWhichEntryHasIssues() async throws {
+        let bad: [String: Any] = [
+            "type": "modifier",
+            "stat": "armorClass",
+            "operation": "add",
+            "amount": "1d4",
+        ]
+        let result = try await save(feature(grants: []), feature(grants: [bad]))
+        let issues = try #require(result.body["issues"] as? [[String: String]])
+        #expect(issues.map { $0["path"] } == ["entries[1].grants[0].amount"])
     }
 
     @Test

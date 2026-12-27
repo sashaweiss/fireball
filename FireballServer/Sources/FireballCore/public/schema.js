@@ -64,6 +64,37 @@ export function isSimilar(entry, { id, kind }) {
   }
 }
 
+// Every grant of an entry in an entry, including those in effects and options.
+export function entryGrants(entry) {
+  const found = [];
+  const visit = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (value.type === "entry" && value.entry) found.push(value);
+    Object.values(value).forEach((child) => visit(child));
+  };
+  visit(entry.grants);
+  return found;
+}
+
+// What an entry has that others can refer to.
+export function partsOf(entry) {
+  const parts = { resources: [], effects: [], choices: [], scaling: (entry.scaling ?? []).filter((x) => x.id) };
+  const visit = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (value.id) parts[{ resource: "resources", effect: "effects", choice: "choices" }[value.type]]?.push(value);
+    Object.values(value).forEach((child) => visit(child));
+  };
+  visit(entry.grants);
+  return parts;
+}
+
+// The effect with all of an entry's benefits, if they only count some of the
+// time.
+export function wholeEffect({ grants }) {
+  const [effect] = grants;
+  return grants.length === 1 && effect.type === "effect" && effect.outlastsRest && !effect.isForOthers && !effect.level ? effect : undefined;
+}
+
 // `copiedFrom` lets it stand in for the original, such as a copy of Ki for
 // features that spend Ki.
 export const copyOf = (entry, id) => structuredClone({ ...entry, id, copiedFrom: [entry.id, ...(entry.copiedFrom ?? [])] });
@@ -131,14 +162,14 @@ const perExtra = optional("perExtra", ({ kind }) => (kind === "spell" ? "For eac
   isLive: true,
   when: ({ kind, entry: root }, value) => kind === "spell" || canSpendMore(root, value),
   hint: ({ kind }) => (kind === "spell"
-    ? "Added for each level above the spell's own, such as 1d6 for Fireball. Cantrips don't use slots: use a number that grows with level instead"
+    ? "Added for each level above the spell's own, such as 1d6 for Fireball. Cantrips don't use slots: use “Grows with level” instead"
     : "Added for each use after the first, such as 1d6 if every charge adds a die"),
 });
 
 const attackHints = {
   weapon: "Strength for melee or Dexterity for ranged, with proficiency",
   spell: "The spellcasting ability, with proficiency",
-  unarmed: "The character's own bonus for Unarmed Strikes. Write all the damage below, such as 1 + mod(str). To use a Monk's Martial Arts die, click in the box, then “Make it grow with level”",
+  unarmed: "The character's own bonus for Unarmed Strikes. Write all the damage below, such as 1 + mod(str). To use a Monk's Martial Arts die, choose “Grows with level”, then “Use another number”",
 };
 
 const action = [
@@ -220,17 +251,18 @@ const choiceSource = union("type", {
 // MARK: Grants
 
 // Levels only mean something here for these.
-const levelKinds = ["class", "subclass", "race", "subrace", "feature", "feat"];
-// Where those are usually levels in a class.
-export const classLevelKinds = ["class", "subclass", "feature"];
+export const levelKinds = ["class", "subclass", "race", "subrace", "feature", "feat"];
+// Whether those are usually levels in a class. A feature in a feat's or race's
+// form goes by the character's level, like what it's in.
+export const usesClassLevels = ({ kind, isInCharacterLevels }) => ["class", "subclass", "feature"].includes(kind) && !isInCharacterLevels;
 const common = [
   optional("level", "From level", integer, {
     when: ({ kind }) => levelKinds.includes(kind),
-    hint: ({ kind }) => (classLevelKinds.includes(kind) ? "It does nothing before this level in the class it comes from, or the character's level if no class gives it"
+    hint: (context) => (usesClassLevels(context) ? "It does nothing before this level in the class it comes from, or the character's level if no class gives it"
       : "It does nothing before the character has this level"),
   }),
   field("usesCharacterLevel", "That's always the character's level", flag, {
-    isLive: true, when: ({ kind }, value) => classLevelKinds.includes(kind) && value.level !== undefined,
+    isLive: true, when: (context, value) => usesClassLevels(context) && value.level !== undefined,
   }),
   optional("classUse", "Applies to", select(named({ first: "A character's first class", additional: "Multiclassing into it" })), {
     when: ({ kind }) => kind === "class", hint: "Leave empty for both",
@@ -456,9 +488,10 @@ const itemFields = [
 const item = field("item", "", { ...object(...itemFields), isPlain: true });
 // `grants`, laid out by the level each is from.
 const progression = { is: "progression", of: () => grant, noun: "benefit" };
+const benefits = { is: "benefits", of: () => grant, noun: "benefit" };
 const magicBonus = optional("magicBonus", "Magic bonus", integer);
 const extraMagicBonus = optional("extraMagicBonus", "Extra magic bonus", formula, {
-  hint: "Added to the magic bonus, for one that grows. To use a level, click in the box, then “Make it grow with level”",
+  hint: "Added to the magic bonus, for one that grows. Choose “Grows with level” to set it",
 });
 const spellcasting = optional("spellcasting", "Spellcasting", object(
   field("ability", "Ability", select(abilities), { initial: "int" }),
@@ -598,14 +631,15 @@ function tagsField(kind) {
       });
     default:
       return field("tags", "Lists that offer it", tagPicks(kind), {
-        isCollapsed: true, hint: otherTagHints[kind] ?? "Most don't need this. It's for choices that only offer entries with a certain tag",
+        isCollapsed: true, when: ({ isInside }) => !isInside, hint: otherTagHints[kind] ?? "Most don't need this. It's for choices that only offer entries with a certain tag",
       });
   }
 }
 const isTaggedFirst = (kind) => kind === "spell" || kind === "feat";
 // Spells only turn things on.
-const limitsHint = (kind) => (kind === "spell" ? "" : ". For one that only counts some of the time, such as while raging, "
+const limitsHint = (kind) => (kind === "spell" || canBeSometimes(kind) ? "" : ". For one that only counts some of the time, such as while raging, "
   + "add an effect and put the benefit inside it");
+const canBeSometimes = (kind) => kind === "feature" || kind === "feat";
 const hasLevels = (kind) => kind === "class" || kind === "subclass";
 
 // The form for one kind of entry.
@@ -616,19 +650,20 @@ export function entryType(kind) {
     field("text", "Description", markdown),
     field("details", "", { ...object(...details[kind]), isPlain: true }),
     ...(isTaggedFirst(kind) ? [tagsField(kind)] : []),
-    field("grants", grantsLabel, hasLevels(kind) ? progression : list(() => grant, "benefit"), { hint: grantsHint + limitsHint(kind) }),
+    field("grants", grantsLabel, hasLevels(kind) ? progression : canBeSometimes(kind) ? benefits : list(() => grant, "benefit"), { hint: grantsHint + limitsHint(kind) }),
     field("isFullyAutomated", "The sheet handles everything in the description", flag, {
       initial: true, hint: "If not, it reminds the player to apply the rest",
     }),
-    optional("minimumLevel", "Minimum level", integer, { hint: "Choices don't offer it before this", when: () => ["feature", "feat"].includes(kind) }),
-    field("scaling", "Numbers that grow with level", list(() => object(
+    optional("minimumLevel", "Minimum level", integer, { hint: "Choices don't offer it before this", when: ({ isInside }) => ["feature", "feat"].includes(kind) && !isInside }),
+    field("scaling", "Other numbers that grow with level", list(() => object(
       id, name, field("values", "By level", { is: "levels" }, {
-        hint: ["class", "subclass", "feature"].includes(kind)
+        hint: (context) => usesClassLevels(context)
           ? "The level in the class that gives this, or the character's level if no class does" : "The character's level",
       }),
+      field("usesCharacterLevel", "That's always the character's level", flag, { when: (context) => usesClassLevels(context) }),
     ), "number"), {
-      isCollapsed: true,
-      hint: "Such as Rage Damage, which is 2 from level 1, 3 from level 9, and 4 from level 16. They can be dice too. Add one here, then use it in any formula above",
+      isCollapsed: true, isUnused: (value) => value.scaling.every((x) => isUsed(value, x.id)),
+      hint: "Nothing above uses these, but other features might",
     }),
     ...(isTaggedFirst(kind) ? [] : [tagsField(kind)]),
   );
@@ -639,11 +674,19 @@ export const adjustmentsType = object(field("grants", "Adjustments", list(() => 
 
 // MARK: Values
 
+// `scale(rage-damage)`, or `scale(srd:feature/martial-arts#die)`.
+export const anyScale = /scale\(\s*([^)\s]+)\s*\)/g;
+export const scaleIDs = (formula) => [...new Set([...formula.matchAll(anyScale)].map((x) => x[1]))];
+
+// Whether an entry's own formulas use one of its numbers that grow, at least
+// this many times.
+export const isUsed = ({ scaling, ...entry }, id, times = 1) => JSON.stringify(entry).split(`scale(${id})`).length > times;
+
 // What a new field starts as.
 export function blank(type) {
   switch (type.is) {
     case "object": return blankFields(type.fields);
-    case "list": case "progression": case "picks": case "checks": return [];
+    case "list": case "benefits": case "progression": case "picks": case "checks": return [];
     case "levels": return {};
     case "flag": return false;
     case "partID": return "";
@@ -698,14 +741,14 @@ export function assignIDs(entry, { onlyNamed = false } = {}) {
 
 // A line that describes a grant or another list item. `names` looks up what
 // IDs are called.
-export function title(value, type, names) {
+export function title(value, type, names, numbers = (x) => x) {
   const join = (...parts) => parts.filter((x) => x !== undefined && x !== "").join(" ");
   const summary = () => {
     switch (value.type) {
       case "modifier": {
         const sign = /^[-−]/.test(value.amount ?? "") ? "" : "+";
         const change = { atLeast: "at least", set: "set to" }[value.operation] ?? sign;
-        return value.stat && `${names(value.stat)} ${change}${change.length > 1 ? " " : ""}${value.amount ?? ""}`;
+        return value.stat && `${names(value.stat)} ${change}${change.length > 1 ? " " : ""}${numbers(value.amount) ?? ""}`;
       }
       case "abilityIncrease": return value.id && `+${value.amount} ${value.ability ? abilities.find((x) => x.value === value.ability).name : "to any ability"}`;
       case "spellList": return value.tag && `${value.spells?.length ?? 0} more ${value.tag}s`;
@@ -715,15 +758,15 @@ export function title(value, type, names) {
       case "immunity": return value.damageType && `Immunity to ${value.damageType}`;
       case "conditionImmunity": return value.condition && `Immunity to ${value.condition}`;
       case "rollMode": return value.on && join(capitalize(value.mode), "on", names(value.on), value.note && `(${value.note})`);
-      case "rollBonus": return value.on && join(`+${value.amount ?? ""}`, "on", names(value.on), value.note && `(${value.note})`);
+      case "rollBonus": return value.on && join(`+${numbers(value.amount) ?? ""}`, "on", names(value.on), value.note && `(${value.note})`);
       case "rollMinimum": return value.on && join(names(value.on), "rolls count as at least", value.minimum, value.note && `(${value.note})`);
       case "spellBonus": {
         const which = value.spells?.length ? value.spells.map((x) => names(x)).join(", ") : value.isCantripOnly ? "Cantrips" : "Spells";
-        const what = [value.damage && `+${value.damage} damage`, value.range, value.note].filter(Boolean).join(", ");
+        const what = [value.damage && `+${numbers(value.damage)} damage`, value.range, value.note].filter(Boolean).join(", ");
         return what && `${which}: ${what}`;
       }
-      case "hitDamage": return value.amount && join("Hits deal", value.amount, "extra", value.damageType, "damage");
-      case "unarmedStrike": return value.damage && `Unarmed Strikes deal ${value.damage}`;
+      case "hitDamage": return value.amount && join("Hits deal", numbers(value.amount), "extra", value.damageType, "damage");
+      case "unarmedStrike": return value.damage && `Unarmed Strikes deal ${numbers(value.damage)}`;
       case "infusion": return value.items?.length && `Infusion: ${value.items.map((x) => names(x)).join(", ")}`;
       case "spell": return value.spell && `Cast ${names(value.spell)}`;
       case "entry": return value.entry && names(value.entry);

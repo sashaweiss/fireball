@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { improvement, learningStyles, progressions, spellcastingFeature, subclassChoice } from "../FireballServer/Sources/FireballCore/public/classes.js";
-import { assignIDs, blankCase, blankEntry, copyOf, entryType, grant, isSimilar, kinds, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
+import { assignIDs, blankCase, blankEntry, copyOf, entryGrants, entryType, grant, isSimilar, isUsed, kinds, partsOf, scaleIDs, templates, title, wholeEffect } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
 const content = new URL("../content/", import.meta.url);
@@ -16,7 +16,7 @@ function problems(value, type, path) {
     const field = fields.find((x) => x.key === key);
     return field ? problems(child, field.type, `${path}.${key}`) : [`${path}.${key} is unknown`];
   }).concat(fields.filter((x) => !x.optional && x.type.is !== "flag" && !Array.isArray(value[x.key]) && value[x.key] === undefined
-    && !["list", "progression", "picks", "checks"].includes(x.type.is)).map((x) => `${path}.${x.key} is missing`));
+    && !["list", "benefits", "progression", "picks", "checks"].includes(x.type.is)).map((x) => `${path}.${x.key} is missing`));
   const check = (isValid) => (isValid ? [] : [`${path} is ${JSON.stringify(value)}`]);
   switch (type.is) {
     case "object": return fieldProblems(type.fields, ["kind"].filter(() => path.endsWith(".details")));
@@ -24,7 +24,7 @@ function problems(value, type, path) {
       const known = type.cases[value[type.key]];
       return known ? fieldProblems([...known.fields, ...type.common], [type.key]) : check(false);
     }
-    case "list": case "progression": return value.flatMap((x, index) => problems(x, type.of(), `${path}[${index}]`));
+    case "list": case "benefits": case "progression": return value.flatMap((x, index) => problems(x, type.of(), `${path}[${index}]`));
     case "select": return check(type.options.some((x) => x.value === value));
     case "checks": return check(value.every((x) => type.options.some((y) => y.value === x)));
     case "picks": return check(value.every((x) => typeof x === "string"));
@@ -119,4 +119,22 @@ test("offers similar entries to start from", () => {
   assert.deepEqual(similar({ kind: "armor", itemKind: "armor", isMagic: false }), ["armor"]);
   assert.deepEqual(similar({ kind: "gear", itemKind: "gear", isMagic: true }), ["wondrous"]);
   assert.deepEqual(similar({ kind: "feat", isMagic: false }), ["feat"]);
+});
+
+test("finds what's inside an entry", () => {
+  const effect = { type: "effect", id: "raging", name: "While raging", isForOthers: false, outlastsRest: true, grants: [
+    { type: "resource", id: "points", name: "Points", maximum: "scale(growing) + scale(a#b)" }, { type: "entry", entry: "x" },
+  ] };
+  const feature = { id: "f", name: "F", grants: [effect], scaling: [{ id: "growing", name: "Points", values: { 1: "2", 5: "3" } }] };
+  assert.deepEqual(entryGrants(feature).map((x) => x.entry), ["x"]);
+  const parts = partsOf(feature);
+  assert.deepEqual([parts.resources, parts.effects, parts.scaling].map((x) => x.map((y) => y.id)), [["points"], ["raging"], ["growing"]]);
+  assert.deepEqual(scaleIDs("scale(growing) + scale( a#b ) + scale(growing)"), ["growing", "a#b"]);
+  assert.equal(isUsed(feature, "growing"), true);
+  assert.equal(isUsed(feature, "growing", 2), false);
+  assert.equal(wholeEffect(feature), effect);
+  // Rage has uses and an action too, and other effects end with a rest.
+  assert.equal(wholeEffect({ grants: [effect, effect.grants[0]] }), undefined);
+  assert.equal(wholeEffect({ grants: [{ ...effect, outlastsRest: false }] }), undefined);
+  assert.equal(wholeEffect({ grants: [] }), undefined);
 });

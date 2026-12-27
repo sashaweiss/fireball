@@ -27,7 +27,7 @@ export class Catalog {
       for (const { value, name } of list) this.names.set(value, name);
     }
     for (const entry of this.entries) {
-      for (const part of [...entry.resources, ...entry.effects]) {
+      for (const part of [...entry.resources, ...entry.effects, ...entry.scaling]) {
         this.names.set(`${entry.id}#${part.id}`, `${part.name} (${entry.name})`);
       }
     }
@@ -35,6 +35,10 @@ export class Catalog {
 
   // Entries that aren't saved yet, by ID.
   drafts = new Map();
+
+  isFeature(id) {
+    return this.drafts.has(id) || this.entries.some((x) => x.id === id && x.kind === "feature");
+  }
 
   isEntry(id) {
     return this.entryIDs.has(id);

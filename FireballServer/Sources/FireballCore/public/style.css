@@ -627,7 +627,14 @@ button.info { color: var(--muted); }
 .form .field p { margin: var(--space-1) 0; }
 .form .field > .row:has(.picker) { flex-wrap: nowrap; }
 .form .flag + .flag { margin-top: -8px; }
-.insert { margin-top: var(--space-1); font-size: var(--size-small); }
+.feature-body > * + * { margin-top: var(--space-3); }
+.counts { margin-bottom: var(--space-2); }
+.field:has(> .growth), .field:has(> * > .growth) { grid-column: 1 / -1; }
+.growth .link { margin-top: var(--space-1); }
+.growth .nested { margin-top: 0; }
+.growth .nested > * + * { margin-top: var(--space-2); }
+.growth input[type="number"] { width: 64px; }
+.growth input.formula { flex: 1; min-width: 60px; max-width: 260px; }
 .form legend + :is(.list, .checks, .row) { margin-top: var(--space-1); }
 .plain-list + button { margin-top: 10px; }
 .picker { overflow-wrap: anywhere; text-align: left; }

@@ -482,7 +482,7 @@ export async function sheetPage(id) {
       h("li", { class: "row" },
         h("span", { class: "grow" }, h("button", {
           type: "button", class: "link", onclick: () => openEntry(effect.source.id),
-        }, effect.name)),
+        }, effect.name), effect.source.name !== effect.name && h("span", { class: "muted small" }, ` ${effect.source.name}`)),
         effect.isApplied ? h("button", {
           type: "button", "data-key": `effect-${effect.id}`, "data-next": "add-effect", "aria-label": `End ${effect.name}`,
           onclick: () => change("effect", { effect: effect.id, isActive: false }),

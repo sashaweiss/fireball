@@ -6,7 +6,7 @@ import { Form } from "./form.js";
 import { newPack } from "./packs.js";
 import { Catalog, describe, find, kindName, pick } from "./picker.js";
 import { askForSpellcasting, improvement, improvementLevels, progressions, spellcastingFeature, subclassChoice } from "./classes.js";
-import { assignIDs, blankEntry, copyOf, entryType, isSimilar, kinds, templates } from "./schema.js";
+import { assignIDs, blankEntry, copyOf, entryGrants, entryType, isSimilar, kinds, templates } from "./schema.js";
 
 const limit = 200;
 
@@ -125,63 +125,26 @@ async function editor({ entry, isNew = false, issues, packID, template }) {
 
   const problems = h("div", { class: "issues" });
   const save = h("button", { type: "submit", class: "primary" }, "Save");
-  // Features to save along with a class.
+  // Features to save along with it.
   const { drafts } = catalog;
 
   function featureEditor() {
-    // Those that something else gives too, or that are from a book, are copied
-    // first.
-    const isOwn = (x) => x.isHomebrew && x.packID === packID && x.sources.every((y) => y.id === entry.id);
-    const open = (feature, onDone, { isCopy = false } = {}) => {
-      const value = structuredClone(feature);
-      assignIDs(value, { onlyNamed: true });
-      const before = JSON.stringify(value);
-      const mayClose = () => JSON.stringify(value) === before || confirm("Close without keeping your changes to this feature?");
-      showDialog(feature.name || "New feature", (close) => [
-        isCopy && h("p", { class: "muted" }, `Your changes make a copy, only for this ${kind}.`),
-        featureForm(value, close, () => {
-          if (isCopy && JSON.stringify(value) === before) return;
-          drafts.set(value.id, value);
-          onDone(value.id);
-        }),
-      ], { mayClose });
-    };
-    const featureForm = (value, close, onDone) => {
-      const inner = new Form({
-        type: entryType("feature"), value, catalog, context: { kind: "feature" }, features: undefined,
-        onChange: ({ isTyping }) => { if (!isTyping) assignIDs(value, { onlyNamed: true }); },
-      });
-      return h("form", { novalidate: true, onsubmit: (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!inner.checkValidity()) return;
-        if (!value.name?.trim()) {
-          toast("Give it a name first");
-          return;
-        }
-        assignIDs(value);
-        close();
-        onDone();
-      } }, inner.element, h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Done"),
-        h("span", { class: "muted small" }, `Saved when you save the ${kind}`)));
-    };
-    const canEdit = (id) => drafts.has(id) || catalog.entries.some((x) => x.id === id && x.kind === "feature" && isOwn(x));
-    const canCopy = (id) => !canEdit(id) && catalog.entries.some((x) => x.id === id && x.kind === "feature");
+    const summary = (id) => catalog.entries.find((x) => x.id === id);
     return {
-      canEdit,
-      canCopy,
-      create: (onDone) => open(blankEntry("feature", uuid()), onDone),
-      edit: async (id, onDone) => {
-        try {
-          const feature = drafts.get(id) ?? (await get(`entries/${id}`)).entry;
-          if (canEdit(id)) return open(feature, onDone);
-          open(copyOf(feature, uuid()), (newID) => {
-            for (const grant of entry.grants) if (grant.entry === id) grant.entry = newID;
-            onDone();
-          }, { isCopy: true });
-        } catch (error) {
-          toast(error.message);
-        }
+      forms: new Map(),
+      newID: () => uuid(),
+      unsaved: () => [entry, ...drafts.values()],
+      // Others, such as those in books or that something else gives too, are
+      // copied before they change.
+      isOwn: (id, parentID) => {
+        const feature = summary(id);
+        return drafts.has(id) || (feature?.isHomebrew && feature.packID === packID && feature.sources.every((x) => x.id === parentID));
+      },
+      load: async (id) => drafts.get(id) ?? (await get(`entries/${id}`)).entry,
+      create: () => {
+        const feature = blankEntry("feature", uuid());
+        drafts.set(feature.id, feature);
+        return feature.id;
       },
       setUpSpellcasting: () => {
         const tags = catalog.choices({ source: "tags" }).map((x) => x.value).filter((x) => x.endsWith("-spell"));
@@ -190,7 +153,7 @@ async function editor({ entry, isNew = false, issues, packID, template }) {
           // Setting it up again replaces what it made before.
           const isOld = (x) => x.type === "entry" && catalog.name(x.entry) === "Spellcasting";
           const old = entry.grants.find((x) => isOld(x))?.entry;
-          const feature = spellcastingFeature({ id: old && canEdit(old) ? old : uuid(), ...answers });
+          const feature = spellcastingFeature({ id: old && features.isOwn(old, entry.id) ? old : uuid(), ...answers });
           if (old && old !== feature.id) feature.copiedFrom = [old];
           entry.grants = entry.grants.filter((x) => !isOld(x));
           drafts.set(feature.id, feature);
@@ -205,12 +168,24 @@ async function editor({ entry, isNew = false, issues, packID, template }) {
 
   const features = featureEditor();
 
-  // A class's features go with it to another pack.
+  // Those that nothing else gives, including those inside others.
+  const ownFeatures = async () => {
+    const own = new Map();
+    const visit = async (parent) => {
+      for (const { entry: id } of entryGrants(parent)) {
+        if (own.has(id) || !catalog.isFeature(id) || !features.isOwn(id, parent.id)) continue;
+        own.set(id, await features.load(id));
+        await visit(own.get(id));
+      }
+    };
+    await visit(entry);
+    return [...own.values()];
+  };
+
+  // An entry's own features go with it to another pack.
   const bringFeatures = async () => {
-    if (isNew || target.value === packID || !["class", "subclass"].includes(kind)) return;
-    for (const { entry: id } of entry.grants) {
-      if (id && features.canEdit(id) && !drafts.has(id)) drafts.set(id, (await get(`entries/${id}`)).entry);
-    }
+    if (isNew || target.value === packID) return;
+    for (const feature of await ownFeatures()) drafts.set(feature.id, feature);
   };
 
   const form = new Form({
@@ -245,22 +220,47 @@ async function editor({ entry, isNew = false, issues, packID, template }) {
   };
 
   // Those that were removed again aren't worth saving.
-  const usedDrafts = () => [...drafts.values()].filter((x) => entry.grants.some((y) => y.entry === x.id));
+  const usedDrafts = () => {
+    const used = new Set();
+    const visit = (parent) => {
+      for (const { entry: id } of entryGrants(parent)) {
+        const draft = drafts.get(id);
+        if (!draft || used.has(draft)) continue;
+        used.add(draft);
+        visit(draft);
+      }
+    };
+    visit(entry);
+    return [...used];
+  };
+
+  // Each goes next to its field, in the entry's form or a feature's.
+  const showIssues = (issues, saved) => {
+    const place = (x) => x.path.match(/^entries\[(\d+)\]\.?(.*)$/);
+    const others = saved.slice(1).flatMap((feature, index) => {
+      const own = issues.filter((x) => Number(place(x)?.[1]) === index + 1).map((x) => ({ ...x, path: place(x)[2] }));
+      const unplaced = features.forms.get(feature.id)?.showIssues(own) ?? own;
+      return unplaced.map((x) => ({ ...x, path: [feature.name || "New feature", x.path].filter(Boolean).join(" ") }));
+    });
+    return [...form.showIssues(issues.filter((x) => !place(x))), ...others];
+  };
 
   const send = async () => {
     document.querySelector("dialog[open]")?.close();
-    assignIDs(entry);
     problems.replaceChildren();
-    form.showIssues([]);
+    for (const x of [form, ...features.forms.values()]) x.showIssues([]);
     save.disabled = true;
+    let saved = [entry];
     try {
       await bringFeatures();
-      await post("entries", { pack: target.value || undefined, entries: [entry, ...usedDrafts()] });
+      saved = [entry, ...usedDrafts()];
+      for (const x of saved) assignIDs(x);
+      await post("entries", { pack: target.value || undefined, entries: saved });
       if (target.value) localStorage.setItem("pack", target.value);
       leave(`/content/edit/${entry.id}?saved`);
     } catch (error) {
       save.disabled = false;
-      const unplaced = error instanceof ApiError && error.issues ? form.showIssues(error.issues) : [{ path: "", message: error.message }];
+      const unplaced = error instanceof ApiError && error.issues ? showIssues(error.issues, saved) : [{ path: "", message: error.message }];
       problems.replaceChildren(...unplaced.map((x) => h("p", { class: "issue", role: "alert" }, [x.path, x.message].filter(Boolean).join(": "))));
       toast("Not saved: see what's marked");
     }
@@ -277,10 +277,14 @@ async function editor({ entry, isNew = false, issues, packID, template }) {
       }
     } }, action),
   ]);
-  const deleteEntry = () => confirm(`Delete ${entry.name}?`, "Characters that have it will lose it. This can't be undone.", "Delete", async () => {
-    await remove(`entries/${entry.id}`);
-    leave("/content");
-  });
+  const deleteEntry = async () => {
+    const names = (await ownFeatures().catch(() => [])).filter((x) => catalog.isEntry(x.id)).map((x) => x.name);
+    const others = names.length > 0 ? ` This also deletes what only it gives: ${names.join(", ")}.` : "";
+    confirm(`Delete ${entry.name}?`, `Characters that have it will lose it.${others} This can't be undone.`, "Delete", async () => {
+      await remove(`entries/${entry.id}`);
+      leave("/content");
+    });
+  };
 
   const subclasses = () => {
     const all = catalog.choices({ source: "entries", kinds: ["subclass"] }).filter((x) => catalog.entries.find((y) => y.id === x.value).subclassOf === entry.id);
@@ -343,7 +347,7 @@ function formulaHelp() {
     ["spellMod, spellDC", "Their modifier and save DC for this entry's spells"],
     ["speed", "Their walking speed"],
     ["speed(fly)", "Another speed: fly, swim, climb, or burrow"],
-    ["scale(rage-damage)", "A number that grows with level. Click in a formula to insert one"],
+    ["scale(rage-damage)", "A number that grows with level. Choose “Grows with level” to make one"],
     ["max(1, mod(cha))", "The highest of several"],
     ["half(level)", "Half, rounded down"],
   ];
