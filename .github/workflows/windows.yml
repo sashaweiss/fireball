@@ -1,6 +1,9 @@
 name: Windows
 
-on: workflow_dispatch
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -9,6 +12,9 @@ jobs:
   build:
     runs-on: windows-2022
     timeout-minutes: 40
+    outputs:
+      name: ${{ steps.run.outputs.name }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
@@ -37,46 +43,81 @@ jobs:
           "SDKROOT=$($user.SDKROOT)" >> $env:GITHUB_ENV
           $user.Path -split ";" | Where-Object { $_ } >> $env:GITHUB_PATH
 
+      # Builds Swift's libraries into the program, so it doesn't need their DLLs.
       - name: Build
         run: |
           swift --version
-          swift build --package-path FireballServer -c release --product fireball --force-resolved-versions
+          $lib = Join-Path $env:SDKROOT "usr\lib\swift_static\windows\x86_64"
+          # Swift asks for curl.lib, but it's installed as libcurl.lib.
+          $link = "/nodefaultlib:curl.lib", "$lib\libcurl.lib", "$lib\zlibstatic.lib",
+            "$lib\brotlidec.lib", "$lib\brotlicommon.lib", "ws2_32.lib", "crypt32.lib", "bcrypt.lib",
+            "iphlpapi.lib", "normaliz.lib", "secur32.lib", "advapi32.lib", "shell32.lib",
+            "shlwapi.lib", "ole32.lib", "userenv.lib", "rpcrt4.lib", "user32.lib"
+          $flags = @("--static-swift-stdlib", "-Xswiftc", "-L", "-Xswiftc", $lib) +
+            @($link | ForEach-Object { "-Xlinker", $_ })
+          swift build --package-path FireballServer -c release --product fireball `
+            --force-resolved-versions @flags
 
+      # Puts the Visual C++ DLLs in a subfolder, and has the program's manifest
+      # say to load them from there.
       - name: Package
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $bin = swift build --package-path FireballServer -c release --show-bin-path
-          $swift = where.exe swiftCore.dll | Where-Object { $_ -match "\\Runtimes\\" } |
-            Select-Object -First 1 | Split-Path
-          if (-not $swift) { throw "The Swift runtime wasn't found" }
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
             -latest -products * -property installationPath
-          New-Item -ItemType Directory dist | Out-Null
-          Copy-Item "$bin\fireball.exe", "$swift\*.dll" dist
-          # Not every PC has the Visual C++ runtime, which Swift's needs.
-          Copy-Item "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\*.dll" dist
-          if (-not (Test-Path dist\vcruntime140.dll)) { throw "The Visual C++ runtime wasn't found" }
-          Get-ChildItem dist | Format-Table Name, Length
+          $mt = Get-Item "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\mt.exe" | Select-Object -Last 1
+          New-Item -ItemType Directory dist\runtime | Out-Null
+          Copy-Item "$bin\fireball.exe" dist
+
+          $names = "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"
+          foreach ($name in $names) {
+            Copy-Item "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\$name" dist\runtime
+          }
+
+          $open = '<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">'
+          $identity = '<assemblyIdentity type="win32" name="runtime" version="1.0.0.0" processorArchitecture="amd64"/>'
+          $files = $names | ForEach-Object { "<file name=`"$_`"/>" }
+          "$open$identity$files</assembly>" | Set-Content dist\runtime\runtime.manifest
+          "$open<dependency><dependentAssembly>$identity</dependentAssembly></dependency></assembly>" |
+            Set-Content fireball.manifest
+          & $mt -nologo -manifest fireball.manifest "-outputresource:dist\fireball.exe;1"
+          Get-ChildItem dist -Recurse -File | Format-Table Name, Length
 
       - name: Run without Swift on the path
+        id: run
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
           $version = .\dist\fireball.exe --version
-          "VERSION=$version" >> $env:GITHUB_ENV
+          "name=fireball-$version-windows-x86_64" >> $env:GITHUB_OUTPUT
           $server = Start-Process .\dist\fireball.exe "start --verbose" -PassThru -NoNewWindow
           try {
             curl.exe -sSf --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4634/api/hello
             # The largest response, several times on one connection.
             $url = "http://127.0.0.1:4634/api/content"
             curl.exe -sSf -o NUL -o NUL -o NUL -w "%{http_code} %{size_download}\n" $url $url $url
+
+            # This machine has its own Visual C++ DLLs, so check that ours are used.
+            $loaded = (Get-Process -Id $server.Id).Modules.FileName |
+              Where-Object { $_ -match "\\(vcruntime|msvcp)140[^\\]*$" }
+            $loaded
+            if (-not $loaded -or ($loaded -notmatch "\\dist\\runtime\\")) {
+              throw "The Visual C++ DLLs weren't loaded from the runtime folder"
+            }
+
+            $PSNativeCommandUseErrorActionPreference = $false
+            $second = .\dist\fireball.exe start 2>&1 | Out-String
+            $second
+            if ($second -notmatch "already running") { throw "A second server didn't find the first" }
           } finally {
             Stop-Process $server
           }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
         with:
-          name: fireball-${{ env.VERSION }}-windows-x86_64
+          name: ${{ steps.run.outputs.name }}
           path: dist
           if-no-files-found: error
           retention-days: 7
@@ -85,3 +126,25 @@ jobs:
       - name: Test
         if: ${{ !cancelled() }}
         run: swift test --package-path FireballServer --force-resolved-versions
+
+  attach:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          NAME: ${{ needs.build.outputs.name }}
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: |
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > "$NAME.zip"
+          unzip -t "$NAME.zip"
+          sha256sum "$NAME.zip" > "$NAME.zip.sha256"
+          gh release upload "$TAG" "$NAME.zip" "$NAME.zip.sha256"
