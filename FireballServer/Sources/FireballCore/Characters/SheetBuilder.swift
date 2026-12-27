@@ -92,6 +92,7 @@ struct SheetBuilder {
         // Those that use each other get the amounts from before that.
         for speed in otherSpeeds() { speeds[speed.id] = speed.feet.total }
         if character.classes.count > 1 { checkMulticlassing() }
+        checkPrerequisites()
     }
 
     private static func magicBonus(item: CarriedItem, usual: Int?, active: ActiveGrants) -> Int {
@@ -130,6 +131,41 @@ struct SheetBuilder {
                 warnings.append("Multiclassing with \(entry.name) needs 13 \(names)")
             }
         }
+    }
+
+    private mutating func checkPrerequisites() {
+        for entry in active.entries.map({ $0.entry }) {
+            guard case .feat(let feat) = entry.details, let needs = feat.prerequisites else { continue }
+            var missing: [String] = []
+            if
+                !needs.abilities.isEmpty,
+                !needs.abilities.contains(where: { scores[$0]?.total ?? 0 >= needs.minimumScore })
+            {
+                let names = needs.abilities.map { $0.name }.joined(separator: " or ")
+                missing.append("\(needs.minimumScore) \(names)")
+            }
+            missing += needs.proficiencies.filter { !proficiencies.contains($0) }
+                .map { "proficiency in \($0.name)" }
+            if
+                !needs.entries.isEmpty,
+                !active.entries.contains(where: { needs.entries.contains($0.entry.id) })
+            {
+                missing.append(needs.entries.map { content.name(id: $0) }.joined(separator: " or "))
+            }
+            if needs.needsSpellcasting, casterClasses.isEmpty, !hasSpell {
+                missing.append("a spell you can cast")
+            }
+            guard !missing.isEmpty else { continue }
+            let warning = "\(entry.name) needs \(missing.formatted(.list(type: .and)))"
+            // Some can be taken more than once.
+            if !warnings.contains(warning) { warnings.append(warning) }
+        }
+    }
+
+    /// Whether anything besides a class's spellcasting gives them a spell.
+    private var hasSpell: Bool {
+        active.givenSpells.contains { content.entries[$0.spell]?.details.spell != nil }
+            || active.entries.contains { $0.entry.details.spell != nil }
     }
 
     private mutating func updateAbilityModifiers() {

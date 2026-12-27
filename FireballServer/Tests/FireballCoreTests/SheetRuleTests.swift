@@ -164,6 +164,34 @@ struct SheetRuleTests {
     }
 
     @Test
+    func warnsAboutPrerequisites() throws {
+        func feat(_ id: String, _ prerequisites: String) -> String {
+            entry(id, #"{"kind": "feat", "prerequisites": {\#(prerequisites)}}"#)
+        }
+        let content = try content(
+            feat("strong", #""abilities": ["str"], "minimumScore": 15"#),
+            feat("clever", #""abilities": ["int", "cha"]"#),
+            feat("armored", #""proficiencies": ["armor.heavy"]"#),
+            feat("caster", #""needsSpellcasting": true"#),
+            feat("next", #""entries": ["strong", "srd:race/elf"]"#),
+            feat("several", #""abilities": ["int"], "proficiencies": ["skill.arcana"], "needsSpellcasting": true"#),
+        )
+        func warnings(_ feats: String..., extra: String...) throws -> [String] {
+            var fighter = try exampleFighter()
+            fighter.grants = try feats.map { try grant(#"{"type": "entry", "entry": "\#($0)"}"#) }
+                + extra.map { try grant($0) }
+            return Sheet.derive(character: fighter, content: content).warnings
+        }
+        #expect(try warnings("strong", "armored", "next").isEmpty)
+        #expect(try warnings("clever") == ["clever needs 13 Intelligence or Charisma"])
+        #expect(try warnings("next") == ["next needs strong or Elf"])
+        #expect(try warnings("several")
+            == ["several needs 13 Intelligence, proficiency in Arcana, and a spell you can cast"])
+        let light = #"{"type": "spell", "id": "light", "spell": "srd:spell/light", "costs": []}"#
+        #expect(try warnings("caster", extra: light).isEmpty)
+    }
+
+    @Test
     func increasesStopAtTheirMaximum() throws {
         let content = try content()
         var fighter = try exampleFighter()

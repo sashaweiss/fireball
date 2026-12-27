@@ -551,7 +551,16 @@ const details = {
   ],
   subrace: [field("race", "Race", entry("race"))],
   background: [startingEquipment],
-  feat: [field("isRepeatable", "Can be taken more than once", flag)],
+  feat: [
+    optional("prerequisites", "Prerequisites", object(
+      field("abilities", "Ability score", checks(abilities), { hint: "One of these has to be high enough. Leave empty for any scores" }),
+      field("minimumScore", "At least", integer, { initial: 13 }),
+      field("proficiencies", "Proficiency in", proficiencies),
+      field("entries", "Any of these", entries("race", "subrace", "class", "subclass", "feat", "feature"), { hint: "Such as a race, or an earlier feat" }),
+      field("needsSpellcasting", "Can cast at least one spell", flag),
+    ), { hint: "Anyone can still take it, but the sheet shows a warning if something's missing" }),
+    field("isRepeatable", "Can be taken more than once", flag),
+  ],
   feature: [],
   rule: [],
 };

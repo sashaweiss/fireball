@@ -258,10 +258,33 @@ struct Subrace: Codable, Equatable, Sendable {
 struct Feat: Codable, Equatable, Sendable {
     /// Whether it can be taken more than once.
     var isRepeatable: Bool
+    /// The sheet warns if the character doesn't meet these.
+    var prerequisites: Prerequisites?
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         isRepeatable = try container.decodeFlag(.isRepeatable)
+        prerequisites = try container.decodeIfPresent(Prerequisites.self, forKey: .prerequisites)
+    }
+
+    struct Prerequisites: Codable, Equatable, Sendable {
+        /// One of these has to be at least `minimumScore`. Empty for no limit.
+        var abilities: [Ability]
+        var minimumScore: Int
+        /// All of these.
+        var proficiencies: [Proficiency]
+        /// One of these, such as a race or another feat. Empty for no limit.
+        var entries: [EntryID]
+        var needsSpellcasting: Bool
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            abilities = try container.decodeList(.abilities)
+            minimumScore = try container.decodeIfPresent(Int.self, forKey: .minimumScore) ?? 13
+            proficiencies = try container.decodeList(.proficiencies)
+            entries = try container.decodeList(.entries)
+            needsSpellcasting = try container.decodeFlag(.needsSpellcasting)
+        }
     }
 }
 
