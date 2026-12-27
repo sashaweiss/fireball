@@ -15,6 +15,7 @@ let uiFiles: [String: Data] = [
     "entry.js": Data(PackageResources.entry_js),
     "form.js": Data(PackageResources.form_js),
     "markdown.js": Data(PackageResources.markdown_js),
+    "packs.js": Data(PackageResources.packs_js),
     "picker.js": Data(PackageResources.picker_js),
     "schema.js": Data(PackageResources.schema_js),
     "sheet.js": Data(PackageResources.sheet_js),
@@ -40,9 +41,22 @@ struct CharacterSummary: Encodable {
     let description: String
 }
 
+/// Entries to save together, such as a class and its features.
+struct SavedEntries: Codable {
+    /// The homebrew pack to put them in. Nil for wherever they are.
+    let pack: String?
+    let entries: [Entry]
+}
+
+struct PackProfile: Codable {
+    let name: String
+    let author: String?
+}
+
 struct EntryResponse: Encodable {
     let entry: Entry
     let pack: String
+    let packID: String
     let isHomebrew: Bool
     /// The entry before the player's edit, if there's one.
     let original: Entry?
@@ -167,12 +181,12 @@ public struct Router: Sendable {
         case ("GET", "vocabulary", 1):
             return .json(VocabularySummary(content: await content.content()))
         case ("POST", "entries", 1):
-            let entry = try StrictJSON.decode(Entry.self, data: request.body)
-            guard UUID(uuidString: entry.id.string) != nil else {
-                throw ContentError("a new entry's ID must be a UUID")
-            }
-            try await content.add(entry)
-            return await self.entry(id: entry.id.string, status: 201)
+            let saved = try StrictJSON.decode(SavedEntries.self, data: request.body)
+            guard let first = saved.entries.first else { throw ContentError("nothing to save") }
+            try await content.save(saved.entries, packID: saved.pack)
+            return await entry(id: first.id.string)
+        case (_, "packs", _):
+            return try await packs(request, path: Array(path.dropFirst()))
         case (_, "entries", 2...):
             // IDs can contain slashes.
             return try await entry(request, id: path.dropFirst().joined(separator: "/"))
@@ -207,11 +221,6 @@ public struct Router: Sendable {
         switch request.method {
         case "GET":
             return await entry(id: id)
-        case "PUT":
-            let entry = try StrictJSON.decode(Entry.self, data: request.body)
-            guard entry.id.string == id else { throw ContentError("the ID can't change") }
-            try await content.update(entry)
-            return await self.entry(id: id)
         case "DELETE":
             try await content.delete(id: EntryID(string: id))
             return .json(["ok": true])
@@ -220,21 +229,52 @@ public struct Router: Sendable {
         }
     }
 
-    private func entry(id: String, status: Int = 200) async -> Response {
+    private func packs(_ request: Request, path: [String]) async throws -> Response {
+        switch (request.method, path.first, path.count) {
+        case ("GET", nil, _):
+            return .json(await content.packs())
+        case ("POST", nil, _):
+            let profile = try StrictJSON.decode(PackProfile.self, data: request.body)
+            return .json(["id": try await content.addPack(name: profile.name)], status: 201)
+        case ("POST", "import", 1), ("POST", "replace", 1):
+            return .json(try await content.importPack(
+                data: request.body,
+                isReplacing: path[0] == "replace",
+            ))
+        case ("GET", let id?, 2) where path[1] == "file":
+            let (name, data) = try await content.exportPack(id: id)
+            return Response(
+                contentType: "application/json; charset=utf-8",
+                body: data,
+                headers: ["Content-Disposition": "attachment; filename=\"\(name)\""],
+            )
+        case ("POST", let id?, 1):
+            let profile = try StrictJSON.decode(PackProfile.self, data: request.body)
+            try await content.updatePack(id: id, name: profile.name, author: profile.author)
+            return .json(["ok": true])
+        case ("DELETE", let id?, 1):
+            try await content.removePack(id: id)
+            return .json(["ok": true])
+        default:
+            return .error("not found", status: 404)
+        }
+    }
+
+    private func entry(id: String) async -> Response {
         let rejected = await content.rejected().first { $0.entry.id.string == id }
         let content = await content.content()
         if let rejected {
             return .json(
                 EntryResponse(
                     entry: rejected.entry,
-                    pack: rejected.pack,
+                    pack: rejected.pack.name,
+                    packID: rejected.pack.id,
                     isHomebrew: rejected.original == nil,
                     original: rejected.original,
                     isEditOutdated: false,
                     bases: nil,
                     issues: rejected.issues,
                 ),
-                status: status,
             )
         }
         guard
@@ -254,13 +294,13 @@ public struct Router: Sendable {
             EntryResponse(
                 entry: entry,
                 pack: pack.name,
+                packID: pack.id,
                 isHomebrew: !content.bookIDs.contains(pack.id),
                 original: content.edits[id] == nil ? nil : content.original(id: id),
                 isEditOutdated: content.isEditOutdated(id: id),
                 bases: bases,
                 issues: nil,
             ),
-            status: status,
         )
     }
 }

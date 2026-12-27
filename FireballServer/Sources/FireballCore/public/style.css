@@ -99,14 +99,14 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 button:active:not(:disabled) { background: var(--soft); }
 button:disabled { opacity: 0.45; cursor: default; }
 
-button.primary, a.button {
+button.primary, a.button.primary {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
 }
 
-button.primary:hover, button.primary:active:not(:disabled), a.button:hover {
+button.primary:hover, button.primary:active:not(:disabled), a.button.primary:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
@@ -705,6 +705,8 @@ dialog > header button.plain:hover { background: var(--soft); }
 .groups button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); }
 .new-choices:not(:empty) { margin-top: var(--space-2); }
 .new-choices input { flex: 1; }
+
+.packs li { padding: var(--space-3) 0; border-top: 1px solid var(--hairline); }
 
 /* Dice */
 

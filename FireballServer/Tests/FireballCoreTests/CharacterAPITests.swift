@@ -241,7 +241,7 @@ struct CharacterAPITests {
         let id = UUID().uuidString
         let feat = #"{"id": "\#(id)", "name": "Lucky", "text": "", "isFullyAutomated": true,"#
             + #" "details": {"kind": "feature"}, "grants": []}"#
-        #expect(await send("POST", "entries", feat).status == 201)
+        #expect(await send("POST", "entries", #"{"entries": [\#(feat)]}"#).status == 200)
         let grant = #"{"type": "entry", "entry": "\#(id)"}"#
         _ = try await change("grants", #"{"grants": [\#(grant)]}"#)
         #expect(await send("DELETE", "entries/\(id)").status == 200)

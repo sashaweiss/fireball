@@ -12,6 +12,7 @@ struct EntrySummary: Encodable {
     let kind: Details.Kind
     let tags: [String]
     let pack: String
+    let packID: String
     let isHomebrew: Bool
     let isEdited: Bool
     /// The classes, race, and so on that give a feature.
@@ -55,6 +56,7 @@ struct ContentSummary: Encodable {
                     kind: entry.details.kind,
                     tags: entry.tags,
                     pack: pack.name,
+                    packID: pack.id,
                     isHomebrew: !content.bookIDs.contains(pack.id),
                     isEdited: content.edits[entry.id] != nil,
                     sources: entry.details.kind == .feature ? (sources[entry.id] ?? []).sorted() : [],

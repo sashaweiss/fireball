@@ -1,8 +1,9 @@
 // The list of rules content, and the pages for making and changing it.
-import { ApiError, get, post, put, remove } from "./api.js";
+import { ApiError, get, post, remove } from "./api.js";
 import { h, showDialog, toast } from "./dom.js";
 import { openEntry } from "./entry.js";
 import { Form } from "./form.js";
+import { newPack } from "./packs.js";
 import { Catalog, describe, find, kindName } from "./picker.js";
 import { assignIDs, blankEntry, entryType, kinds, templates } from "./schema.js";
 
@@ -18,13 +19,13 @@ export async function contentPage() {
   const select = (label, options, value) => h("select", { "aria-label": label },
     options.map(([key, name]) => h("option", { value: key, selected: key === value }, name)));
   const kind = select("Kind", [["", "Everything"], ...kinds.map((x) => [x.value, x.name])], saved.get("kind"));
-  const source = select("Source", [["", "Any source"], ["homebrew", "Homebrew"], ["edited", "Edited"], ...[...new Set(all.map((x) => x.pack))].sort().map((x) => [x, x])], saved.get("source"));
+  const source = select("Source", [["", "Any source"], ["homebrew", "Homebrew"], ["edited", "Edited"], ...[...new Map(all.map((x) => [x.packID, x.pack]))].sort((a, b) => a[1].localeCompare(b[1]))], saved.get("source"));
   const list = h("ul", { class: "entries" });
   const count = h("p", { class: "muted small", role: "status" });
 
   const render = () => {
     const matches = find(all, search.value.trim()).filter((x) => (!kind.value || x.kind === kind.value)
-      && (!source.value || (source.value === "homebrew" ? x.isHomebrew : source.value === "edited" ? x.isEdited : x.pack === source.value)));
+      && (!source.value || (source.value === "homebrew" ? x.isHomebrew : source.value === "edited" ? x.isEdited : x.packID === source.value)));
     list.replaceChildren(...matches.slice(0, limit).map((x) => h("li", { class: "row" },
       h("button", { type: "button", class: "link", onclick: () => openEntry(x.id) }, x.name),
       h("span", { class: "grow muted small" }, x.note),
@@ -45,7 +46,7 @@ export async function contentPage() {
   } }, h("option", { value: "" }, "New…"), templates.map((x) => h("optgroup", { label: x.label }, x.items.map((y) => h("option", { value: y.id }, y.name)))));
 
   return h("main", { class: "medium" },
-    h("div", { class: "row" }, h("h1", { class: "grow" }, "Content"), create),
+    h("div", { class: "row" }, h("h1", { class: "grow" }, "Content"), h("a", { class: "button", href: "/content/packs" }, "Packs"), create),
     problems.length > 0 && h("div", { class: "warnings", role: "alert" },
       h("strong", {}, "Some content couldn't be used"),
       h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, x.issues.map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; ")))),
@@ -86,7 +87,7 @@ function uuid() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
-async function editor({ entry, isNew = false, isHomebrew = true, original, isEditOutdated = false, issues, pack, template }) {
+async function editor({ entry, isNew = false, isHomebrew = true, original, isEditOutdated = false, issues, pack, packID, template }) {
   const catalog = await Catalog.load();
   const { kind } = entry.details;
   let saved = JSON.stringify(entry);
@@ -100,7 +101,8 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
     type: entryType(kind), value: entry, catalog, context: { kind }, 
     onChange: ({ isTyping }) => { if (!isTyping) assignIDs(entry, { onlyNamed: true }); },
   });
-  const isChanged = () => JSON.stringify(entry) !== saved;
+  const target = isHomebrew ? await packPicker(packID) : undefined;
+  const isChanged = () => JSON.stringify(entry) !== saved || (!isNew && target && target.value !== packID);
   const warn = (event) => { if (isChanged()) event.preventDefault(); };
   window.addEventListener("beforeunload", warn);
   // Filling in defaults isn't a change.
@@ -133,8 +135,8 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
     form.showIssues([]);
     save.disabled = true;
     try {
-      if (isNew) await post("entries", entry);
-      else await put(`entries/${entry.id}`, entry);
+      await post("entries", { pack: target?.value || undefined, entries: [entry] });
+      if (target?.value) localStorage.setItem("pack", target.value);
       leave(`/content/edit/${entry.id}?saved`);
     } catch (error) {
       save.disabled = false;
@@ -172,7 +174,7 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
   return h("main", { class: "medium" },
     h("h1", {}, isNew ? `New ${newName}` : entry.name),
     template?.hint && h("p", {}, template.hint),
-    h("p", { class: "muted" }, isNew || isHomebrew ? `${kindName(kind)}, homebrew`
+    h("p", { class: "muted" }, isNew || isHomebrew ? h("label", { class: "row" }, `${kindName(kind)}, homebrew in`, target)
       : `${kindName(kind)} from ${pack}. Your edits are kept separately, so you can always bring back the original.`),
     issues && h("p", { class: "warnings", role: "alert" }, original ? "This edit isn't in use, so the original is used instead. " : "This isn't in use. ",
       issues.length ? "Fix what's marked below." : "Something else in its pack has a problem."),
@@ -186,6 +188,29 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
         h("span", { class: "grow" }),
         !isNew && isHomebrew && h("button", { type: "button", class: "danger", onclick: deleteEntry }, "Delete"),
         original && h("button", { type: "button", class: "danger", onclick: revert }, "Undo your edits"))));
+}
+
+// Which homebrew pack an entry goes in: the one it's in, or the last one used.
+async function packPicker(current) {
+  const { packs } = await get("packs");
+  const homebrew = packs.filter((x) => x.kind === "homebrew" && (x.isInUse || x.id === current));
+  const wanted = current ?? localStorage.getItem("pack");
+  let value = homebrew.find((x) => x.id === wanted)?.id ?? homebrew[0]?.id ?? "";
+  const add = (id, name) => h("option", { value: id, selected: id === value }, name);
+  const make = h("option", { value: "new" }, "New pack…");
+  const select = h("select", { "aria-label": "Pack", onchange: () => {
+    if (select.value !== "new") {
+      value = select.value;
+      return;
+    }
+    select.value = value;
+    newPack((id, name) => {
+      make.before(add(id, name));
+      value = id;
+      select.value = id;
+    });
+  } }, homebrew.length ? homebrew.map((x) => add(x.id, x.name)) : add("", "Homebrew"), make);
+  return select;
 }
 
 function formulaHelp() {

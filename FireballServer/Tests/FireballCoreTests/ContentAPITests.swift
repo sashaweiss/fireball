@@ -42,6 +42,15 @@ struct ContentAPITests {
         try #require(try await send("GET", "entries/\(id)").body["entry"] as? [String: Any])
     }
 
+    private func save(
+        _ entries: [String: Any]...,
+        pack: String? = nil,
+    ) async throws -> (status: Int, body: [String: Any]) {
+        var body: [String: Any] = ["entries": entries]
+        body["pack"] = pack
+        return try await send("POST", "entries", body)
+    }
+
     private func names(_ directory: String) -> [String] {
         let url = self.directory.url.appendingPathComponent(directory)
         return (try? FileManager.default.contentsOfDirectory(atPath: url.path))?.sorted() ?? []
@@ -51,15 +60,14 @@ struct ContentAPITests {
     func createsChangesAndDeletesHomebrew() async throws {
         let id = UUID().uuidString
         var new = feature(id: id, grants: [["type": "resistance", "damageType": "fire"]])
-        #expect(try await send("POST", "entries", new).status == 201)
-        #expect(try await send("POST", "entries", new).status == 400)
+        #expect(try await save(new).status == 200)
         new["name"] = "Renamed"
-        let changed = try await send("PUT", "entries/\(id)", new)
+        let changed = try await save(new)
         #expect(changed.status == 200 && changed.body["isHomebrew"] as? Bool == true)
         #expect(try await entry(id)["name"] as? String == "Renamed")
         // A second one goes in the same pack.
         let user = feature(grants: [["type": "entry", "entry": id]])
-        #expect(try await send("POST", "entries", user).status == 201)
+        #expect(try await save(user).status == 200)
         #expect(names("packs") == ["homebrew.json"])
 
         let refused = try await send("DELETE", "entries/\(id)")
@@ -70,16 +78,75 @@ struct ContentAPITests {
     }
 
     @Test
+    func keepsHomebrewInPacks() async throws {
+        let first = try #require(try await send("POST", "packs", ["name": "Tides"]).body["id"] as? String)
+        let second = try #require(try await send("POST", "packs", ["name": "Tides"]).body["id"] as? String)
+        #expect(try await send("POST", "packs", ["name": " "]).status == 400)
+        #expect(names("packs") == ["tides-2.json", "tides.json"])
+        let id = UUID().uuidString
+        let user = feature(grants: [["type": "entry", "entry": id]])
+        // They refer to each other, so neither could be saved alone.
+        #expect(try await save(user, pack: first).status == 400)
+        #expect(try await save(user, feature(id: id, grants: []), pack: first).status == 200)
+        #expect(try await save(feature(grants: []), pack: "nope").status == 400)
+
+        #expect(try await save(feature(id: id, grants: []), pack: second).body["packID"] as? String == second)
+        // Without a pack, it stays there.
+        #expect(try await save(feature(id: id, grants: [])).body["packID"] as? String == second)
+        #expect(try await send("DELETE", "packs/\(second)").status == 400)
+        #expect(try await send("POST", "packs/\(first)", ["name": "Reefs", "author": "Ana"]).status == 200)
+
+        let file = try await send("GET", "packs/\(first)/file").body
+        #expect(file["name"] as? String == "Reefs" && file["author"] as? String == "Ana")
+        #expect((file["entries"] as? [Any])?.count == 1)
+        #expect(try await send("DELETE", "packs/\(first)").status == 200)
+        #expect(names("removed") == ["tides.json"] && names("packs") == ["tides-2.json"])
+        #expect(try await send("POST", "packs/import", file).body["isAdded"] as? Bool == true)
+        #expect(names("packs") == ["reefs.json", "tides-2.json"])
+        let again = try await send("POST", "packs/import", file).body
+        #expect(again["isAdded"] as? Bool == false && again["existing"] as? String == "Reefs")
+        #expect(try await send("POST", "packs/replace", file).body["isAdded"] as? Bool == true)
+        #expect(names("packs").count == 2 && names("removed").count == 2)
+    }
+
+    @Test
+    func importsBooks() async throws {
+        let book: [String: Any] = [
+            "schemaVersion": 1,
+            "id": "tides",
+            "name": "Book of Tides",
+            "entries": [feature(id: "tides:feature/a", grants: [])],
+        ]
+        #expect(try await send("POST", "packs/import", book).status == 200)
+        #expect(names("books") == ["tides.json"])
+        var changed = feature(id: "tides:feature/a", grants: [])
+        changed["name"] = "Changed"
+        #expect(try await save(changed).body["isHomebrew"] as? Bool == false)
+        let packs = try #require(try await send("GET", "packs").body["packs"] as? [[String: Any]])
+        #expect(packs.map { $0["kind"] as? String } == ["srd", "book"])
+        #expect(packs[1]["editCount"] as? Int == 1)
+
+        var broken = book
+        broken["id"] = "broken"
+        broken["entries"] = [feature(id: "broken:x", grants: [["type": "entry", "entry": "broken:y"]])]
+        #expect(try await send("POST", "packs/import", broken).status == 400)
+        broken["id"] = "srd"
+        #expect(try await send("POST", "packs/import", broken).status == 400)
+        #expect(try await send("DELETE", "packs/srd").status == 400)
+        #expect(names("books") == ["tides.json"])
+    }
+
+    @Test
     func reportsIssuesByField() async throws {
         let new = feature(grants: [
             ["type": "modifier", "stat": "armorClass", "operation": "add", "amount": "1d4"],
         ])
-        let result = try await send("POST", "entries", new)
+        let result = try await save(new)
         let issues = try #require(result.body["issues"] as? [[String: String]])
         #expect(result.status == 400)
         #expect(issues == [["path": "grants[0].amount", "message": "can't contain dice"]])
         #expect(names("packs").isEmpty)
-        #expect(try await send("POST", "entries", feature(id: "srd:x", grants: [])).status == 400)
+        #expect(try await save(feature(id: "srd:x", grants: [])).status == 400)
     }
 
     @Test
@@ -88,7 +155,7 @@ struct ContentAPITests {
         let original = try await entry(id)
         var edited = original
         edited["name"] = "Long Sword"
-        let result = try await send("PUT", "entries/\(id)", edited)
+        let result = try await save(edited)
         #expect(result.status == 200 && names("edits").count == 1)
         #expect((result.body["original"] as? [String: Any])?["name"] as? String == "Longsword")
         #expect(try await entry(id)["name"] as? String == "Long Sword")
@@ -98,8 +165,8 @@ struct ContentAPITests {
         #expect(try await entry(id)["name"] as? String == "Longsword" && names("edits").isEmpty)
 
         // Saving the original again is the same as reverting.
-        _ = try await send("PUT", "entries/\(id)", edited)
-        #expect(try await send("PUT", "entries/\(id)", original).body["original"] == nil)
+        _ = try await save(edited)
+        #expect(try await save(original).body["original"] == nil)
         #expect(names("edits").isEmpty)
     }
 
@@ -113,7 +180,7 @@ struct ContentAPITests {
             "maximum": "1",
             "recovery": [Any](),
         ]
-        #expect(try await send("POST", "entries", feature(id: id, grants: [pool])).status == 201)
+        #expect(try await save(feature(id: id, grants: [pool])).status == 200)
         let user = feature(grants: [[
             "type": "action",
             "id": "use",
@@ -121,21 +188,21 @@ struct ContentAPITests {
             "activation": "action",
             "costs": [["resource": "\(id)#pool", "amount": "1"]],
         ]])
-        #expect(try await send("POST", "entries", user).status == 201)
-        #expect(try await send("PUT", "entries/\(id)", feature(id: id, grants: [])).status == 400)
+        #expect(try await save(user).status == 200)
+        #expect(try await save(feature(id: id, grants: [])).status == 400)
         #expect(try await send("GET", "entries/\(user["id"]!)").status == 200)
 
         // The same goes for editing the SRD.
         var ki = try await entry("srd:feature/ki")
         ki["grants"] = [Any]()
-        #expect(try await send("PUT", "entries/srd:feature/ki", ki).status == 400)
+        #expect(try await save(ki).status == 400)
         #expect(names("edits").isEmpty)
     }
 
     @Test
     func neverReplacesUnreadableFiles() async throws {
         try directory.write(Data("{".utf8), path: "packs/homebrew.json")
-        #expect(try await send("POST", "entries", feature(grants: [])).status == 400)
+        #expect(try await save(feature(grants: [])).status == 400)
         let file = directory.url.appendingPathComponent("packs/homebrew.json")
         #expect(try Data(contentsOf: file) == Data("{".utf8))
         let problems = try await send("GET", "content").body["problems"] as? [Any]
@@ -157,7 +224,7 @@ struct ContentAPITests {
         )
         let file = directory.url.appendingPathComponent("packs/homebrew.json")
         let before = try Data(contentsOf: file)
-        #expect(try await send("POST", "entries", feature(grants: [])).status == 400)
+        #expect(try await save(feature(grants: [])).status == 400)
         #expect(try Data(contentsOf: file) == before)
     }
 
@@ -187,7 +254,7 @@ struct ContentAPITests {
     func opensAndFixesBrokenEntries() async throws {
         let missing: [[String: Any]] = [["type": "entry", "entry": "gone"]]
         let ids = (0..<3).map { _ in UUID().uuidString }
-        for id in ids { _ = try await send("POST", "entries", feature(id: id, grants: [])) }
+        for id in ids { _ = try await save(feature(id: id, grants: [])) }
         try change("packs/homebrew.json") { pack in
             pack["entries"] = ids.enumerated().map { index, id in
                 feature(id: id, grants: index < 2 ? missing : [])
@@ -200,7 +267,7 @@ struct ContentAPITests {
         #expect(try await send("GET", "entries/\(ids[2])").body["issues"] as? [String] == [])
         // One at a time.
         for id in ids[0..<2] {
-            #expect(try await send("PUT", "entries/\(id)", feature(id: id, grants: [])).status == 200)
+            #expect(try await save(feature(id: id, grants: [])).status == 200)
         }
         #expect(try await send("GET", "entries/\(ids[2])").body["issues"] == nil)
     }
@@ -210,7 +277,7 @@ struct ContentAPITests {
         let id = "srd:feature/second-wind"
         var edited = try await entry(id)
         edited["name"] = "Mine"
-        _ = try await send("PUT", "entries/\(id)", edited)
+        _ = try await save(edited)
         let name = try #require(names("edits").first)
         try change("edits/\(name)") { edit in
             edited["grants"] = [["type": "entry", "entry": "gone"]]
@@ -224,12 +291,12 @@ struct ContentAPITests {
 
     @Test
     func savesThroughLinks() async throws {
-        _ = try await send("POST", "entries", feature(grants: []))
+        _ = try await save(feature(grants: []))
         let file = directory.url.appendingPathComponent("packs/homebrew.json")
         let target = directory.url.appendingPathComponent("elsewhere.json")
         try FileManager.default.moveItem(at: file, to: target)
         try FileManager.default.createSymbolicLink(at: file, withDestinationURL: target)
-        #expect(try await send("POST", "entries", feature(grants: [])).status == 201)
+        #expect(try await save(feature(grants: [])).status == 200)
         let path = try FileManager.default.destinationOfSymbolicLink(atPath: file.path)
         #expect(path == target.path)
     }

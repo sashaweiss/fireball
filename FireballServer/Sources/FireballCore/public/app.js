@@ -2,6 +2,7 @@ import { buildPage } from "./build.js";
 import { charactersPage } from "./characters.js";
 import { contentPage, editPage, newPage } from "./content.js";
 import { h, watchPresses } from "./dom.js";
+import { packsPage } from "./packs.js";
 import { sheetPage } from "./sheet.js";
 import { createTray } from "./tray.js";
 
@@ -14,6 +15,7 @@ async function page() {
   }
   if (section === "content") {
     if (id === "new") return newPage(new URLSearchParams(location.search));
+    if (id === "packs") return packsPage();
     // IDs can contain slashes.
     if (id === "edit") return editPage(rest.join("/"));
     return contentPage();
