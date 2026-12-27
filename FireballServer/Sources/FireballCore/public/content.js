@@ -5,6 +5,7 @@ import { openEntry } from "./entry.js";
 import { Form } from "./form.js";
 import { newPack } from "./packs.js";
 import { Catalog, describe, find, kindName } from "./picker.js";
+import { askForSpellcasting, improvement, improvementLevels, progressions, spellcastingFeature, subclassChoice } from "./classes.js";
 import { assignIDs, blankEntry, entryType, kinds, templates } from "./schema.js";
 
 const limit = 200;
@@ -66,7 +67,10 @@ export async function newPage(query) {
     return editor({ entry: { ...entry, id: uuid(), name: `${entry.name} (copy)` }, isNew: true });
   }
   if (!template) throw new Error("There's no such kind of content.");
-  return editor({ entry: blankEntry(template.kind, uuid(), template), isNew: true, template });
+  const entry = blankEntry(template.kind, uuid(), template);
+  if (template.kind === "class") entry.grants = [subclassChoice(3), ...improvementLevels.map((x) => improvement(x))];
+  if (template.kind === "subclass" && query.get("class")) entry.details.class = query.get("class");
+  return editor({ entry, isNew: true, template });
 }
 
 export async function editPage(id) {
@@ -97,12 +101,83 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
 
   const problems = h("div", { class: "issues" });
   const save = h("button", { type: "submit", class: "primary" }, "Save");
+  // Features to save along with a class.
+  const { drafts } = catalog;
+
+  function featureEditor() {
+    const isHere = (x) => x.kind === "feature" && x.isHomebrew && (x.packID === packID || !isHomebrew);
+    const open = (feature, onDone) => {
+      const value = structuredClone(feature);
+      assignIDs(value, { onlyNamed: true });
+      const before = JSON.stringify(value);
+      const mayClose = () => JSON.stringify(value) === before || confirm("Close without keeping your changes to this feature?");
+      showDialog(feature.name || "New feature", (close) => featureForm(value, close, onDone), { mayClose });
+    };
+    const featureForm = (value, close, onDone) => {
+      const inner = new Form({
+        type: entryType("feature"), value, catalog, context: { kind: "feature" }, features: undefined,
+        onChange: ({ isTyping }) => { if (!isTyping) assignIDs(value, { onlyNamed: true }); },
+      });
+      return h("form", { novalidate: true, onsubmit: (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!inner.checkValidity()) return;
+        if (!value.name?.trim()) {
+          toast("Give it a name first");
+          return;
+        }
+        assignIDs(value);
+        drafts.set(value.id, value);
+        close();
+        onDone(value.id);
+      } }, inner.element, h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Done"),
+        h("span", { class: "muted small" }, `Saved when you save the ${kind}`)));
+    };
+    const canEdit = (id) => drafts.has(id) || catalog.entries.some((x) => x.id === id && isHere(x));
+    return {
+      canEdit,
+      create: (onDone) => open(blankEntry("feature", uuid()), onDone),
+      edit: async (id, onDone) => {
+        try {
+          open(drafts.get(id) ?? (await get(`entries/${id}`)).entry, onDone);
+        } catch (error) {
+          toast(error.message);
+        }
+      },
+      setUpSpellcasting: () => {
+        const tags = catalog.choices({ source: "tags" }).map((x) => x.value).filter((x) => x.endsWith("-spell"));
+        const newTag = `${(entry.name || kind).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-spell`;
+        askForSpellcasting({ kind, tags: tags.filter((x) => x !== newTag), newTag, current: entry.details.spellcasting }, (answers) => {
+          // Setting it up again replaces what it made before.
+          const isOld = (x) => x.type === "entry" && catalog.name(x.entry) === "Spellcasting" && canEdit(x.entry);
+          const feature = spellcastingFeature({ id: entry.grants.find((x) => isOld(x))?.entry ?? uuid(), ...answers });
+          entry.grants = entry.grants.filter((x) => !isOld(x));
+          drafts.set(feature.id, feature);
+          const { ability, slots, canCastRituals } = answers;
+          entry.details.spellcasting = { ability, slots, canCastRituals };
+          entry.grants.push({ type: "entry", entry: feature.id, ...(progressions[slots].start > 1 && { level: progressions[slots].start }) });
+          form.rebuild();
+        });
+      },
+    };
+  }
+
+  const features = featureEditor();
+
+  // A class's features go with it to another pack.
+  const bringFeatures = async () => {
+    if (isNew || !target || target.value === packID || !["class", "subclass"].includes(kind)) return;
+    for (const { entry: id } of entry.grants) {
+      if (id && features.canEdit(id) && !drafts.has(id)) drafts.set(id, (await get(`entries/${id}`)).entry);
+    }
+  };
+
   const form = new Form({
-    type: entryType(kind), value: entry, catalog, context: { kind }, 
+    type: entryType(kind), value: entry, catalog, context: { kind }, features,
     onChange: ({ isTyping }) => { if (!isTyping) assignIDs(entry, { onlyNamed: true }); },
   });
   const target = isHomebrew ? await packPicker(packID) : undefined;
-  const isChanged = () => JSON.stringify(entry) !== saved || (!isNew && target && target.value !== packID);
+  const isChanged = () => drafts.size > 0 || JSON.stringify(entry) !== saved || (!isNew && target && target.value !== packID);
   const warn = (event) => { if (isChanged()) event.preventDefault(); };
   window.addEventListener("beforeunload", warn);
   // Filling in defaults isn't a change.
@@ -128,6 +203,9 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
     await send();
   };
 
+  // Those that were removed again aren't worth saving.
+  const usedDrafts = () => [...drafts.values()].filter((x) => entry.grants.some((y) => y.entry === x.id));
+
   const send = async () => {
     document.querySelector("dialog[open]")?.close();
     assignIDs(entry);
@@ -135,7 +213,8 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
     form.showIssues([]);
     save.disabled = true;
     try {
-      await post("entries", { pack: target?.value || undefined, entries: [entry] });
+      await bringFeatures();
+      await post("entries", { pack: target?.value || undefined, entries: [entry, ...usedDrafts()] });
       if (target?.value) localStorage.setItem("pack", target.value);
       leave(`/content/edit/${entry.id}?saved`);
     } catch (error) {
@@ -166,6 +245,13 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
     leave("/content");
   });
 
+  const subclasses = () => {
+    const all = catalog.choices({ source: "entries", kinds: ["subclass"] }).filter((x) => catalog.entries.find((y) => y.id === x.value).subclassOf === entry.id);
+    return h("section", { class: "panel", "aria-label": "Subclasses" }, h("h2", {}, "Subclasses"),
+      all.length > 0 && h("ul", {}, all.map((x) => h("li", {}, h("a", { href: `/content/edit/${x.value}` }, x.name)))),
+      h("p", {}, h("a", { class: "button", href: `/content/new?make=subclass&class=${encodeURIComponent(entry.id)}` }, "New subclass")));
+  };
+
   if (issues) {
     const unplaced = form.showIssues(issues);
     problems.replaceChildren(...unplaced.map((x) => h("p", { class: "issue" }, [x.path, x.message].filter(Boolean).join(": "))));
@@ -182,7 +268,7 @@ async function editor({ entry, isNew = false, isHomebrew = true, original, isEdi
       "Subclasses belong to one class, so this copy has none yet. Copy those you want too, and change their class to this one."),
     isEditOutdated && h("p", { class: "warnings" }, "An update changed the original after you edited it. Yours is still in use."),
     h("form", { onsubmit: submit, novalidate: true },
-      form.element, problems,
+      form.element, !isNew && kind === "class" && subclasses(), problems,
       h("div", { class: "row save-bar" }, save,
         h("button", { type: "button", onclick: formulaHelp }, "Formula help"),
         h("span", { class: "grow" }),

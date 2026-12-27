@@ -18,6 +18,10 @@ struct EntrySummary: Encodable {
     /// The classes, race, and so on that give a feature.
     let sources: [String]
     let spellLevel: Int?
+    /// For a class, the levels at which most of its subclasses give features.
+    let subclassLevels: [Int]?
+    /// For a subclass, its class.
+    let subclassOf: EntryID?
     /// What other entries can refer to.
     let resources: [Part]
     let effects: [Part]
@@ -46,6 +50,7 @@ struct ContentSummary: Encodable {
             default: break
             }
         }
+        let subclassLevels = Self.subclassLevels(content: content)
         entries = content.packs.flatMap { pack in
             pack.entries.map { original in
                 let entry = content.entries[original.id] ?? original
@@ -61,6 +66,8 @@ struct ContentSummary: Encodable {
                     isEdited: content.edits[entry.id] != nil,
                     sources: entry.details.kind == .feature ? (sources[entry.id] ?? []).sorted() : [],
                     spellLevel: entry.details.spell?.level,
+                    subclassLevels: subclassLevels[entry.id],
+                    subclassOf: entry.details.subclassOf,
                     resources: grants.compactMap {
                         switch $0 {
                         case .resource(let part): EntrySummary.Part(id: part.id, name: part.name)
@@ -81,6 +88,25 @@ struct ContentSummary: Encodable {
         problems = content.problems
         broken = rejected.filter { !$0.issues.isEmpty }
             .map { Sheet.Reference(id: $0.entry.id, name: $0.entry.name) }
+    }
+
+    private static func subclassLevels(content: Content) -> [EntryID: [Int]] {
+        var levels: [EntryID: [Set<Int>]] = [:]
+        for entry in content.entries.values {
+            guard case .subclass(let subclass) = entry.details else { continue }
+            levels[subclass.characterClass, default: []].append(Set(entry.grants.compactMap {
+                guard
+                    case .entry(let id) = $0.grant,
+                    case .feature = content.entries[id]?.details
+                else { return nil }
+                return $0.level
+            }))
+        }
+        return levels.mapValues { subclasses in
+            (1...20).filter { level in
+                subclasses.count { $0.contains(level) } * 2 >= subclasses.count
+            }
+        }
     }
 }
 

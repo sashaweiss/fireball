@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { improvement, learningStyles, progressions, spellcastingFeature, subclassChoice } from "../FireballServer/Sources/FireballCore/public/classes.js";
 import { assignIDs, blankCase, blankEntry, entryType, grant, kinds, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
@@ -15,7 +16,7 @@ function problems(value, type, path) {
     const field = fields.find((x) => x.key === key);
     return field ? problems(child, field.type, `${path}.${key}`) : [`${path}.${key} is unknown`];
   }).concat(fields.filter((x) => !x.optional && x.type.is !== "flag" && !Array.isArray(value[x.key]) && value[x.key] === undefined
-    && !["list", "picks", "checks"].includes(x.type.is)).map((x) => `${path}.${x.key} is missing`));
+    && !["list", "progression", "picks", "checks"].includes(x.type.is)).map((x) => `${path}.${x.key} is missing`));
   const check = (isValid) => (isValid ? [] : [`${path} is ${JSON.stringify(value)}`]);
   switch (type.is) {
     case "object": return fieldProblems(type.fields, ["kind"].filter(() => path.endsWith(".details")));
@@ -23,7 +24,7 @@ function problems(value, type, path) {
       const known = type.cases[value[type.key]];
       return known ? fieldProblems([...known.fields, ...type.common], [type.key]) : check(false);
     }
-    case "list": return value.flatMap((x, index) => problems(x, type.of(), `${path}[${index}]`));
+    case "list": case "progression": return value.flatMap((x, index) => problems(x, type.of(), `${path}[${index}]`));
     case "select": return check(type.options.some((x) => x.value === value));
     case "checks": return check(value.every((x) => type.options.some((y) => y.value === x)));
     case "picks": return check(value.every((x) => typeof x === "string"));
@@ -57,6 +58,18 @@ test("every template fits its form", () => {
     assert.deepEqual(wrong, []);
   }
   assert.equal(blankEntry("gear", "x", templates[0].items[0]).details.rarity, "uncommon");
+});
+
+test("what classes start with fits the forms", () => {
+  for (const x of [improvement(4), subclassChoice(3)]) assert.deepEqual(problems(x, grant, x.id), []);
+  for (const slots of Object.keys(progressions)) {
+    for (const style of Object.keys(learningStyles)) {
+      const { id, ...feature } = spellcastingFeature({ id: "x", slots, style, ability: "wis", tag: "cleric-spell", hasCantrips: true });
+      assert.deepEqual(problems(feature, entryType("feature"), `${slots} ${style}`), []);
+      const used = JSON.stringify(feature.grants).match(/scale\([\w-]+\)/g).map((x) => x.slice(6, -1));
+      assert.deepEqual(used.filter((x) => !feature.scaling.some((y) => y.id === x)), []);
+    }
+  }
 });
 
 test("the menu has every grant", () => {

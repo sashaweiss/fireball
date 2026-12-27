@@ -64,6 +64,14 @@ enum Details: Codable, Equatable, Sendable {
         }
     }
 
+    /// For a subclass, its class.
+    var subclassOf: EntryID? {
+        switch self {
+        case .subclass(let subclass): subclass.characterClass
+        default: nil
+        }
+    }
+
     var spell: Spell? {
         switch self {
         case .spell(let spell): spell

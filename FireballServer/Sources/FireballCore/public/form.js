@@ -4,19 +4,27 @@ import { h } from "./dom.js";
 import { openEntry } from "./entry.js";
 import { renderMarkdown } from "./markdown.js";
 import { pick } from "./picker.js";
+import { improvement, usualSubclassLevels } from "./classes.js";
 import { blank, blankCase, blankGrant, title } from "./schema.js";
 
 let lastID = 0;
 
 export class Form {
   // `context.kind` is the kind of entry. `onChange` is called after each change.
-  constructor({ type, value, catalog, context, onChange }) {
-    Object.assign(this, { type, value, catalog, context, onChange });
+  // `features` makes and changes features that are saved along with a class.
+  constructor({ type, value, catalog, context, onChange, features }) {
+    Object.assign(this, { type, value, catalog, context, onChange, features });
     // List items stay open when the list is drawn again.
     this.opened = new WeakSet();
     this.element = h("div", { class: "form" }, this.object(type, value, ""));
     this.element.addEventListener("input", () => this.changed({ isTyping: true }));
     this.element.addEventListener("change", () => this.changed());
+  }
+
+  // Draws everything again, after changes from outside.
+  rebuild() {
+    this.element.replaceChildren(this.object(this.type, this.value, ""));
+    this.changed();
   }
 
   changed({ isTyping = false } = {}) {
@@ -88,11 +96,16 @@ export class Form {
       parent[key] ??= blank(type);
       return h("div", { "data-path": path, class: "plain-field" }, this.object(type, parent[key], path));
     }
+    if (type.is === "spellcastingSetup") {
+      return h("div", { class: "field wide" }, h("div", { class: "row label" }, h("strong", {}, "Spellcasting")),
+        h("button", { type: "button", onclick: () => this.features.setUpSpellcasting() }, parent.spellcasting ? "Set up again…" : "Set up spellcasting…"));
+    }
     const id = `field-${++lastID}`;
     const set = (value) => {
       if (value === undefined) delete parent[key];
       else parent[key] = value;
       if (field.rerenders) rerender();
+      if (field.rerendersForm) setTimeout(() => this.rebuild());
     };
     const hintElement = hint && h("p", { class: "muted small", id: `${id}-hint` }, hint);
     const attributes = { id, "aria-describedby": hint && `${id}-hint` };
@@ -103,7 +116,7 @@ export class Form {
           ...attributes, type: "checkbox", checked: parent[key], onchange: (event) => set(event.target.checked),
         }), label), hintElement);
     }
-    const isGroup = ["object", "list", "union", "levels", "checks", "picks"].includes(type.is);
+    const isGroup = ["object", "list", "progression", "union", "levels", "checks", "picks"].includes(type.is);
     if (optional && (type.is === "object" || type.is === "list")) {
       return this.toggle(field, parent, path, attributes, hintElement);
     }
@@ -136,6 +149,7 @@ export class Form {
     switch (type.is) {
       case "object": return h("div", { class: "nested" }, this.object(type, parent[key], path));
       case "list": return this.list(type, parent[key], path);
+      case "progression": return this.progression(type, parent[key], path);
       case "union": return this.union(type, parent, key, path, label);
       case "levels": return this.levels(parent, key);
       case "checks": return this.checks(type, parent, key);
@@ -339,6 +353,104 @@ export class Form {
       : h("button", { type: "button", onclick: () => append(blank(item)) }, `Add ${/^[aeiou]/.test(type.noun) ? "an" : "a"} ${type.noun}`);
     render();
     return h("div", { class: "list" }, items, add);
+  }
+
+  // Grants by level. A class can also have some that depend on whether it's the
+  // character's first.
+  progression(type, values, path) {
+    const item = type.of();
+    const isClass = this.context.kind === "class";
+    const element = h("div", { class: "progression" });
+    const suggested = isClass ? Array.from({ length: 20 }, (_, index) => index + 1) : this.subclassLevels();
+    const extra = new Set();
+    // Those without a level come with the class or subclass itself.
+    const levelOf = (x) => x.level ?? suggested[0];
+
+    const insert = (value) => {
+      values.push(value);
+      this.opened.add(value);
+      render();
+      this.changed();
+    };
+
+    const adder = (label, start, { groups, extras = [] }) => {
+      const items = [...extras, ...groups.flatMap((x) => x.items)];
+      const option = (x) => h("option", { value: items.indexOf(x) }, x.label);
+      const select = h("select", { class: "adder", "aria-label": label, onchange: () => {
+        const choice = items[Number(select.value)];
+        select.value = "";
+        if (choice.run) return choice.run();
+        const value = { ...blankGrant(choice), ...start };
+        if (!choice.group) return insert(value);
+        return this.search(choice.label, { source: "proficiencies" }, (x) => insert(Object.assign(value, { proficiency: x.value })), { group: choice.group });
+      } }, h("option", { value: "" }, "Add…"), extras.length > 0 && h("optgroup", { label: "Features" }, extras.map(option)),
+      groups.map((x) => h("optgroup", { label: x.label }, x.items.map(option))));
+      return select;
+    };
+
+    const menu = item.menu(this.context);
+    const row = (label, hint, items, add) => h("div", { class: items.length ? "level" : "level bare" },
+      h("div", { class: "level-name" }, label, hint && h("span", { class: "muted small" }, hint)),
+      h("div", { class: "level-items" }, items.map((x) => this.levelItem(item, x, `${path}[${values.indexOf(x)}]`, {
+        canMove: !x.classUse,
+        redraw: () => { render(); this.changed(); },
+        remove: () => { values.splice(values.indexOf(x), 1); render(); this.changed(); },
+      })), add));
+
+    const levelRow = (level) => {
+      const start = level === suggested[0] && !isClass ? {} : level === 1 ? {} : { level };
+      const extras = [
+        { label: "New feature…", run: () => this.features.create((id) => insert({ type: "entry", entry: id, ...start })) },
+        { label: "Existing feature or feat…", run: () => this.search("Feature", { source: "entries", kinds: ["feature", "feat"] }, (x) => insert({ type: "entry", entry: x.value, ...start })) },
+        isClass && { label: "Ability score improvement", run: () => insert(improvement(level)) },
+      ].filter(Boolean);
+      return row(`Level ${level}`, "", values.filter((x) => !x.classUse && levelOf(x) === level), adder(`Add at level ${level}`, start, { groups: menu, extras }));
+    };
+
+    const render = () => {
+      const levels = [...new Set([...suggested, ...extra, ...values.filter((x) => !x.classUse).map((x) => levelOf(x))])]
+        .filter((x) => x >= 1 && x <= 20).sort((a, b) => a - b);
+      const others = Array.from({ length: 20 }, (_, index) => index + 1).filter((x) => !levels.includes(x));
+      const proficiencies = menu.filter((x) => x.label.startsWith("Proficiencies"));
+      const training = (use, label, hint) => row(label, hint, values.filter((x) => x.classUse === use), adder(`Add: ${label.toLowerCase()}`, { classUse: use }, { groups: proficiencies }));
+      const more = others.length > 0 && h("select", { "aria-label": "Use another level", onchange: () => {
+        extra.add(Number(more.value));
+        render();
+      } }, h("option", { value: "" }, "Use another level…"), others.map((x) => h("option", { value: x }, `Level ${x}`)));
+      element.replaceChildren(...[
+        isClass && training("first", "As a first class", "Saving throws, armor, weapons, tools, and skills"),
+        isClass && training("additional", "When multiclassing", "What a character of another class gets instead"),
+        ...levels.map((x) => levelRow(x)), more,
+      ].filter(Boolean));
+    };
+    // A card's own level field moves it.
+    element.addEventListener("change", (event) => {
+      if (/^grants\[\d+\]\.(level|classUse)$/.test(event.target.closest("[data-path]")?.dataset.path ?? "")) render();
+    });
+    render();
+    return element;
+  }
+
+  // The levels at which other subclasses of the same class give features.
+  subclassLevels() {
+    const parent = this.catalog.entries.find((x) => x.id === this.value.details.class);
+    return parent?.subclassLevels?.length ? parent.subclassLevels : usualSubclassLevels;
+  }
+
+  // A feature is one line. Anything else opens for changes.
+  levelItem(type, value, path, { canMove, redraw, remove }) {
+    if (value.type !== "entry") return this.item(type, value, path, { noun: "benefit", index: 0, count: 1, remove });
+    const name = this.catalog.name(value.entry);
+    const canEdit = this.features.canEdit(value.entry);
+    return h("div", { class: "card row", "data-path": path },
+      canEdit ? h("strong", { class: "grow" }, name)
+        : h("span", { class: "grow" }, h("button", { type: "button", class: "link", onclick: () => openEntry(value.entry) }, name)),
+      canMove && h("select", { "aria-label": `Level for ${name}`, onchange: ({ target }) => {
+        value.level = Number(target.value);
+        redraw();
+      } }, Array.from({ length: 20 }, (_, index) => h("option", { value: index + 1, selected: index + 1 === (value.level ?? 1) }, `Level ${index + 1}`))),
+      canEdit && h("button", { type: "button", "aria-label": `Edit ${name}`, onclick: () => this.features.edit(value.entry, redraw) }, "Edit"),
+      h("button", { type: "button", "aria-label": `Remove ${name}`, onclick: remove }, "Remove"));
   }
 
   item(type, value, path, { noun, index, count, move, remove }) {

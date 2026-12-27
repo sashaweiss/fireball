@@ -43,7 +43,8 @@ export const templates = [
     { id: "armor", kind: "armor", name: "New kind of armor", hint: "With its own Armor Class. For a magic version of armor that already exists, make magic armor instead." },
     { id: "gear", kind: "gear", name: "Gear", hint: "Ordinary equipment, such as rope or a tool." },
   ] },
-  { label: "Character options", items: ["class", "subclass", "race", "subrace", "background", "feat", "feature"] },
+  { label: "Character options", items: [
+    { id: "class", kind: "class", name: "Class", hint: "It starts with the usual levels for a subclass and ability score improvements. Change whatever you like." }, "subclass", "race", "subrace", "background", "feat", "feature"] },
   { label: "Other", items: ["spell", "rule"] },
 ].map(({ label, items }) => ({
   label, items: items.map((x) => (typeof x === "string" ? { id: x, kind: x, name: kinds.find((y) => y.value === x).name } : x)),
@@ -367,6 +368,8 @@ const itemFields = [
   field("requiresAttunement", "Requires attunement", flag),
 ];
 const item = field("item", "", { ...object(...itemFields), isPlain: true });
+// `grants`, laid out by the level each is from.
+const progression = { is: "progression", of: () => grant, noun: "benefit" };
 const magicBonus = optional("magicBonus", "Magic bonus", integer);
 const spellcasting = optional("spellcasting", "Spellcasting", object(
   field("ability", "Ability", select(abilities), { initial: "int" }),
@@ -374,7 +377,8 @@ const spellcasting = optional("spellcasting", "Spellcasting", object(
     full: "Full, like a Wizard", half: "Half, like a Paladin", halfRoundedUp: "Half, from level 1, like an Artificer", third: "A third", pact: "Pact Magic, like a Warlock",
   })), { initial: "full" }),
   field("canCastRituals", "Can cast its spells as rituals", flag),
-), { hint: "Which spells it can prepare is up to its choices" });
+));
+const spellcastingSetup = field("setup", "", { is: "spellcastingSetup" }, { optional: true });
 const equipmentOption = object(
   field("items", "Items", list(() => object(
     field("item", "Item", entry("weapon", "armor", "gear")),
@@ -446,9 +450,9 @@ const details = {
     field("hitDie", "Sides of its Hit Die", integer, { initial: 8 }),
     field("primaryAbilities", "Primary abilities", checks(abilities)),
     field("needsAllPrimaryAbilities", "Multiclassing needs all of them", flag),
-    spellcasting, startingEquipment,
+    spellcastingSetup, spellcasting, startingEquipment,
   ],
-  subclass: [field("class", "Class", entry("class")), spellcasting],
+  subclass: [field("class", "Subclass of", entry("class"), { rerendersForm: true }), spellcastingSetup, spellcasting],
   race: [
     field("sizes", "Sizes", checks(options("small", "medium")), { initial: ["medium"], hint: "With several, the player picks" }),
     field("speed", "Speed in feet", integer, { initial: 30 }),
@@ -460,22 +464,32 @@ const details = {
   rule: [],
 };
 
+// What `grants` is called, by kind of entry.
+const usual = ["What it changes on the sheet", "Each thing the sheet should work out or offer, such as a proficiency, limited uses, or an action. The description alone doesn't change any numbers"];
+const equipped = ["What it does for whoever has it", "This applies while it's equipped, and attuned if it needs that"];
+const grantLabels = {
+  class: ["Features by level", "Add what the class gives at each level. Features you write here are saved along with it"],
+  subclass: ["Features by level", "These are the levels at which its class's other subclasses give something. You can use others too"],
+  spell: ["What casting it does", "Such as an attack roll, a saving throw, damage, or an effect that can be turned on"],
+  weapon: equipped, armor: equipped, gear: equipped, variant: equipped,
+};
+const hasLevels = (kind) => kind === "class" || kind === "subclass";
+
 // The form for one kind of entry.
 export function entryType(kind) {
+  const [grantsLabel, grantsHint] = grantLabels[kind] ?? usual;
   return object(
     name,
     field("text", "Description", markdown),
     field("details", "", { ...object(...details[kind]), isPlain: true }),
-    field("grants", "What it does", list(() => grant, "benefit"), {
-      hint: "What the sheet works out for the player",
-    }),
-    field("isFullyAutomated", "The list above covers everything in the description", flag, {
-      initial: true, hint: "If not, the sheet reminds the player to apply the rest",
+    field("grants", grantsLabel, hasLevels(kind) ? progression : list(() => grant, "benefit"), { hint: grantsHint }),
+    field("isFullyAutomated", "The sheet handles everything in the description", flag, {
+      initial: true, hint: "If not, it reminds the player to apply the rest",
     }),
     field("scaling", "Values that change with level", list(() => object(
       id, name, field("values", "Values", { is: "levels" }),
-    ), "value"), { hint: "Like a column in a class table. Formulas can use them" }),
-    optional("minimumLevel", "Minimum level", integer, { hint: "Choices don't offer it before this" }),
+    ), "value"), { hint: "Like a column in a class table, such as Rage Damage: 2, then 3 at level 9. Formulas can use them" }),
+    optional("minimumLevel", "Minimum level", integer, { hint: "Choices don't offer it before this", when: () => ["feature", "feat"].includes(kind) }),
     field("tags", "Tags", tags, { hint: "These put it in lists that choices offer, such as wizard-spell" }),
   );
 }
@@ -489,7 +503,7 @@ export const adjustmentsType = object(field("grants", "Adjustments", list(() => 
 export function blank(type) {
   switch (type.is) {
     case "object": return blankFields(type.fields);
-    case "list": case "picks": case "checks": return [];
+    case "list": case "progression": case "picks": case "checks": return [];
     case "levels": return {};
     case "flag": return false;
     case "partID": return "";

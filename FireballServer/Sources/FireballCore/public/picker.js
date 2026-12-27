@@ -32,12 +32,15 @@ export class Catalog {
     }
   }
 
+  // Entries that aren't saved yet, by ID.
+  drafts = new Map();
+
   isEntry(id) {
     return this.entryIDs.has(id);
   }
 
   name(id) {
-    return this.names.get(id) ?? id.replace(/^(tool|language)\./, "");
+    return this.drafts.get(id)?.name ?? this.names.get(id) ?? id.replace(/^(tool|language)\./, "");
   }
 
   // Every effect, with conditions first.

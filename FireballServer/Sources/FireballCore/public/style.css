@@ -708,6 +708,19 @@ dialog > header button.plain:hover { background: var(--soft); }
 
 .packs li { padding: var(--space-3) 0; border-top: 1px solid var(--hairline); }
 
+.level { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
+.level-name { padding-top: 6px; font-weight: 600; }
+.level-name .muted { display: block; font-weight: 400; }
+.level-items { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.level-items > .card { width: 100%; }
+.level .adder { width: 110px; }
+.level.bare .level-name { color: var(--muted); font-weight: 400; }
+.level + select { margin-top: var(--space-3); }
+@media (max-width: 560px) { .level { grid-template-columns: 1fr; gap: 6px; } }
+
+.dialog-body label.field { display: block; }
+.dialog-body label.field > :is(input, select) { display: block; width: 100%; margin-top: var(--space-1); }
+
 /* Dice */
 
 .tray {

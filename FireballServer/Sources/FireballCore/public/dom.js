@@ -16,18 +16,21 @@ export function h(tag, properties, ...children) {
 }
 
 // Shows a dialog. `build` gets a function that closes it.
-export function showDialog(title, build) {
+// `mayClose` can keep it open when the player closes it without finishing.
+export function showDialog(title, build, { mayClose = () => true } = {}) {
   const dialog = h("dialog", { "aria-label": title });
   const close = () => dialog.close();
+  const dismiss = () => { if (mayClose()) close(); };
   dialog.append(
     h("header", {},
       h("h2", {}, title),
-      h("button", { type: "button", class: "plain", "aria-label": "Close", onclick: close }, "✕")),
+      h("button", { type: "button", class: "plain", "aria-label": "Close", onclick: dismiss }, "✕")),
     h("div", { class: "dialog-body" }, build(close)),
   );
   dialog.addEventListener("close", () => dialog.remove());
   // A click on the dialog itself is on its backdrop.
-  dialog.addEventListener("click", (event) => { if (event.target === dialog) close(); });
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) dismiss(); });
+  dialog.addEventListener("cancel", (event) => { if (event.target === dialog && !mayClose()) event.preventDefault(); });
   document.body.append(dialog);
   dialog.showModal();
   dialog.querySelector(".dialog-body input, .dialog-body button.primary")?.focus();
