@@ -133,7 +133,10 @@ jobs:
           Remove-Item "$logs\*.log"
           $app = Start-Process .\dist\Fireball.exe -PassThru
           try {
-            Wait-For "the page" { Select-String "GET /api/characters" "$logs\fireball.log" -ErrorAction Ignore }
+            Wait-For "the page" {
+              $log = "$logs\fireball.log"
+              (Test-Path $log) -and (Select-String "GET /api/characters" $log -Quiet)
+            }
             # It writes this if it had to use the browser instead.
             if (Test-Path "$logs\window.log") { throw (Get-Content "$logs\window.log" -Raw) }
             $app.Refresh()
