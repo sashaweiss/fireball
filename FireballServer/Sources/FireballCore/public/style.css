@@ -629,7 +629,7 @@ button.info { color: var(--muted); }
 .form .flag + .flag { margin-top: -8px; }
 .feature-body > * + * { margin-top: var(--space-3); }
 .counts { margin-bottom: var(--space-2); }
-.field:has(> .growth), .field:has(> * > .growth) { grid-column: 1 / -1; }
+.field:has(> .growth > .nested), .field:has(> * > .growth > .nested) { grid-column: 1 / -1; }
 .growth .link { margin-top: var(--space-1); }
 .growth .nested { margin-top: 0; }
 .growth .nested > * + * { margin-top: var(--space-2); }
