@@ -2,6 +2,9 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+#if os(Windows)
+import WinSDK
+#endif
 
 public struct ExitError: Error, CustomStringConvertible {
     public let description: String
@@ -59,9 +62,15 @@ public enum App {
         }
     }
 
-    /// `$XDG_CONFIG_HOME/fireball`, defaulting to `~/.config/fireball`.
+    /// `$XDG_CONFIG_HOME/fireball`, defaulting to `~/.config/fireball`. On
+    /// Windows, `%APPDATA%\fireball`.
     static var directory: URL {
-        let config = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? ""
+#if os(Windows)
+        let variable = "APPDATA"
+#else
+        let variable = "XDG_CONFIG_HOME"
+#endif
+        let config = ProcessInfo.processInfo.environment[variable] ?? ""
         let base = config.isEmpty
             ? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config")
             : URL(fileURLWithPath: config)
@@ -108,6 +117,11 @@ public enum App {
 
     /// Failures are silent; the printed URL is the fallback.
     private static func openBrowser(url: String) {
+#if os(Windows)
+        _ = url.withCString(encodedAs: UTF16.self) { url in
+            ShellExecuteW(nil, nil, url, nil, nil, SW_SHOWNORMAL)
+        }
+#else
 #if os(macOS)
         let opener = "open"
 #else
@@ -119,5 +133,6 @@ public enum App {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try? process.run()
+#endif
     }
 }

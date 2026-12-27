@@ -12,7 +12,7 @@ struct EmbedText: BuildToolPlugin {
         return [.buildCommand(
             displayName: "Embedding \(file.lastPathComponent)",
             executable: tool.url,
-            arguments: [file.path(), output.path()],
+            arguments: [file.path, output.path],
             inputFiles: [file],
             outputFiles: [output],
         )]

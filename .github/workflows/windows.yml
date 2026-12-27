@@ -1,0 +1,63 @@
+name: Windows
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Swift
+        env:
+          VERSION: 6.4.4
+          SHA256: ead2fd8269437d2fbb993f076f05d04824a93b685f0d290d0cedf4c35a51a525
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $release = "swift-$env:VERSION-RELEASE"
+          $installer = "$env:RUNNER_TEMP\swift.exe"
+          curl.exe -sSfL --retry 3 -o $installer `
+            "https://download.swift.org/swift-$env:VERSION-release/windows10/$release/$release-windows10.exe"
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:SHA256) {
+            throw "The Swift installer doesn't match its checksum"
+          }
+          $process = Start-Process $installer "/quiet /norestart" -Wait -PassThru
+          if ($process.ExitCode -notin 0, 3010) { throw "The installer exited with $($process.ExitCode)" }
+          # Pass what the installer added to the environment on to later steps.
+          $user = [Environment]::GetEnvironmentVariables("User")
+          "SDKROOT=$($user.SDKROOT)" >> $env:GITHUB_ENV
+          $user.Path -split ";" | Where-Object { $_ } >> $env:GITHUB_PATH
+
+      - name: Build
+        run: |
+          swift --version
+          swift build --package-path FireballServer --product fireball --force-resolved-versions
+
+      - name: Run
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $bin = swift build --package-path FireballServer --show-bin-path
+          & "$bin\fireball.exe" --version
+          $server = Start-Process "$bin\fireball.exe" "start --verbose" -PassThru -NoNewWindow
+          try {
+            curl.exe -sSf --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4634/api/hello
+            # The largest response, several times on one connection.
+            $url = "http://127.0.0.1:4634/api/content"
+            curl.exe -sSf -o NUL -o NUL -o NUL -w "%{http_code} %{size_download}\n" $url $url $url
+          } finally {
+            Stop-Process $server
+          }
+
+      # Runs even if the steps above failed, so one run shows every problem.
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: swift test --package-path FireballServer --force-resolved-versions

@@ -29,7 +29,10 @@ final class Server: Sendable {
             listener = try await ServerBootstrap(
                 group: .singletonMultiThreadedEventLoopGroup,
             )
+#if !os(Windows)
+            // On Windows, this would let a second server bind the same port.
             .serverChannelOption(.socketOption(.so_reuseaddr), value: 1)
+#endif
             .bind(host: "127.0.0.1", port: port) { channel in
                 channel.eventLoop.makeCompletedFuture {
                     try channel.pipeline.syncOperations
