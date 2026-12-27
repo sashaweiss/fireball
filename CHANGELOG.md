@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+### Windows
+
+- Fixes for CI.
+
 ## 0.4.0
 
 ### Windows
