@@ -73,11 +73,19 @@ public enum App {
     private static func bind(port: Int, version: String, verbose: Bool) async throws -> Server {
         Logger.verbose = verbose
         do {
+            Logger.file = try LogFile(file: directory.appendingPathComponent("fireball.log"))
+        } catch {
+            Logger.warn("cannot log to a file: \(error)")
+        }
+        let system = ProcessInfo.processInfo.operatingSystemVersionString
+        Logger.debug("starting \(version) on port \(port), \(system)")
+        do {
             return try await Server(
                 handler: Router(version: version, directory: directory),
                 port: port,
             )
         } catch {
+            Logger.debug("cannot bind port \(port): \(error)")
             if let running = await probe(port: port) {
                 throw ExitError("error: fireball \(running) is already running on port \(port)")
             }
