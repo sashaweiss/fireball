@@ -561,6 +561,8 @@ button.info { color: var(--muted); }
 
 .results { max-height: 50vh; overflow-y: auto; }
 
+.results h3 { margin: var(--space-2) var(--space-2) 0; color: var(--muted); font-size: var(--size-small); }
+
 .results li { display: flex; align-items: center; gap: var(--space-1); }
 
 .results .result {

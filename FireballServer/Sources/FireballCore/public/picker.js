@@ -4,7 +4,7 @@ import { h, showDialog } from "./dom.js";
 import { openEntry, openText } from "./entry.js";
 import { capitalize, kinds } from "./schema.js";
 
-const limit = 100;
+const usualLimit = 100;
 const kindNames = new Map(kinds.map((x) => [x.value, x.name]));
 
 // What there is to pick from, and what it's called.
@@ -59,7 +59,7 @@ export class Catalog {
         return this.entries
           .filter((x) => from.kinds.includes(x.kind) && (!from.tags?.length || from.tags.some((tag) => x.tags.includes(tag))))
           .sort((a, b) => a.name.localeCompare(b.name))
-          .map((x) => ({ value: x.id, name: x.name, note: describe(x), about: x.id }));
+          .map((x) => ({ value: x.id, name: x.name, note: describe(x), about: x.id, spellLevel: x.spellLevel }));
       case "parts":
         return [
           ...parts[from.kind].map((x) => ({ value: x.id, name: x.name || "Unnamed", note: "This entry" })),
@@ -94,16 +94,31 @@ const proficiencyGroups = [
   ["", "All"], ["skill", "Skills"], ["tool", "Tools"], ["language", "Languages"], ["weapon", "Weapons"], ["armor", "Armor"], ["savingThrow", "Saving throws"],
 ];
 
+// Spells by level, and otherwise in the same order. Missing ones go last.
+export const byLevel = (choices) => [...choices].sort((a, b) => (a.spellLevel ?? 10) - (b.spellLevel ?? 10));
+
+// How the player last sorted spells.
+let isSortedByLevel = true;
+
 // Asks for one of `choices()`, and calls `onPick` with it. With `onPickMany`,
 // asks for any number up to `most` instead, starting with those in `picked`.
 // `group` only shows one kind of proficiency. Choices can have a `note`, what
-// the character has it `from` already, and an entry they're `about` or `text`.
+// the character has it `from` already, an entry they're `about` or `text`, and a
+// `spellLevel`. They should be in order by name.
 export function pick(title, { from, choices, group: only, onPick, onPickMany, picked = [], most = Infinity }) {
   let group = only ?? "";
   // What was picked before goes first, to be easy to find.
   const known = new Map(choices.map((x) => [x.value, x]));
   const selected = new Map(picked.map((x) => [x, known.get(x) ?? { value: x, name: x }]));
-  let all = [...[...selected.values()].filter((x) => known.has(x.value)), ...choices.filter((x) => !selected.has(x.value))];
+  const old = new Set(picked);
+  const oldFirst = (list) => [...list.filter((x) => old.has(x.value)), ...list.filter((x) => !old.has(x.value))];
+  let all = oldFirst(choices);
+  const canSort = new Set(choices.map((x) => x.spellLevel).filter((x) => x !== undefined)).size > 1
+    && choices.every((x) => x.spellLevel !== undefined || !x.about);
+  // The highest levels would be cut off, and they're often what's wanted.
+  const limit = canSort ? Infinity : usualLimit;
+  const sorted = () => (canSort && isSortedByLevel ? oldFirst(byLevel(all)) : all);
+  const heading = (x) => (old.has(x.value) ? "Already picked" : x.spellLevel === undefined ? "Other" : x.spellLevel ? `Level ${x.spellLevel}` : "Cantrips");
   showDialog(title, (close) => {
     const search = h("input", { type: "search", "aria-label": "Search", placeholder: "Search", autocomplete: "off" });
     const results = h("ul", { class: "results" });
@@ -147,11 +162,15 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
     };
     const render = () => {
       const text = search.value.trim();
-      matches = find(all.filter((x) => !group || x.value.startsWith(`${group}.`)), text);
+      matches = find(sorted().filter((x) => !group || x.value.startsWith(`${group}.`)), text);
       const isListed = matches.some((x) => x.name.toLowerCase() === text.toLowerCase());
       const created = text && !isListed ? creatable(from, group) : [];
       shown = [...matches.slice(0, limit), ...created.map(({ noun, make }) => ({ value: make(text), name: text, note: `New ${noun}` })).filter((x) => x.value)];
-      results.replaceChildren(...shown.map((x) => row(x)));
+      // The best matches go first in a search, whatever their level.
+      const hasHeadings = canSort && isSortedByLevel && !text;
+      results.replaceChildren(...shown.flatMap((x, index) => [
+        hasHeadings && (index === 0 || heading(x) !== heading(shown[index - 1])) && h("li", {}, h("h3", {}, heading(x))), row(x),
+      ]).filter(Boolean));
       count.textContent = [
         onPickMany && (most === Infinity ? `${selected.size} picked` : `${selected.size} of ${most} picked`),
         matches.length > limit ? `${matches.length - limit} more. Search to narrow them down.` : !shown.length && "Nothing found.",
@@ -181,6 +200,16 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
           renderAdding();
         },
       }, name)));
+    const sorting = canSort && h("div", { class: "row groups", role: "group", "aria-label": "Sort spells" },
+      h("span", { class: "muted small", "aria-hidden": "true" }, "Sort"),
+      [[true, "By level"], [false, "A to Z"]].map(([value, name]) => h("button", {
+        type: "button", "aria-pressed": String(value === isSortedByLevel), onclick: (event) => {
+          isSortedByLevel = value;
+          for (const button of sorting.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button === event.currentTarget));
+          render();
+          results.scrollTop = 0;
+        },
+      }, name)));
     search.addEventListener("input", render);
     search.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || !search.value.trim() || !shown.length) return;
@@ -189,7 +218,7 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
     });
     render();
     renderAdding();
-    return [search, groups, results, adding, h("div", { class: "row" }, count, selectAll, done)];
+    return [search, groups, sorting, results, adding, h("div", { class: "row" }, count, selectAll, done)];
   });
 }
 

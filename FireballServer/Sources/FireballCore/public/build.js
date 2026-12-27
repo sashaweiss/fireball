@@ -4,7 +4,7 @@ import { randomRoll } from "./dice.js";
 import { h, redraw, showDialog, signed, toast } from "./dom.js";
 import { openEntry, openText } from "./entry.js";
 import { Form } from "./form.js";
-import { Catalog, describe, pick } from "./picker.js";
+import { byLevel, Catalog, describe, pick } from "./picker.js";
 import { abilities, adjustmentsType, assignIDs } from "./schema.js";
 import { money } from "./sheet.js";
 
@@ -18,6 +18,7 @@ const languageOf = (x) => (x.type === "proficiency" && x.proficiency?.startsWith
 export async function buildPage(id) {
   const page = h("main", { class: "medium" });
   let [sheet, character, catalog] = await Promise.all([get(`characters/${id}`), get(`characters/${id}/file`), Catalog.load()]);
+  const entries = new Map(catalog.entries.map((x) => [x.id, x]));
   let equipment = await startingEquipment();
   let hasUnsaved = false;
   let adjustments = newAdjustments();
@@ -267,7 +268,8 @@ export async function buildPage(id) {
       type: "button", class: "plain", "aria-label": `Clear ${item.name}`, "data-key": `clear ${item.id}`,
       "data-next": `${item.id} ${item.answer[0]}`, onclick: () => answer(() => []),
     }, "Clear");
-    return element(h("div", { class: item.options.some((x) => x.alsoFrom) ? "checks noted" : "checks" }, item.options.map(({ value, name, alsoFrom, text }) => {
+    const options = byLevel(item.options.map((x) => ({ ...x, spellLevel: entries.get(x.value)?.spellLevel })));
+    return element(h("div", { class: item.options.some((x) => x.alsoFrom) ? "checks noted" : "checks" }, options.map(({ value, name, alsoFrom, text }) => {
       const isPicked = item.answer.includes(value);
       return h("span", {}, h("label", {}, h("input", {
         type: item.count === 1 ? "radio" : "checkbox", name: item.id, checked: isPicked, "data-key": `${item.id} ${value}`,
@@ -301,10 +303,9 @@ export async function buildPage(id) {
   }
 
   function searchable(item, answer) {
-    const entries = new Map(catalog.entries.map((x) => [x.id, x]));
     const choices = item.options.map((x) => {
       const known = entries.get(x.value);
-      return { value: x.value, name: x.name, from: x.alsoFrom, note: known && describe(known), about: known?.id, text: x.text };
+      return { value: x.value, name: x.name, from: x.alsoFrom, note: known && describe(known), about: known?.id, text: x.text, spellLevel: known?.spellLevel };
     });
     const isSingle = item.count === 1;
     const choose = () => pick(item.name, isSingle ? { choices, onPick: (x) => answer(() => [x.value]) } : {
