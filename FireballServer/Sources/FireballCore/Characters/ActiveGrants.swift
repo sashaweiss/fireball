@@ -101,15 +101,22 @@ struct ActiveGrants {
             )
         }
         for item in character.inventory {
-            for id in [item.item, item.base].compactMap({ $0 }) where content.entries[id] == nil {
+            for id in [item.item, item.base, item.infusion?.feature].compactMap({ $0 })
+                where content.entries[id] == nil
+            {
                 addMissing(id: id)
             }
-            guard let entry = content.entries[item.item] else { continue }
+            guard let entry = content.entries[item.item], !item.isElsewhere else { continue }
+            // An infused item goes by the level and spells of the class that
+            // infused it.
+            let characterClass = item.infusion.flatMap { infusion in
+                entries.first { $0.entry.id == infusion.feature }?.characterClass
+            }
             let isActive = entry.details.item?.requiresAttunement != true || item.isAttuned
             if item.isEquipped, isActive {
-                follow(id: item.item, source: "Inventory")
+                follow(id: item.item, source: "Inventory", characterClass: characterClass)
             } else if isActive {
-                applyConsumable(entry: entry)
+                applyConsumable(entry: entry, characterClass: characterClass)
             }
         }
         let own = ActiveEntry(
@@ -206,21 +213,24 @@ struct ActiveGrants {
             return id.pack.map { "\(id.nameFromID) (\($0.uppercased()))" }
         }
         let homebrew = missing.count - names.count
+        // An infusion and what it makes can have the same name.
+        var seen: Set<String> = []
+        let distinct = names.filter { seen.insert($0).inserted }
         let others = homebrew == 0 ? [] : ["\(homebrew) homebrew \(homebrew == 1 ? "entry" : "entries")"]
         return "This character uses content that isn't here: "
-            + (names + others).joined(separator: ", ")
+            + (distinct + others).joined(separator: ", ")
             + ". Some numbers and options will be off until it's back. Your picks are kept."
     }
 
     /// Items to drink, read, or throw work without being equipped.
-    private mutating func applyConsumable(entry: Entry) {
+    private mutating func applyConsumable(entry: Entry, characterClass: EntryID?) {
         guard !visited.contains(entry.id.string) else { return }
         let owner = ActiveEntry(
             entry: entry,
             source: "Inventory",
             choice: nil,
-            characterClass: nil,
-            level: character.level,
+            characterClass: characterClass,
+            level: character.classes.first { $0.id == characterClass }?.level ?? character.level,
             depth: 0,
         )
         for leveled in entry.grants {
@@ -319,6 +329,9 @@ struct ActiveGrants {
                 grants.append((item.grant, owner))
                 givenSpells.append((spell.spell, owner, false))
                 applyEffects(spell: spell.spell, owner: owner)
+            case .infusion(let infusion):
+                grants.append((item.grant, owner))
+                if !isInstalled(infusion), let id = infusion.items.first { addMissing(id: id) }
             case .entry(let id):
                 givenSpells.append((id, owner, true))
                 follow(
@@ -341,6 +354,19 @@ struct ActiveGrants {
                 }
             }
         }
+    }
+
+    private func isInstalled(_ infusion: Infusion) -> Bool {
+        infusion.items.contains { content.entries[$0] != nil }
+    }
+
+    /// False for an entry that only makes items that aren't installed.
+    private func isUsable(_ entry: Entry) -> Bool {
+        let infusions = entry.grants.compactMap { leveled -> Infusion? in
+            guard case .infusion(let infusion) = leveled.grant else { return nil }
+            return infusion
+        }
+        return infusions.isEmpty || infusions.contains { isInstalled($0) }
     }
 
     private func isAvailable(_ grant: LeveledGrant, owner: ActiveEntry) -> Bool {
@@ -445,7 +471,7 @@ struct ActiveGrants {
         let saved = character.answers[key] ?? []
         let missingPicks = missingPicks(saved: saved, source: choice.from)
         for id in missingPicks { addMissing(id: id) }
-        let options = options(source: choice.from, owner: owner) + missingPicks.map {
+        let options = options(source: choice.from, owner: owner, saved: saved) + missingPicks.map {
             Sheet.Choice.Option(value: $0.string, name: "\(content.name(id: $0)) (missing)")
         }
         if choice.isOptional, options.isEmpty { return [] }
@@ -563,7 +589,11 @@ struct ActiveGrants {
         }
     }
 
-    private func options(source: ChoiceSource, owner: ActiveEntry) -> [Sheet.Choice.Option] {
+    private func options(
+        source: ChoiceSource,
+        owner: ActiveEntry,
+        saved: [String],
+    ) -> [Sheet.Choice.Option] {
         switch source {
         case .entries(let filter):
             let context = context(owner: owner)
@@ -574,10 +604,13 @@ struct ActiveGrants {
                 return choices.first { $0.id == key }?.answer ?? character.answers[key] ?? []
             })
             return options(content.entries.values.filter { entry in
-                guard filter.matches(
-                    entry,
-                    extraTags: preliminaries.spellTags[entry.id] ?? [],
-                ), entry.minimumLevel ?? 0 <= owner.level
+                guard
+                    filter.matches(
+                        entry,
+                        extraTags: preliminaries.spellTags[entry.id] ?? [],
+                    ),
+                    entry.minimumLevel ?? 0 <= owner.level,
+                    isUsable(entry) || saved.contains(entry.id.string)
                 else { return false }
                 if !filter.pickedFor.isEmpty, !picked.contains(entry.id.string) { return false }
                 return switch entry.details {
@@ -615,7 +648,8 @@ struct ActiveGrants {
             .map { Sheet.Choice.Option(value: $0.id.string, name: $0.name) }
     }
 
-    private func context(owner: ActiveEntry) -> FormulaContext {
+    /// For what has to be known before the rest of the sheet.
+    func context(owner: ActiveEntry) -> FormulaContext {
         FormulaContext(
             abilityModifiers: preliminaries.abilityModifiers,
             proficiencyBonus: proficiencyBonus(level: character.level),

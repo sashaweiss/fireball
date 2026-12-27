@@ -361,11 +361,14 @@ struct Variant: Codable, Equatable, Sendable {
         enum Kind: String, Codable, Sendable {
             case weapon
             case armor
+            case gear
         }
 
         var kind: Kind
         /// Nil for both.
         var range: AttackRange?
+        /// Only weapons with this. Nil for any.
+        var property: Weapon.Property?
         /// Empty for any.
         var armorCategories: [ArmorCategory]
         /// Only these. Empty for any.
@@ -375,6 +378,7 @@ struct Variant: Codable, Equatable, Sendable {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             kind = try container.decode(Kind.self, forKey: .kind)
             range = try container.decodeIfPresent(AttackRange.self, forKey: .range)
+            property = try container.decodeIfPresent(Weapon.Property.self, forKey: .property)
             armorCategories = try container.decodeList(.armorCategories)
             items = try container.decodeList(.items)
         }
@@ -384,9 +388,12 @@ struct Variant: Codable, Equatable, Sendable {
             else { return false }
             return switch (kind, entry.details) {
             case (.weapon, .weapon(let weapon)):
-                range == nil || weapon.range == range
+                (range == nil || weapon.range == range)
+                    && property.map { weapon.properties.contains($0) } != false
             case (.armor, .armor(let armor)):
                 armorCategories.isEmpty || armorCategories.contains(armor.category)
+            case (.gear, .gear):
+                true
             default:
                 false
             }
@@ -396,6 +403,10 @@ struct Variant: Codable, Equatable, Sendable {
     var item: Item
     var bases: Bases
     var magicBonus: Int?
+    /// Added to `magicBonus`, for one that grows with level.
+    var extraMagicBonus: Formula?
+    /// One that a weapon doesn't have anymore, such as loading.
+    var removedProperty: Weapon.Property?
 }
 
 // MARK: - Spells

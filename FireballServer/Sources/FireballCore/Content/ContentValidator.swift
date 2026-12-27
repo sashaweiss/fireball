@@ -116,6 +116,12 @@ struct ContentValidator {
             check(equipment: background.startingEquipment, path: path)
         case .variant(let variant):
             check(variant.magicBonus, bonuses, path: "\(path).magicBonus")
+            check(
+                formula: variant.extraMagicBonus,
+                use: .number,
+                entry: entry,
+                path: "\(path).extraMagicBonus",
+            )
             if
                 !hasEntry(where: { variant.bases.matches($0) }),
                 !variant.bases.items.contains(where: { isAbsent($0) })
@@ -193,12 +199,16 @@ struct ContentValidator {
             for (index, item) in option.items.enumerated() {
                 let path = "\(path).items[\(index)]"
                 check(item.quantity, 1...1_000_000, path: "\(path).quantity")
-                if let entry = entries[item.item], entry.details.item == nil {
-                    report("\(path).item", "'\(item.item.string)' is not an item")
-                } else {
-                    check(reference: item.item, kind: nil, path: "\(path).item")
-                }
+                check(item: item.item, path: "\(path).item")
             }
+        }
+    }
+
+    private mutating func check(item: EntryID, path: String) {
+        if let entry = entries[item], entry.details.item == nil {
+            report(path, "'\(item.string)' is not an item")
+        } else {
+            check(reference: item, kind: nil, path: path)
         }
     }
 
@@ -285,6 +295,11 @@ struct ContentValidator {
                 check(id: action.id, seen: &partIDs, path: path)
                 check(name: action.name, path: path)
                 check(action: action, entry: entry, path: path)
+            case .infusion(let infusion):
+                if infusion.items.isEmpty { report("\(path).items", "must not be empty") }
+                for (index, item) in infusion.items.enumerated() {
+                    check(item: item, path: "\(path).items[\(index)]")
+                }
             case .entry(let id):
                 check(reference: id, kind: nil, path: "\(path).entry")
             case .choice(let choice):

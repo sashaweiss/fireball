@@ -4,7 +4,7 @@ import { h, showDialog } from "./dom.js";
 import { openEntry, openText } from "./entry.js";
 import { capitalize, kinds } from "./schema.js";
 
-const usualLimit = 100;
+const usualLimit = 200;
 const kindNames = new Map(kinds.map((x) => [x.value, x.name]));
 
 // What there is to pick from, and what it's called.
@@ -97,6 +97,15 @@ const proficiencyGroups = [
 // Spells by level, and otherwise in the same order. Missing ones go last.
 export const byLevel = (choices) => [...choices].sort((a, b) => (a.spellLevel ?? 10) - (b.spellLevel ?? 10));
 
+// Under a heading for those that share the start of their name, such as
+// "Replicate: ", after the others.
+export function bySection(choices) {
+  const names = choices.map((x) => x.name.match(/^(.+?): /)?.[1]);
+  const sections = choices.map((x, index) => ({ ...x, section: names.filter((y) => y === names[index]).length > 1 ? names[index] : undefined }));
+  if (sections.every((x) => x.section === sections[0]?.section)) return choices;
+  return [...sections].sort((a, b) => (a.section ?? "").localeCompare(b.section ?? ""));
+}
+
 // How the player last sorted spells.
 let isSortedByLevel = true;
 
@@ -104,7 +113,7 @@ let isSortedByLevel = true;
 // asks for any number up to `most` instead, starting with those in `picked`.
 // `group` only shows one kind of proficiency. Choices can have a `note`, what
 // the character has it `from` already, an entry they're `about` or `text`, and a
-// `spellLevel`. They should be in order by name.
+// `spellLevel` or `section`. They should be in order by name.
 export function pick(title, { from, choices, group: only, onPick, onPickMany, picked = [], most = Infinity }) {
   let group = only ?? "";
   // What was picked before goes first, to be easy to find.
@@ -115,10 +124,11 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
   let all = oldFirst(choices);
   const canSort = new Set(choices.map((x) => x.spellLevel).filter((x) => x !== undefined)).size > 1
     && choices.every((x) => x.spellLevel !== undefined || !x.about);
+  const hasSections = !canSort && choices.some((x) => x.section);
   // The highest levels would be cut off, and they're often what's wanted.
   const limit = canSort ? Infinity : usualLimit;
   const sorted = () => (canSort && isSortedByLevel ? oldFirst(byLevel(all)) : all);
-  const heading = (x) => (old.has(x.value) ? "Already picked" : x.spellLevel === undefined ? "Other" : x.spellLevel ? `Level ${x.spellLevel}` : "Cantrips");
+  const heading = (x) => (old.has(x.value) ? "Already picked" : hasSections ? x.section ?? "Main" : x.spellLevel === undefined ? "Other" : x.spellLevel ? `Level ${x.spellLevel}` : "Cantrips");
   showDialog(title, (close) => {
     const search = h("input", { type: "search", "aria-label": "Search", placeholder: "Search", autocomplete: "off" });
     const results = h("ul", { class: "results" });
@@ -167,7 +177,7 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
       const created = text && !isListed ? creatable(from, group) : [];
       shown = [...matches.slice(0, limit), ...created.map(({ noun, make }) => ({ value: make(text), name: text, note: `New ${noun}` })).filter((x) => x.value)];
       // The best matches go first in a search, whatever their level.
-      const hasHeadings = canSort && isSortedByLevel && !text;
+      const hasHeadings = (hasSections || (canSort && isSortedByLevel)) && !text;
       results.replaceChildren(...shown.flatMap((x, index) => [
         hasHeadings && (index === 0 || heading(x) !== heading(shown[index - 1])) && h("li", {}, h("h3", {}, heading(x))), row(x),
       ]).filter(Boolean));
@@ -239,7 +249,7 @@ const spellLevel = (level) => (level ? `Level ${level} spell` : "Cantrip");
 
 // What tells an entry from others with the same name.
 export const describe = (entry) => [
-  entry.spellLevel === undefined ? kindName(entry.kind) : spellLevel(entry.spellLevel), ...entry.sources, !entry.id.startsWith("srd:") && entry.pack, entry.isEdited && "edited",
+  entry.spellLevel === undefined ? kindName(entry.kind) : spellLevel(entry.spellLevel), entry.minimumLevel && `level ${entry.minimumLevel}+`, ...entry.sources, !entry.id.startsWith("srd:") && entry.pack, entry.isEdited && "edited",
 ].filter(Boolean).join(", ");
 
 export const kindName = (kind) => kindNames.get(kind) ?? capitalize(kind);

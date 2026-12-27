@@ -38,15 +38,15 @@ struct SheetBuilder {
         warnings = active.warnings
         proficiencyBonus = FireballCore.proficiencyBonus(level: character.level)
 
-        equipped = character.inventory.filter { $0.isEquipped }
+        equipped = character.inventory.filter { $0.isEquipped && !$0.isElsewhere }
             .compactMap { CarriedItem(item: $0, content: content) }
-        equippedArmor = equipped.compactMap {
+        equippedArmor = equipped.compactMap { [active] in
             switch $0.details {
             case .armor(let armor):
                 EquippedArmor(
                     name: $0.name,
                     armor: armor,
-                    magicBonus: $0.isActive ? armor.magicBonus ?? 0 : 0,
+                    magicBonus: Self.magicBonus(item: $0, usual: armor.magicBonus, active: active),
                 )
             default: nil
             }
@@ -92,6 +92,16 @@ struct SheetBuilder {
         // Those that use each other get the amounts from before that.
         for speed in otherSpeeds() { speeds[speed.id] = speed.feet.total }
         if character.classes.count > 1 { checkMulticlassing() }
+    }
+
+    private static func magicBonus(item: CarriedItem, usual: Int?, active: ActiveGrants) -> Int {
+        // Magic that needs attunement does nothing without it.
+        guard item.isActive else { return 0 }
+        let owner = active.entries.first { $0.entry.id == item.entry.id }
+        let extra = owner.flatMap {
+            item.extraMagicBonus?.evaluate(context: active.context(owner: $0)).bonus
+        }
+        return (usual ?? 0) + (extra ?? 0)
     }
 
     /// For building it again with what this found.
@@ -185,6 +195,8 @@ struct SheetBuilder {
             features: features(),
             inventory: inventory,
             maximumAttunements: maximumAttunements,
+            infusions: infusions(),
+            maximumInfusedItems: maximumInfusedItems,
             carriedWeight: inventory.reduce(0) { $0 + $1.weight },
             copper: character.copper,
             choices: active.choices,
@@ -285,7 +297,7 @@ struct SheetBuilder {
                 case .modifier(let modifier) = grant,
                 stats.contains(modifier.stat),
                 modifier.conditions.allSatisfy({ applies($0) }),
-                spellOwner == nil || owner.characterClass == nil
+                spellOwner == nil || owner.characterClass == nil || owner.entry.details.item != nil
                 || owner.characterClass == spellOwner?.characterClass
             else { return nil }
             let amount = modifier.amount.evaluate(context: context(owner: owner)).bonus
@@ -563,12 +575,26 @@ struct SheetBuilder {
                     source: active.source,
                     characterClass: active.characterClass,
                     level: active.gainedAt,
+                    parent: parent(of: active),
                     isFullyAutomated: active.entry.isFullyAutomated,
                 )
             case .characterClass, .subclass, .race, .subrace, .background, .weapon, .armor, .gear,
                  .variant, .spell:
                 nil
             }
+        }
+    }
+
+    /// The feature that had the player pick this one.
+    private func parent(of entry: ActiveEntry) -> EntryID? {
+        guard
+            entry.entry.details.kind == .feature,
+            let choice = active.choices.first(where: { $0.id == entry.choice }),
+            choice.answer.contains(entry.entry.id.string)
+        else { return nil }
+        return switch content.entries[choice.source.id]?.details {
+        case .feature, .feat: choice.source.id
+        default: nil
         }
     }
 
@@ -742,8 +768,7 @@ struct SheetBuilder {
             let option = grant.damage?.evaluate(context: context(owner: owner))
             if let option, option.average > damage.average { damage = option }
         }
-        // Magic that needs attunement does nothing without it.
-        let magicBonus = item.isActive ? weapon.magicBonus ?? 0 : 0
+        let magicBonus = Self.magicBonus(item: item, usual: weapon.magicBonus, active: active)
 
         var toHit = abilityValue(ability)
         if isProficient(item: item, weapon: weapon) { toHit.add("Proficiency", proficiencyBonus) }
@@ -1058,10 +1083,12 @@ struct SheetBuilder {
             value.add("Proficiency", proficiencyBonus)
             return modified(value, stat: .spellAttack)
         case .weapon:
-            var value = switch attack.range {
-            case .melee: abilityValue(.str)
-            case .ranged: abilityValue(.dex)
+            let usual: Ability = switch attack.range {
+            case .melee: .str
+            case .ranged: .dex
             }
+            let isHigher = attack.ability.map { modifiers[$0] ?? 0 > modifiers[usual] ?? 0 } == true
+            var value = abilityValue(isHigher ? attack.ability ?? usual : usual)
             value.add("Proficiency", proficiencyBonus)
             return modified(value, stat: .weaponAttack(attack.range))
         case .unarmed:
@@ -1396,6 +1423,7 @@ struct SheetBuilder {
         if character.inventory.count(where: { $0.isAttuned }) > maximumAttunements {
             warnings.append("You can only attune to \(maximumAttunements) items")
         }
+        checkInfusions()
         return character.inventory.map { item in
             let carried = CarriedItem(item: item, content: content)
             let entry = carried?.entry
@@ -1408,12 +1436,61 @@ struct SheetBuilder {
                 text: entry?.text ?? "",
                 kind: carried?.details.kind,
                 quantity: item.quantity,
-                weight: Double(item.quantity) * (details?.weight ?? 0),
+                weight: item.isElsewhere ? 0 : Double(item.quantity) * (details?.weight ?? 0),
                 isEquipped: item.isEquipped,
                 requiresAttunement: details?.requiresAttunement ?? false,
                 isAttuned: item.isAttuned,
                 canEquip: item.isEquipped || carried?.worksWhenEquipped == true,
+                infusion: item.infusion.map {
+                    Sheet.Item.Infusion(
+                        feature: Sheet.Reference(
+                            id: $0.feature,
+                            name: content.name(id: $0.feature),
+                        ),
+                        returns: $0.isOwnItem ? reference(id: item.base) : nil,
+                        isCarriedByOther: $0.isCarriedByOther,
+                    )
+                },
             )
+        }
+    }
+
+    // MARK: - Infusions
+
+    private var maximumInfusedItems: Sheet.Value {
+        modified(Sheet.Value(), stat: .infusedItems)
+    }
+
+    private func infusions() -> [Sheet.Infusion] {
+        var infusions: [Sheet.Infusion] = []
+        for (grant, owner) in active.grants {
+            guard case .infusion(let infusion) = grant else { continue }
+            let items = infusion.items.compactMap { content.entries[$0] }
+                .map { Sheet.Reference(id: $0.id, name: $0.name) }
+            if let index = infusions.firstIndex(where: { $0.id == owner.entry.id }) {
+                infusions[index].items += items
+            } else {
+                infusions.append(Sheet.Infusion(
+                    id: owner.entry.id,
+                    name: owner.entry.name,
+                    items: items,
+                ))
+            }
+        }
+        return infusions
+    }
+
+    private mutating func checkInfusions() {
+        // It might only seem wrong because of what's missing.
+        guard active.missing.isEmpty else { return }
+        let infused = character.inventory.compactMap { $0.infusion }
+        let known = Set(infusions().map { $0.id })
+        for infusion in infused where !known.contains(infusion.feature) {
+            let name = content.name(id: infusion.feature)
+            warnings.append("You don't know \(name) anymore, so end that infusion")
+        }
+        if infused.count > maximumInfusedItems.total {
+            warnings.append("You can only have \(maximumInfusedItems.total) infused items at once")
         }
     }
 }

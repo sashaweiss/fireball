@@ -59,6 +59,7 @@ enum Grant: Codable, Equatable, Sendable {
     /// A spell that can be cast without a spell slot. To always have a spell
     /// prepared, grant its entry.
     case spell(SpellGrant)
+    case infusion(Infusion)
     case entry(EntryID)
     case choice(Choice)
 
@@ -82,6 +83,7 @@ enum Grant: Codable, Equatable, Sendable {
         case action
         case effect
         case spell
+        case infusion
         case entry
         case choice
     }
@@ -153,6 +155,8 @@ enum Grant: Codable, Equatable, Sendable {
             self = .resource(try Resource(from: decoder))
         case .action:
             self = .action(try Action(from: decoder))
+        case .infusion:
+            self = .infusion(try Infusion(from: decoder))
         case .entry:
             self = .entry(try container.decode(EntryID.self, forKey: .entry))
         case .choice:
@@ -220,6 +224,9 @@ enum Grant: Codable, Equatable, Sendable {
         case .action(let action):
             try container.encode(Kind.action, forKey: .type)
             try action.encode(to: encoder)
+        case .infusion(let infusion):
+            try container.encode(Kind.infusion, forKey: .type)
+            try infusion.encode(to: encoder)
         case .entry(let entry):
             try container.encode(Kind.entry, forKey: .type)
             try container.encode(entry, forKey: .entry)
@@ -266,6 +273,14 @@ struct AbilityIncrease: Codable, Equatable, Sendable {
     var amount: Int
     /// Where it usually goes. Nil if the player always picks.
     var ability: Ability?
+}
+
+/// Magic that the character can put in an item, for them or anyone else to use.
+/// It's in one item at a time, and `Stat.infusedItems` limits how many are.
+struct Infusion: Codable, Equatable, Sendable {
+    /// What the item becomes: a variant of it, or something made for this. The
+    /// player picks one each time.
+    var items: [EntryID]
 }
 
 /// Adds spells to a class's list for this character, as a Warlock's patron
@@ -561,6 +576,8 @@ struct Action: Codable, Equatable, Sendable {
         var kind: Kind
         /// Doesn't matter for an unarmed attack, which is always melee.
         var range: AttackRange
+        /// For a weapon attack that can use this instead of Strength or Dexterity.
+        var ability: Ability?
         /// Replaces the character's own bonus, for items with a fixed one.
         var bonus: Formula?
         /// How many attacks to make, such as Eldritch Blast's beams. Nil for 1.

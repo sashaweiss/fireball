@@ -136,6 +136,7 @@ const action = [
       initial: "weapon", rerenders: true, hint: (_, value) => attackHints[value.kind],
     }),
     field("range", "Range", select(ranges), { initial: "melee", isUnused: (value) => value.kind === "unarmed" }),
+    optional("ability", "Can also use", select(abilities), { when: (_, value) => value.kind === "weapon", hint: "Instead of Strength or Dexterity, if it's higher" }),
     optional("bonus", "Fixed bonus", formula, { hint: "Instead of the character's own" }),
     optional("count", "How many attacks", formula, { hint: "Leave empty for one" }),
   )),
@@ -366,6 +367,13 @@ export const grant = union("type", {
       optional("attackBonus", "Attack bonus", formula, { hint: "For items with their own" }),
     ],
   },
+  infusion: {
+    label: "Infusion: magic they can put in an item",
+    fields: [field("items", "It becomes", entries(...itemKinds), {
+      hint: "Make the magic item first, then choose it here. With several, the player picks one each time. "
+        + "To let a class infuse items at all, also add to the number “Items you can have infused at once”",
+    })],
+  },
   entry: {
     label: "Something that already exists: a feature, feat, or prepared spell",
     fields: [field("entry", "Entry", entry("feature", "feat", "spell"))],
@@ -391,7 +399,7 @@ const menu = [
     { type: "proficiency", group: "weapon", label: "Weapon proficiency" }, { type: "proficiency", group: "armor", label: "Armor proficiency" },
     { type: "proficiency", group: "savingThrow", label: "Saving throw proficiency" },
     { type: "choice", from: "proficiencies", label: "Player's choice of skills, tools, or languages" }, "expertise"],
-  ["Things to do", "action", "resource", "effect"],
+  ["Things to do", "action", "resource", "effect", "infusion"],
   ["Spells", "spell", { type: "choice", from: "entries", kind: "spell", label: "Player's choice of spells" }, "spellList", "spellBonus"],
   ["Attacks", "hitDamage", "unarmedStrike", "weaponAbility"],
   ["Defenses", "resistance", "immunity", "conditionImmunity"],
@@ -427,6 +435,9 @@ const item = field("item", "", { ...object(...itemFields), isPlain: true });
 // `grants`, laid out by the level each is from.
 const progression = { is: "progression", of: () => grant, noun: "benefit" };
 const magicBonus = optional("magicBonus", "Magic bonus", integer);
+const extraMagicBonus = optional("extraMagicBonus", "Extra magic bonus", formula, {
+  hint: "Added to the magic bonus, for one that grows. To use a level, click in the box, then “Make it grow with level”",
+});
 const spellcasting = optional("spellcasting", "Spellcasting", object(
   field("ability", "Ability", select(abilities), { initial: "int" }),
   field("slots", "Spell slots", select(named({
@@ -481,16 +492,19 @@ const details = {
   gear: itemFields,
   variant: [
     field("bases", "What it can be", { ...object(
-      field("kind", "Made from", select(named({ weapon: "Any weapon", armor: "Any armor" })), { initial: "weapon", rerenders: true }),
+      field("kind", "Made from", select(named({ weapon: "Any weapon", armor: "Any armor", gear: "Any other item" })), { initial: "weapon", rerenders: true }),
       optional("range", "Range", select(ranges), { when: (_, value) => value.kind === "weapon", hint: "Leave empty for both" }),
+      optional("property", "Property", select(weaponProperties), { when: (_, value) => value.kind === "weapon", hint: "Leave empty for any" }),
       field("armorCategories", "Kinds of armor", checks(armorCategories), {
         when: (_, value) => value.kind === "armor", hint: "Leave empty for all",
       }),
-      field("items", "Limit to specific items", entries("weapon", "armor"), {
+      field("items", "Limit to specific items", entries("weapon", "armor", "gear"), {
         hint: "Such as Longsword and Greatsword, for a magic sword. If empty, it can be anything that fits the choices above",
       }),
     ), isPlain: true }),
-    magicBonus, item,
+    magicBonus, extraMagicBonus,
+    optional("removedProperty", "Property it loses", select(weaponProperties), { when: (_, value) => value.bases?.kind === "weapon", hint: "Such as Loading" }),
+    item,
   ],
   spell: [
     field("level", "Level", integer, { initial: 1, hint: "0 for a cantrip" }),
@@ -679,6 +693,7 @@ export function title(value, type, names) {
       }
       case "hitDamage": return value.amount && join("Hits deal", value.amount, "extra", value.damageType, "damage");
       case "unarmedStrike": return value.damage && `Unarmed Strikes deal ${value.damage}`;
+      case "infusion": return value.items?.length && `Infusion: ${value.items.map((x) => names(x)).join(", ")}`;
       case "spell": return value.spell && `Cast ${names(value.spell)}`;
       case "entry": return value.entry && names(value.entry);
       case "resource": case "action": case "effect": case "choice": return value.name && `${capitalize(value.type)}: ${value.name}`;

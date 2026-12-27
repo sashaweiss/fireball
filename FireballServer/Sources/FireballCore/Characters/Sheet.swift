@@ -241,10 +241,28 @@ struct Sheet: Encodable, Sendable {
         let characterClass: EntryID?
         /// The level that gave it, in its class if it has one.
         let level: Int
+        /// The feature whose choice picked it, if one did.
+        let parent: EntryID?
         let isFullyAutomated: Bool
     }
 
+    /// One the character knows, whether or not it's in an item.
+    struct Infusion: Encodable, Sendable {
+        /// The entry that grants it.
+        let id: EntryID
+        let name: String
+        /// What it can make. Leaves out what isn't installed.
+        var items: [Reference]
+    }
+
     struct Item: Encodable, Sendable {
+        struct Infusion: Encodable, Sendable {
+            let feature: Reference
+            /// The ordinary item that the character gets back afterward.
+            let returns: Reference?
+            let isCarriedByOther: Bool
+        }
+
         let id: UUID
         let entry: EntryID
         let base: EntryID?
@@ -259,6 +277,8 @@ struct Sheet: Encodable, Sendable {
         let isAttuned: Bool
         /// Whether equipping it does anything.
         let canEquip: Bool
+        /// Nil if it doesn't have one of the character's.
+        let infusion: Infusion?
     }
 
     struct Choice: Encodable, Sendable {
@@ -342,6 +362,8 @@ struct Sheet: Encodable, Sendable {
     let features: [Feature]
     let inventory: [Item]
     let maximumAttunements: Int
+    let infusions: [Infusion]
+    let maximumInfusedItems: Value
     let carriedWeight: Double
     let copper: Int
     let choices: [Choice]

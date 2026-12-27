@@ -12,6 +12,8 @@ struct CarriedItem {
     let baseID: EntryID
     /// Whether the magic works.
     let isActive: Bool
+    /// Added to the magic bonus in `details`.
+    let extraMagicBonus: Formula?
 
     /// Nil if the content is missing.
     init?(item: PlayerCharacter.InventoryItem, content: Content) {
@@ -28,21 +30,26 @@ struct CarriedItem {
             name = entry.name
             details = entry.details
             baseID = item.item
+            extraMagicBonus = nil
             return
         }
         name = "\(entry.name) (\(base.name))"
         baseID = id
+        extraMagicBonus = variant.extraMagicBonus
         var item = variant.item
         item.weight = item.weight ?? base.details.item?.weight
         switch base.details {
         case .weapon(var weapon):
             weapon.item = item
             weapon.magicBonus = variant.magicBonus
+            if isActive { weapon.properties.removeAll { $0 == variant.removedProperty } }
             details = .weapon(weapon)
         case .armor(var armor):
             armor.item = item
             armor.magicBonus = variant.magicBonus
             details = .armor(armor)
+        case .gear:
+            details = .gear(item)
         default:
             details = entry.details
         }

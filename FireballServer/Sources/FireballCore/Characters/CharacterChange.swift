@@ -79,6 +79,28 @@ enum CharacterChange: Sendable {
         let quantity: Int
     }
 
+    /// Puts one of the character's infusions in an item.
+    struct Infuse: Codable, Sendable {
+        /// The entry that grants the infusion.
+        let infusion: EntryID
+        /// What to make, out of those it can.
+        let item: EntryID
+        /// For a variant, the inventory item to turn into it. If it has another
+        /// infusion, that one ends.
+        let target: UUID?
+        /// Or if it's someone else's, what kind it is.
+        let base: EntryID?
+    }
+
+    struct EndInfusion: Codable, Sendable {
+        let item: UUID
+    }
+
+    struct LendInfused: Codable, Sendable {
+        let item: UUID
+        let isCarriedByOther: Bool
+    }
+
     /// Adds items and money together, such as a class's starting equipment.
     struct AddEquipment: Codable, Sendable {
         let items: [AddItem]
@@ -129,6 +151,9 @@ enum CharacterChange: Sendable {
     case rest(Rest)
     case addItem(AddItem)
     case addEquipment(AddEquipment)
+    case infuse(Infuse)
+    case endInfusion(EndInfusion)
+    case lendInfused(LendInfused)
     case setQuantity(SetQuantity)
     case answer(Answer)
     case setGrants(SetGrants)
@@ -151,6 +176,11 @@ enum CharacterChange: Sendable {
         case "add-item": self = .addItem(try StrictJSON.decode(AddItem.self, data: data))
         case "add-equipment":
             self = .addEquipment(try StrictJSON.decode(AddEquipment.self, data: data))
+        case "infuse": self = .infuse(try StrictJSON.decode(Infuse.self, data: data))
+        case "end-infusion":
+            self = .endInfusion(try StrictJSON.decode(EndInfusion.self, data: data))
+        case "lend-infused":
+            self = .lendInfused(try StrictJSON.decode(LendInfused.self, data: data))
         case "quantity": self = .setQuantity(try StrictJSON.decode(SetQuantity.self, data: data))
         case "answer": self = .answer(try StrictJSON.decode(Answer.self, data: data))
         case "grants": self = .setGrants(try StrictJSON.decode(SetGrants.self, data: data))
@@ -258,9 +288,24 @@ enum CharacterChange: Sendable {
             if let source = change.source, character.takenEquipment?.contains(source) != true {
                 character.takenEquipment = (character.takenEquipment ?? []) + [source]
             }
+        case .infuse(let change):
+            try Self.infuse(change, character: &character, content: content)
+        case .endInfusion(let change):
+            let index = try Self.index(infused: change.item, character: character)
+            Self.endInfusion(index: index, character: &character)
+        case .lendInfused(let change):
+            let index = try Self.index(infused: change.item, character: character)
+            character.inventory[index].infusion?.isCarriedByOther = change.isCarriedByOther
+            if change.isCarriedByOther {
+                character.inventory[index].isEquipped = false
+                character.inventory[index].isAttuned = false
+            }
         case .setQuantity(let change):
             try Self.check(change.quantity)
             let index = try Self.index(item: change.item, character: character)
+            guard change.quantity <= 1 || character.inventory[index].infusion == nil else {
+                throw Rejection("an infusion is only in one item")
+            }
             if change.quantity == 0 {
                 character.inventory.remove(at: index)
             } else {
@@ -310,6 +355,7 @@ enum CharacterChange: Sendable {
         content: Content,
     ) throws {
         let index = try index(item: change.item, character: character)
+        try checkIsHere(character.inventory[index], ifNeeded: change.isEquipped)
         if change.isEquipped, let armor = armor(character.inventory[index], content: content) {
             for other in character.inventory where other.isEquipped && other.id != change.item {
                 guard
@@ -339,6 +385,7 @@ enum CharacterChange: Sendable {
         content: Content,
     ) throws {
         let index = try index(item: change.item, character: character)
+        try checkIsHere(character.inventory[index], ifNeeded: change.isAttuned)
         let entry = content.entries[character.inventory[index].item]
         if change.isAttuned {
             guard entry?.details.item?.requiresAttunement == true else {
@@ -351,6 +398,119 @@ enum CharacterChange: Sendable {
             }
         }
         character.inventory[index].isAttuned = change.isAttuned
+    }
+
+    private static func checkIsHere(
+        _ item: PlayerCharacter.InventoryItem,
+        ifNeeded isNeeded: Bool,
+    ) throws {
+        if isNeeded, item.isElsewhere { throw Rejection("someone else has it") }
+    }
+
+    // MARK: - Infusions
+
+    private static func index(infused item: UUID, character: PlayerCharacter) throws -> Int {
+        let index = try index(item: item, character: character)
+        guard character.inventory[index].infusion != nil else {
+            throw Rejection("this isn't infused")
+        }
+        return index
+    }
+
+    private static func infuse(
+        _ change: Infuse,
+        character: inout PlayerCharacter,
+        content: Content,
+    ) throws {
+        let sheet = Sheet.derive(character: character, content: content)
+        guard
+            let infusion = sheet.infusions.first(where: { $0.id == change.infusion }),
+            infusion.items.contains(where: { $0.id == change.item }),
+            let details = content.entries[change.item]?.details
+        else { throw Rejection("you don't know this infusion") }
+        guard sheet.maximumInfusedItems.total > 0 else { throw Rejection("you can't infuse items yet") }
+
+        var target = try change.target.map {
+            character.inventory[try index(item: $0, character: character)]
+        }
+        if let target { try checkIsHere(target, ifNeeded: true) }
+        let base = target.map { $0.infusion == nil ? $0.item : $0.base ?? $0.item } ?? change.base
+        if case .variant(let variant) = details {
+            guard let entry = base.flatMap({ content.entries[$0] }), variant.bases.matches(entry)
+            else { throw Rejection("choose an item that this infusion works on") }
+        } else if base != nil {
+            throw Rejection("this infusion makes its own item")
+        }
+
+        // An item has one at a time, each is in one item, and one too many ends
+        // the oldest.
+        if let infused = target, infused.infusion != nil {
+            let index = try index(item: infused.id, character: character)
+            target = endInfusion(index: index, character: &character)
+        }
+        if let index = character.inventory.firstIndex(where: {
+            $0.infusion?.feature == change.infusion
+        }) { endInfusion(index: index, character: &character) }
+        while
+            character.inventory.count(where: { $0.infusion != nil }) >= sheet.maximumInfusedItems.total,
+            let oldest = character.inventory.firstIndex(where: { $0.infusion != nil })
+        { endInfusion(index: oldest, character: &character) }
+
+        if let target {
+            let index = try index(item: target.id, character: character)
+            if character.inventory[index].quantity > 1 {
+                character.inventory[index].quantity -= 1
+            } else {
+                character.inventory.remove(at: index)
+            }
+        }
+        let isSomeoneElses = target == nil && base != nil
+        let attuned = character.inventory.count { $0.isAttuned }
+        character.inventory.append(PlayerCharacter.InventoryItem(
+            id: UUID(),
+            item: change.item,
+            base: base,
+            quantity: 1,
+            isEquipped: target?.isEquipped ?? false,
+            // The rules allow it right away.
+            isAttuned: details.item?.requiresAttunement == true && !isSomeoneElses
+                && attuned < sheet.maximumAttunements,
+            infusion: PlayerCharacter.ActiveInfusion(
+                feature: change.infusion,
+                isOwnItem: target != nil,
+                isCarriedByOther: isSomeoneElses,
+            ),
+        ))
+    }
+
+    /// Returns the ordinary item, if the character gets it back.
+    @discardableResult
+    private static func endInfusion(
+        index: Int,
+        character: inout PlayerCharacter,
+    ) -> PlayerCharacter.InventoryItem? {
+        let item = character.inventory.remove(at: index)
+        // The next one starts with all its charges.
+        if !character.inventory.contains(where: { $0.item == item.item }) {
+            character.resourcesUsed = character.resourcesUsed.filter { $0.key.entry != item.item }
+            character.activeEffects.removeAll { $0.entry == item.item }
+        }
+        guard item.infusion?.isOwnItem == true, let base = item.base else { return nil }
+        if let stack = character.inventory.firstIndex(where: {
+            $0.item == base && $0.infusion == nil && $0.isEquipped == item.isEquipped
+        }) {
+            character.inventory[stack].quantity += 1
+            return character.inventory[stack]
+        }
+        let ordinary = PlayerCharacter.InventoryItem(
+            id: item.id,
+            item: base,
+            quantity: 1,
+            isEquipped: item.isEquipped,
+            isAttuned: false,
+        )
+        character.inventory.insert(ordinary, at: index)
+        return ordinary
     }
 
     // MARK: - Hit points
@@ -402,7 +562,7 @@ enum CharacterChange: Sendable {
         }
         if action.consumesItem {
             guard let index = character.inventory.firstIndex(where: {
-                $0.item == action.id.entry
+                $0.item == action.id.entry && !$0.isElsewhere
             }) else { throw Rejection("you have none left") }
             if character.inventory[index].quantity > 1 {
                 character.inventory[index].quantity -= 1
@@ -522,6 +682,7 @@ enum CharacterChange: Sendable {
         for index in equipped.inventory.indices {
             equipped.inventory[index].isEquipped = true
             equipped.inventory[index].isAttuned = true
+            equipped.inventory[index].infusion?.isCarriedByOther = false
         }
         for resource in Sheet.derive(character: equipped, content: content).resources {
             var used = resource.used

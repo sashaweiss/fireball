@@ -146,6 +146,8 @@ enum Stat: StringCodable {
     case unarmedDamage
     /// How many items the character can attune to.
     case attunements
+    /// How many items can have the character's infusions at once.
+    case infusedItems
     case speed(Movement)
     case sense(Sense)
     case abilityScore(Ability)
@@ -170,6 +172,7 @@ enum Stat: StringCodable {
         .unarmedAttack,
         .unarmedDamage,
         .attunements,
+        .infusedItems,
     ]
 
     /// Every stat, for the creators to list.
@@ -218,6 +221,7 @@ enum Stat: StringCodable {
         case .unarmedAttack: "unarmedAttack"
         case .unarmedDamage: "unarmedDamage"
         case .attunements: "attunements"
+        case .infusedItems: "infusedItems"
         case .speed(let movement): "speed.\(movement.rawValue)"
         case .sense(let sense): "sense.\(sense.rawValue)"
         case .abilityScore(let ability): "abilityScore.\(ability.rawValue)"

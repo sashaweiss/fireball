@@ -34,6 +34,23 @@ function modeMark(rollMode) {
   return h("span", { class: `mode ${rollMode.mode ?? ""}`, role: "img", "aria-label": label }, text);
 }
 
+// Puts each feature that another one's choice picked in its `children`.
+export function nestFeatures(features) {
+  const nested = features.map((x) => ({ ...x, children: [] }));
+  const parentOf = (x) => nested.find((y) => y.id === x.parent && y.id !== x.id);
+  for (const x of nested) parentOf(x)?.children.push(x);
+  return nested.filter((x) => !parentOf(x));
+}
+
+// The infused items that lose theirs to one more infusion, given all of them
+// from the oldest: the one that has the same infusion, the one that gets it
+// (`target`), and any that go over the limit.
+export function endedInfusions(infused, feature, maximum, target) {
+  const others = infused.filter((x) => x.infusion.feature.id !== feature && x.id !== target);
+  const extra = others.slice(0, Math.max(0, others.length + 1 - maximum));
+  return infused.filter((x) => !others.includes(x) || extra.includes(x));
+}
+
 function section(title, className, ...children) {
   return h("section", { class: `panel ${className}`, "aria-label": title }, h("h2", {}, title), children);
 }
@@ -322,6 +339,9 @@ export async function sheetPage(id) {
         + "Features that recharge on a rest do so, and effects end, except for those that last, such as curses and exhaustion."),
       sheet.effects.some((x) => x.isActive && x.source.id === "srd:rule/exhaustion")
         && h("p", {}, "With food and drink, your exhaustion drops by one level. Change it under Effects."),
+      sheet.resources.some((x) => x.used > 0 && x.recovery.some((y) => y.on === "dawn"))
+        && h("p", {}, "Some of your features or items recharge at dawn instead. Use the Dawn button for those."),
+      sheet.infusions.length > 0 && h("p", {}, "When you finish, you can infuse items. Do that under Inventory."),
       h("button", {
         type: "button", class: "primary",
         onclick: async () => { if (await change("rest", { kind: "long" })) close(); },
@@ -627,29 +647,128 @@ export async function sheetPage(id) {
 
   function inventory() {
     const attuned = sheet.inventory.filter((x) => x.isAttuned).length;
+    const items = sheet.inventory.filter((x) => !x.infusion);
     return section("Inventory", "inventory",
       sheet.inventory.some((x) => x.requiresAttunement) && h("p", { class: attuned > sheet.maximumAttunements ? "small over" : "muted small" },
         `Attuned to ${attuned} of ${sheet.maximumAttunements} items`),
-      sheet.inventory.length
-        ? scrolling("Inventory", h("ul", {}, sheet.inventory.map((item) => h("li", { class: "row" },
-          h("span", { class: "grow" },
-            h("button", { type: "button", class: "link", onclick: () => openEntry(item.entry) }, item.name),
-            item.quantity > 1 && ` × ${item.quantity}`),
-          h("button", { type: "button", class: "plain", "aria-label": `Change quantity of ${item.name}`, onclick: () => changeQuantity(item) }, "⋯"),
-          item.requiresAttunement && h("label", { class: "attuned" }, h("input", {
-            type: "checkbox", checked: item.isAttuned, "data-key": `attune-${item.id}`, "aria-label": `Attune ${item.name}`,
-            onchange: (event) => toggle(event, "attune", { item: item.id, isAttuned: event.target.checked }),
-          }), "Attuned"),
-          item.canEquip && h("label", { class: "equipped" }, h("input", {
-            type: "checkbox", checked: item.isEquipped, "data-key": `equip-${item.id}`, "aria-label": `Equip ${item.name}`,
-            onchange: (event) => toggle(event, "equip", { item: item.id, isEquipped: event.target.checked }),
-          }), "Equipped")))))
-        : h("p", { class: "muted" }, "Nothing here."),
+      infusedItems(),
+      items.length ? scrolling("Inventory", h("ul", {}, items.map((x) => itemRow(x)))) : h("p", { class: "muted" }, sheet.inventory.length ? "Nothing else." : "Nothing here."),
       h("div", { class: "row" },
         h("p", { class: "muted small grow" }, `${money(sheet.copper)} · ${sheet.carriedWeight} lb. carried`),
         h("button", { type: "button", onclick: changeMoney }, "Money"),
         h("button", { type: "button", onclick: addItem }, "Add item")));
   }
+
+  function itemRow(item) {
+    const manage = item.infusion ? { "aria-label": `Manage ${item.name}`, onclick: () => manageInfused(item) }
+      : { "aria-label": `Change quantity of ${item.name}`, onclick: () => changeQuantity(item) };
+    const isHere = !item.infusion?.isCarriedByOther;
+    return h("li", { class: "row" },
+      h("span", { class: "grow" },
+        h("button", { type: "button", class: "link", onclick: () => openEntry(item.entry) }, item.name),
+        item.quantity > 1 && ` × ${item.quantity}`),
+      h("button", { type: "button", class: "plain", "data-key": `manage-${item.id}`, "data-next": "infuse", ...manage }, "⋯"),
+      isHere && item.requiresAttunement && h("label", { class: "attuned" }, h("input", {
+        type: "checkbox", checked: item.isAttuned, "data-key": `attune-${item.id}`, "aria-label": `Attune ${item.name}`,
+        onchange: (event) => toggle(event, "attune", { item: item.id, isAttuned: event.target.checked }),
+      }), "Attuned"),
+      isHere && item.canEquip && h("label", { class: "equipped" }, h("input", {
+        type: "checkbox", checked: item.isEquipped, "data-key": `equip-${item.id}`, "aria-label": `Equip ${item.name}`,
+        onchange: (event) => toggle(event, "equip", { item: item.id, isEquipped: event.target.checked }),
+      }), "Equipped"),
+      !isHere && h("span", { class: "elsewhere muted small" }, "Someone else has it"));
+  }
+
+  // MARK: Infusions
+
+  const infused = () => sheet.inventory.filter((x) => x.infusion);
+  // Without those whose items aren't installed.
+  const usableInfusions = () => (sheet.maximumInfusedItems.total > 0 ? sheet.infusions.filter((x) => x.items.length) : []);
+
+  function infusedItems() {
+    const items = infused();
+    const { total: maximum, parts } = sheet.maximumInfusedItems;
+    if (!items.length && !usableInfusions().length) return null;
+    return h("div", { class: "infused" },
+      h("div", { class: "row" },
+        h("h3", { class: "grow" }, "Infused items ",
+          maximum > 0 && h("span", { class: items.length > maximum ? "small over" : "muted small" }, `${items.length} of ${maximum}`)),
+        usableInfusions().length > 0 && h("button", { type: "button", "data-key": "infuse", onclick: chooseInfusion }, "Infuse an item")),
+      // Some of them might only be for certain items.
+      parts.length > 1 && h("p", { class: "muted small" }, parts.map((x) => `${x.amount} from ${x.label}`).join(", ")),
+      items.length > 0 && h("ul", {}, items.map((x) => itemRow(x))));
+  }
+
+  function chooseInfusion() {
+    const choices = usableInfusions().map((x) => {
+      const item = infused().find((y) => y.infusion.feature.id === x.id);
+      return { value: x.id, name: x.name, note: item && `In use: ${item.name}`, about: x.id };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    pick("Which infusion?", { choices, onPick: (x) => infuse(sheet.infusions.find((y) => y.id === x.value)) });
+  }
+
+  function infuse(infusion) {
+    if (infusion.items.length === 1) return chooseTarget(infusion, infusion.items[0].id);
+    const choices = infusion.items.map((x) => ({ value: x.id, name: x.name, about: x.id }));
+    return pick(`${infusion.name}: which kind?`, { choices, onPick: (x) => chooseTarget(infusion, x.value) });
+  }
+
+  // Asks for the item to infuse, unless the infusion makes its own.
+  async function chooseTarget(infusion, item) {
+    try {
+      const { bases } = await get(`entries/${item}`);
+      if (!bases) return confirmInfusion(infusion, { item });
+      const fits = new Set(bases.map((x) => x.id));
+      const carried = sheet.inventory.filter((x) => (x.infusion ? !x.infusion.isCarriedByOther && fits.has(x.infusion.returns?.id) : fits.has(x.entry)));
+      const about = (x) => ["Yours", x.isEquipped && "equipped", x.infusion && `has ${x.infusion.feature.name}`].filter(Boolean).join(", ");
+      return pick(`${infusion.name}: which item?`, {
+        choices: [
+          ...carried.map((x) => ({ value: x.id, target: x.id, name: x.infusion?.returns.name ?? x.name, note: about(x), about: x.entry })),
+          ...bases.map((x) => ({ value: x.id, base: x.id, name: x.name, note: "Someone else's", about: x.id })),
+        ],
+        onPick: ({ target, base }) => confirmInfusion(infusion, { item, target, base }),
+      });
+    } catch (error) {
+      return toast(error.message);
+    }
+  }
+
+  async function confirmInfusion(infusion, { item, target, base }) {
+    const send = async () => {
+      if (!await change("infuse", { infusion: infusion.id, item, target, base })) return;
+      const made = infused().at(-1);
+      const isUnattuned = made.requiresAttunement && !made.isAttuned && !made.infusion.isCarriedByOther;
+      toast(`Infused: ${made.name}${isUnattuned ? `. It isn't attuned, since you already have ${sheet.maximumAttunements} items attuned.` : ""}`);
+    };
+    const ended = endedInfusions(infused(), infusion.id, sheet.maximumInfusedItems.total, target);
+    if (!ended.length) return send();
+    return showDialog("End an infusion?", (close) => [
+      ended.map((x) => h("p", {}, x.infusion.feature.id === infusion.id
+        ? `${infusion.name} can only be in one item at a time. It leaves ${x.name}.`
+        : x.id === target ? `An item can only have one infusion. ${x.infusion.feature.name} leaves this one.`
+        : `You can only have ${sheet.maximumInfusedItems.total} infused items at once. This ends the oldest one, ${x.name}. To end a different one, do that first.`)),
+      h("button", { type: "button", class: "primary", onclick: () => { close(); send(); } }, "End it and infuse"),
+    ]);
+  }
+
+  function manageInfused(item) {
+    const { feature, returns, isCarriedByOther } = item.infusion;
+    showDialog(item.name, (close) => {
+      const send = (name, body) => () => { close(); change(name, { item: item.id, ...body }); };
+      return [
+        h("p", {}, "This has your infusion ", h("button", { type: "button", class: "link", onclick: () => openEntry(feature.id) }, feature.name), "."),
+        h("p", {}, isCarriedByOther ? "Someone else has it, so it does nothing for you. It still counts toward your limit."
+          : "If someone else carries it, it does nothing for you, but still counts toward your limit."),
+        h("p", {}, returns ? `If you end the infusion, you get your ordinary ${returns.name} back.` : "If you end the infusion, this leaves your inventory."),
+        h("div", { class: "row" },
+          h("button", { type: "button", class: "primary", onclick: send("lend-infused", { isCarriedByOther: !isCarriedByOther }) },
+            isCarriedByOther ? "Take it" : "Give it to someone else"),
+          h("button", { type: "button", onclick: send("end-infusion") }, "End infusion")),
+      ];
+    });
+  }
+
+  // MARK: Items and money
 
   async function addItem() {
     try {
@@ -703,11 +822,23 @@ export async function sheetPage(id) {
   }
 
   function features() {
-    return sheet.features.length > 0 && section("Features", "features", scrolling("Features", sheet.features.map((feature, index) =>
-      h("details", { "data-key": `feature-${index}-${feature.id}` },
-        h("summary", {}, feature.name, h("span", { class: "muted small" }, ` ${feature.source}`)),
-        renderMarkdown(feature.text, openEntry),
-        !feature.isFullyAutomated && h("p", { class: "manual small" }, "Some of this isn't automated. Apply it yourself.")))));
+    const keyed = sheet.features.map((x, index) => ({ ...x, key: `feature-${index}-${x.id}` }));
+    return keyed.length > 0 && section("Features", "features", scrolling("Features", nestFeatures(keyed).map((x) => featureRow(x))));
+  }
+
+  function featureRow(feature, isNested = false) {
+    const infusion = usableInfusions().find((x) => x.id === feature.id);
+    const item = infused().find((x) => x.infusion.feature.id === feature.id);
+    const picks = feature.children.length > 3 ? `${feature.children.length} picked` : feature.children.map((x) => x.name).join(", ");
+    const note = [isNested ? item && "In use" : feature.source, picks].filter(Boolean).join(" · ");
+    return h("details", { "data-key": feature.key },
+      h("summary", {}, feature.name, note && h("span", { class: "muted small" }, ` ${note}`)),
+      feature.children.length > 0 && h("div", { class: "nested" }, feature.children.map((x) => featureRow(x, true))),
+      renderMarkdown(feature.text, openEntry),
+      infusion && h("div", { class: "row" },
+        h("p", { class: "muted small grow" }, item && `In use: ${item.name}`),
+        h("button", { type: "button", "data-key": `infuse-${feature.id}`, "aria-label": `Infuse an item with ${feature.name}`, onclick: () => infuse(infusion) }, "Infuse an item")),
+      !feature.isFullyAutomated && h("p", { class: "manual small" }, "Some of this isn't automated. Apply it yourself."));
   }
 
   function notes() {

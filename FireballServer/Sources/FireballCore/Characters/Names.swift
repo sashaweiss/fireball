@@ -97,6 +97,7 @@ extension Stat {
         case .unarmedAttack: "Unarmed Strike attack rolls"
         case .unarmedDamage: "Unarmed Strike damage"
         case .attunements: "Items you can attune to"
+        case .infusedItems: "Items you can have infused at once"
         case .speed(let movement): movement.name
         case .sense(let sense): "\(words(sense.rawValue)) range"
         case .abilityScore(let ability): "\(ability.name) score"

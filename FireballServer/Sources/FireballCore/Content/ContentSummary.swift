@@ -18,6 +18,7 @@ struct EntrySummary: Encodable {
     /// The classes, race, and so on that give a feature.
     let sources: [String]
     let spellLevel: Int?
+    let minimumLevel: Int?
     /// For a class, the levels at which most of its subclasses give features.
     let subclassLevels: [Int]?
     /// For a subclass, its class.
@@ -66,6 +67,7 @@ struct ContentSummary: Encodable {
                     isEdited: content.edits[entry.id] != nil,
                     sources: entry.details.kind == .feature ? (sources[entry.id] ?? []).sorted() : [],
                     spellLevel: entry.details.spell?.level,
+                    minimumLevel: entry.minimumLevel,
                     subclassLevels: subclassLevels[entry.id],
                     subclassOf: entry.details.subclassOf,
                     resources: grants.compactMap {

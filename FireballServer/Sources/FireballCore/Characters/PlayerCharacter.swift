@@ -18,6 +18,21 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         var quantity: Int
         var isEquipped: Bool
         var isAttuned: Bool
+        /// For an item that has one of the character's infusions.
+        var infusion: ActiveInfusion?
+
+        /// Whether it does nothing for the character, since someone else has it.
+        var isElsewhere: Bool { infusion?.isCarriedByOther == true }
+    }
+
+    /// Ending it turns the item back into its `base`. Newer ones are later in
+    /// the inventory.
+    struct ActiveInfusion: Codable, Equatable, Sendable {
+        /// The entry that grants the infusion.
+        let feature: EntryID
+        /// Whether `base` was in the inventory, to go back there afterward.
+        let isOwnItem: Bool
+        var isCarriedByOther: Bool
     }
 
     let schemaVersion: Int

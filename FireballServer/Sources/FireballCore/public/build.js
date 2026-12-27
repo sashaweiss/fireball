@@ -4,7 +4,7 @@ import { randomRoll } from "./dice.js";
 import { h, redraw, showDialog, signed, toast } from "./dom.js";
 import { openEntry, openText } from "./entry.js";
 import { Form } from "./form.js";
-import { byLevel, Catalog, describe, pick } from "./picker.js";
+import { byLevel, bySection, Catalog, describe, pick } from "./picker.js";
 import { abilities, adjustmentsType, assignIDs } from "./schema.js";
 import { money } from "./sheet.js";
 
@@ -326,10 +326,10 @@ export async function buildPage(id) {
   }
 
   function searchable(item, answer) {
-    const choices = item.options.map((x) => {
+    const choices = bySection(item.options.map((x) => {
       const known = entries.get(x.value);
       return { value: x.value, name: x.name, from: x.alsoFrom, note: known && describe(known), about: known?.id, text: x.text, spellLevel: known?.spellLevel };
-    });
+    }));
     const isSingle = item.count === 1;
     const choose = () => pick(item.name, isSingle ? { choices, onPick: (x) => answer(() => [x.value]) } : {
       choices, picked: item.answer, most: item.count, onPickMany: (list) => answer(() => list.map((x) => x.value)),
