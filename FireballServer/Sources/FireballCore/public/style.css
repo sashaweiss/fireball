@@ -625,6 +625,7 @@ button.info { color: var(--muted); }
 .form .field p { margin: var(--space-1) 0; }
 .form .field > .row:has(.picker) { flex-wrap: nowrap; }
 .form .flag + .flag { margin-top: -8px; }
+.insert { margin-top: var(--space-1); font-size: var(--size-small); }
 .form legend + :is(.list, .checks, .row) { margin-top: var(--space-1); }
 .plain-list + button { margin-top: 10px; }
 .picker { overflow-wrap: anywhere; text-align: left; }
@@ -633,6 +634,7 @@ button.info { color: var(--muted); }
 .checks { display: flex; flex-wrap: wrap; gap: 6px var(--space-4); }
 .checks > span { display: inline-flex; align-items: center; gap: 6px; }
 .checks + .muted { margin-top: 6px; }
+.checks + .row { margin-top: var(--space-2); }
 .nested { margin-top: var(--space-2); padding-left: var(--space-3); border-left: 2px solid var(--border); }
 .nested > select { margin-bottom: var(--space-3); }
 .items { display: flex; flex-direction: column; gap: var(--space-2); }

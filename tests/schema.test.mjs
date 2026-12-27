@@ -51,6 +51,21 @@ test("every kind and grant can start blank", () => {
   }
 });
 
+test("extra damage is only offered where something can be extra", () => {
+  const action = grant.cases.action.fields;
+  const perExtra = action.find((x) => x.key === "damage").type.of().fields.find((x) => x.key === "perExtra");
+  const damage = { amount: "1d6" };
+  const cost = { resource: "charges", amount: "1" };
+  const entry = { grants: [{ type: "effect", grants: [{ type: "action", costs: [cost], damage: [damage] }] }] };
+  assert.equal(perExtra.when({ kind: "spell", entry }, damage), true);
+  assert.equal(perExtra.when({ kind: "feature", entry }, damage), false);
+  cost.maximumAmount = "3";
+  assert.equal(perExtra.when({ kind: "feature", entry }, damage), true);
+  assert.equal(perExtra.when({ kind: "feature", entry }, { amount: "1d6" }), false);
+});
+
+test("new feats can be picked", () => assert.deepEqual(blankEntry("feat", "x").tags, ["general-feat"]));
+
 test("every template fits its form", () => {
   for (const template of templates.flatMap((x) => x.items)) {
     const { id, ...entry } = blankEntry(template.kind, "x", template);

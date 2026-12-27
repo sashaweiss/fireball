@@ -1,7 +1,9 @@
 // Describes the content format, for `form.js` to build forms from. Each field
 // has a `key` in the JSON, a `label`, and a type. A field is hidden if `when`
 // says so, unless it already has a value. False and empty lists don't count.
-// `isUnused` hides it even then.
+// `isUnused` hides it even then. `isLive` checks `when` after every change.
+// `isCollapsed` puts it away while it's empty. A label or hint can depend on
+// the same things as `when`.
 
 export const capitalize = (text) => text && text[0].toUpperCase() + text.slice(1);
 // "bonusAction" to "Bonus action".
@@ -86,23 +88,42 @@ const name = field("name", "Name", text);
 const formulaHint = "Such as 2, 1d6, or prof + mod(str)";
 
 // A limit in the player's own words.
-const onlyWhen = (example, result) => optional("note", "Only when", text, {
-  hint: `The situation in a few words, such as “${example}”. ${result}. Leave empty if it always applies`,
+const onlyWhen = (example, result) => optional("note", "Reminder: only when", text, {
+  hint: `The situation in a few words, such as “${example}”. The sheet can't check it: ${result}. Leave empty if it always applies`,
 });
-const reminder = "The sheet shows it as a reminder, and the player decides when it fits";
-const separate = "The sheet rolls it separately, and the player decides when it fits";
+const reminder = "it shows this as a reminder, and the player decides when it fits";
+const separate = "it rolls this separately, and the player decides when it fits";
 
 // MARK: Actions and choices
+
+// Whether an action's costs let the player spend more. `value` is some of its
+// damage or healing.
+const canSpendMore = (entry, value) => {
+  const visit = (x) => x && typeof x === "object" && (
+    (x.type === "action" && (x.damage?.includes(value) || x.healing === value) && x.costs?.some((cost) => cost.maximumAmount))
+    || Object.values(x).some((child) => visit(child)));
+  return Boolean(visit(entry.grants));
+};
 
 const costs = list(() => object(
   field("resource", "Uses", part("resources")),
   field("amount", "Amount", formula, { initial: "1" }),
-  optional("maximumAmount", "Up to", formula, { hint: "If the player decides how much to spend" }),
+  optional("maximumAmount", "Up to", formula, { hint: "If the player decides how much to spend. Damage and healing can then grow with it" }),
 ), "cost");
 
-const perExtra = optional("perExtra", "For each extra", formula, {
-  hint: "Added for each spell slot level above the spell's own, or use spent above the first",
+const perExtra = optional("perExtra", ({ kind }) => (kind === "spell" ? "For each higher slot level" : "For each extra use spent"), formula, {
+  isLive: true,
+  when: ({ kind, entry: root }, value) => kind === "spell" || canSpendMore(root, value),
+  hint: ({ kind }) => (kind === "spell"
+    ? "Added for each level above the spell's own, such as 1d6 for Fireball. Cantrips don't use slots: use a number that grows with level instead"
+    : "Added for each use after the first, such as 1d6 if every charge adds a die"),
 });
+
+const attackHints = {
+  weapon: "Strength for melee or Dexterity for ranged, with proficiency",
+  spell: "The spellcasting ability, with proficiency",
+  unarmed: "The character's own bonus for Unarmed Strikes. Write all the damage below, such as 1 + mod(str). To use a Monk's Martial Arts die, click in the box, then “Make it grow with level”",
+};
 
 const action = [
   id, name,
@@ -111,7 +132,9 @@ const action = [
   })), { initial: "action" }),
   field("costs", "Costs", costs),
   optional("attack", "Attack roll", object(
-    field("kind", "Kind", select(named({ weapon: "Weapon", spell: "Spell", unarmed: "Unarmed Strike" })), { initial: "weapon", rerenders: true }),
+    field("kind", "Kind", select(named({ weapon: "Weapon", spell: "Spell", unarmed: "Unarmed Strike" })), {
+      initial: "weapon", rerenders: true, hint: (_, value) => attackHints[value.kind],
+    }),
     field("range", "Range", select(ranges), { initial: "melee", isUnused: (value) => value.kind === "unarmed" }),
     optional("bonus", "Fixed bonus", formula, { hint: "Instead of the character's own" }),
     optional("count", "How many attacks", formula, { hint: "Leave empty for one" }),
@@ -132,7 +155,7 @@ const action = [
     field("isTemporary", "Temporary hit points instead", flag),
   )),
   optional("roll", "Other dice", formula, { hint: "Such as a Bardic Inspiration die" }),
-  optional("effect", "Turns on", part("effects"), { hint: "An effect from this entry or another" }),
+  optional("effect", "Turns on", part("effects"), { hint: "An effect from this entry or another. Its benefits only count while it's on" }),
   field("consumesItem", "Uses up the item", flag, { when: ({ kind }) => itemKinds.includes(kind) }),
 ];
 
@@ -145,7 +168,7 @@ const choiceSource = union("type", {
     label: "Features, feats, spells, or other entries",
     fields: [
       field("kind", "Kind", select(kinds), { initial: "feat", rerenders: true }),
-      field("tags", "Tagged with any of", tags, { hint: "Leave empty for all of them" }),
+      field("tags", "Tagged with any of", tags, { hint: "Such as wizard-spell for the Wizard's spells. Leave empty for all of them" }),
       optional("minimumSpellLevel", "Lowest spell level", formula, { when: (_, value) => isSpellFilter(value) }),
       optional("maximumSpellLevel", "Highest spell level", formula, { when: (_, value) => isSpellFilter(value) }),
       optional("castingCosts", "Can be cast without a spell slot", costs, {
@@ -184,7 +207,7 @@ const levelKinds = ["class", "subclass", "race", "subrace", "feature"];
 const common = [
   optional("level", "From level", integer, {
     when: ({ kind }) => levelKinds.includes(kind),
-    hint: "In the class this comes from, or the character's level if it doesn't come from one",
+    hint: "It does nothing before this level in the class it comes from, or the character's level if no class gives it",
   }),
   optional("classUse", "Applies to", select(named({ first: "A character's first class", additional: "Multiclassing into it" })), {
     when: ({ kind }) => kind === "class", hint: "Leave empty for both",
@@ -193,7 +216,7 @@ const common = [
 
 const conditions = field("conditions", "Only while", checks(
   options("wearingArmor", "notWearingArmor", "notWearingHeavyArmor", "notUsingShield", "slowedByArmor"),
-));
+), { hint: "The sheet checks these itself. Leave empty if it always applies" });
 
 export const grant = union("type", {
   modifier: {
@@ -321,8 +344,10 @@ export const grant = union("type", {
   },
   action: { label: "Action, such as an attack or healing", fields: action },
   effect: {
-    label: "Effect that can be on or off, such as Rage",
-    fields: [id, name, field("grants", "While it's on", list(() => grant, "benefit")),
+    label: "Effect: benefits that can be on or off, such as Rage",
+    fields: [id, name, field("grants", "While it's on", list(() => grant, "benefit"), {
+      hint: "These only count while the player has it on, such as +2 damage while raging. To add to an effect that already exists, edit the entry it's from",
+    }),
       field("isForOthers", "Only for other creatures", flag, {
         hint: "Such as Bane. Using it doesn't affect the character, but they can add it if someone else uses it on them",
       }),
@@ -504,6 +529,38 @@ const grantLabels = {
   spell: ["What casting it does", "Such as an attack roll, a saving throw, damage, or an effect that can be turned on"],
   weapon: equipped, armor: equipped, gear: equipped, variant: equipped,
 };
+// `usual` picks tags to show as checkboxes, from all those that entries have.
+const tagPicks = (kind, usualTags = () => []) => ({ is: "picks", from: { source: "tags", kinds: [kind] }, usual: usualTags });
+const spellLists = (all) => all.filter((x) => x.endsWith("-spell")).sort()
+  .map((x) => ({ value: x, name: capitalize(x.replace(/-spell$/, "").replace(/-/g, " ")) }));
+const otherTagHints = {
+  feature: "Only for one that players pick from a list, such as a fighting style (fighter-fighting-style) or an Eldritch Invocation (eldritch-invocation)",
+  weapon: "Such as martial-weapon, if starting equipment that offers any martial weapon should include it",
+  gear: "Such as musical-instrument, if starting equipment that offers any instrument should include it",
+};
+
+// Tags put an entry in lists that choices offer, so what to ask depends on
+// what there are lists of.
+function tagsField(kind) {
+  switch (kind) {
+    case "spell":
+      return field("tags", "Who can learn it", tagPicks(kind, spellLists), {
+        hint: "Players can only pick it from these lists. Use Other for one that isn't here, such as a new class's own",
+      });
+    case "feat":
+      return field("tags", "Who can take it", tagPicks(kind, () => [{ value: "general-feat", name: "Anyone who gets to pick a feat" }]), {
+        initial: ["general-feat"], hint: "Without this, players can't pick it when they level up",
+      });
+    default:
+      return field("tags", "Lists that offer it", tagPicks(kind), {
+        isCollapsed: true, hint: otherTagHints[kind] ?? "Most don't need this. It's for choices that only offer entries with a certain tag",
+      });
+  }
+}
+const isTaggedFirst = (kind) => kind === "spell" || kind === "feat";
+// Spells only turn things on.
+const limitsHint = (kind) => (kind === "spell" ? "" : ". For one that only counts some of the time, such as while raging, "
+  + "add an effect and put the benefit inside it");
 const hasLevels = (kind) => kind === "class" || kind === "subclass";
 
 // The form for one kind of entry.
@@ -513,15 +570,22 @@ export function entryType(kind) {
     name,
     field("text", "Description", markdown),
     field("details", "", { ...object(...details[kind]), isPlain: true }),
-    field("grants", grantsLabel, hasLevels(kind) ? progression : list(() => grant, "benefit"), { hint: grantsHint }),
+    ...(isTaggedFirst(kind) ? [tagsField(kind)] : []),
+    field("grants", grantsLabel, hasLevels(kind) ? progression : list(() => grant, "benefit"), { hint: grantsHint + limitsHint(kind) }),
     field("isFullyAutomated", "The sheet handles everything in the description", flag, {
       initial: true, hint: "If not, it reminds the player to apply the rest",
     }),
-    field("scaling", "Values that change with level", list(() => object(
-      id, name, field("values", "Values", { is: "levels" }),
-    ), "value"), { hint: "Like a column in a class table, such as Rage Damage: 2, then 3 at level 9. Formulas can use them" }),
     optional("minimumLevel", "Minimum level", integer, { hint: "Choices don't offer it before this", when: () => ["feature", "feat"].includes(kind) }),
-    field("tags", "Tags", tags, { hint: "These put it in lists that choices offer, such as wizard-spell" }),
+    field("scaling", "Numbers that grow with level", list(() => object(
+      id, name, field("values", "By level", { is: "levels" }, {
+        hint: ["class", "subclass", "feature"].includes(kind)
+          ? "The level in the class that gives this, or the character's level if no class does" : "The character's level",
+      }),
+    ), "number"), {
+      isCollapsed: true,
+      hint: "Such as Rage Damage, which is 2 from level 1, 3 from level 9, and 4 from level 16. They can be dice too. Add one here, then use it in any formula above",
+    }),
+    ...(isTaggedFirst(kind) ? [] : [tagsField(kind)]),
   );
 }
 

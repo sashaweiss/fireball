@@ -309,7 +309,7 @@ function formulaHelp() {
     ["spellMod, spellDC", "Their modifier and save DC for this entry's spells"],
     ["speed", "Their walking speed"],
     ["speed(fly)", "Another speed: fly, swim, climb, or burrow"],
-    ["scale(id)", "A value that changes with level. Its ID is its name when you made it, like rage-damage"],
+    ["scale(rage-damage)", "A number that grows with level. Click in a formula to insert one"],
     ["max(1, mod(cha))", "The highest of several"],
     ["half(level)", "Half, rounded down"],
   ];

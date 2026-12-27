@@ -68,7 +68,7 @@ export class Catalog {
           }))),
         ];
       case "tags":
-        return [...new Set(this.entries.flatMap((x) => x.tags))].sort().map((x) => ({ value: x, name: x }));
+        return [...new Set(this.entries.filter((x) => from.kinds?.includes(x.kind) ?? true).flatMap((x) => x.tags))].sort().map((x) => ({ value: x, name: x }));
       default:
         return this.vocabulary[from.source];
     }
@@ -213,6 +213,7 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
     search.addEventListener("input", render);
     search.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || !search.value.trim() || !shown.length) return;
+      event.preventDefault();
       choose(shown[0]);
       search.select();
     });
