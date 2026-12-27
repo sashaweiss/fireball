@@ -1,0 +1,140 @@
+name: Windows (one file)
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Swift
+        env:
+          VERSION: 6.4.4
+          SHA256: ead2fd8269437d2fbb993f076f05d04824a93b685f0d290d0cedf4c35a51a525
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $release = "swift-$env:VERSION-RELEASE"
+          $installer = "$env:RUNNER_TEMP\swift.exe"
+          curl.exe -sSfL --retry 3 -o $installer `
+            "https://download.swift.org/swift-$env:VERSION-release/windows10/$release/$release-windows10.exe"
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:SHA256) {
+            throw "The Swift installer doesn't match its checksum"
+          }
+          $process = Start-Process $installer "/quiet /norestart" -Wait -PassThru
+          if ($process.ExitCode -notin 0, 3010) { throw "The installer exited with $($process.ExitCode)" }
+          # Pass what the installer added to the environment on to later steps.
+          $user = [Environment]::GetEnvironmentVariables("User")
+          "SDKROOT=$($user.SDKROOT)" >> $env:GITHUB_ENV
+          $user.Path -split ";" | Where-Object { $_ } >> $env:GITHUB_PATH
+
+      # Tries ways to link everything into one file, from simplest to most
+      # involved. Each builds on the one before.
+      - name: Try linking into one file
+        run: |
+          $lib = Join-Path $env:SDKROOT "usr\lib\swift_static\windows\x86_64"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
+            -latest -products * -property installationPath
+          $dumpbin = Get-Item "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
+          $compile = "-static-stdlib", "-L", $lib
+          $all = Get-ChildItem $lib -Filter *.lib |
+            Where-Object Name -notmatch "Differentiation|Distributed|Cxx|RemoteMirror|SwiftOnoneSupport" |
+            ForEach-Object FullName
+          $system = "ws2_32", "crypt32", "bcrypt", "iphlpapi", "normaliz", "secur32", "advapi32",
+            "shell32", "shlwapi", "ole32", "userenv", "rpcrt4", "user32" | ForEach-Object { "$_.lib" }
+          $runtime = "/nodefaultlib:msvcrt.lib", "/nodefaultlib:msvcprt.lib", "/nodefaultlib:vcruntime.lib",
+            "/nodefaultlib:libucrt.lib", "libcmt.lib", "libcpmt.lib", "libvcruntime.lib", "ucrt.lib"
+          $attempts = [ordered]@{
+            "1-static-stdlib" = @()
+            "2-all-libraries" = @($all) + $system
+            "3-static-vc-runtime" = @($all) + $system + $runtime
+          }
+
+          # The DLLs a program needs that aren't part of Windows.
+          function Get-ExtraDLLs($exe) {
+            & $dumpbin /nologo /dependents $exe | ForEach-Object Trim |
+              Where-Object { $_ -match "^\S+\.dll$" -and $_ -notmatch "^api-ms-win" } |
+              Where-Object { $_ -match "^(vcruntime|msvcp|concrt)" -or
+                -not (Test-Path "$env:SystemRoot\System32\$_") }
+          }
+
+          function Show-Result($name, $log, $exe, $arguments) {
+            if (-not (Test-Path $exe)) {
+              Write-Host "RESULT ${name}: didn't build"
+              $log | Where-Object { $_ -match "error|undefined|unresolved" } | Select-Object -First 60 | Out-Host
+              Write-Host "Last lines:"
+              $log | Select-Object -Last 25 | Out-Host
+              return
+            }
+            $size = [math]::Round((Get-Item $exe).Length / 1MB)
+            $extra = @(Get-ExtraDLLs $exe)
+            Write-Host "RESULT ${name}: built, $size MB, extra DLLs: $($extra -join ', ')"
+            if ($extra | Where-Object { $_ -notmatch "^(vcruntime|msvcp|concrt)" }) { return }
+            $path = $env:Path
+            $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+            $output = & $exe @arguments 2>&1
+            Write-Host "RESULT ${name}: exited with ${LASTEXITCODE}: $output"
+            $env:Path = $path
+          }
+
+          New-Item -ItemType Directory out | Out-Null
+          Set-Content out\small.swift @'
+          import Dispatch
+          import Foundation
+          import FoundationNetworking
+          import Synchronization
+
+          let count = Atomic(0)
+          DispatchQueue.global().sync { _ = count.add(1, ordering: .relaxed) }
+          let data = try JSONEncoder().encode(["count": count.load(ordering: .relaxed)])
+          let request = URLRequest(url: URL(string: "http://127.0.0.1:1/")!)
+          let result = try? await URLSession.shared.data(for: request)
+          print(String(decoding: data, as: UTF8.self), Date().formatted(.iso8601), result == nil)
+          '@
+
+          foreach ($name in $attempts.Keys) {
+            Write-Host "::group::small program, $name"
+            $exe = "out\small-$name.exe"
+            $link = @($attempts[$name] | ForEach-Object { "-Xlinker", $_ })
+            $log = & swiftc out\small.swift -o $exe @compile @link 2>&1 |
+              ForEach-Object ToString
+            Show-Result "small $name" $log $exe @()
+            Write-Host "::endgroup::"
+          }
+
+          foreach ($name in $attempts.Keys) {
+            Write-Host "::group::Fireball, $name"
+            $built = "FireballServer\.build\release\fireball.exe"
+            Remove-Item $built -ErrorAction Ignore
+            $flags = @($compile | ForEach-Object { "-Xswiftc", $_ }) +
+              @($attempts[$name] | ForEach-Object { "-Xlinker", $_ })
+            $log = & swift build --package-path FireballServer -c release --product fireball `
+              --force-resolved-versions @flags 2>&1 | ForEach-Object ToString
+            $exe = "out\fireball-$name.exe"
+            if (Test-Path $built) { Copy-Item $built $exe }
+            Show-Result "Fireball $name" $log $exe @("--version")
+            Write-Host "::endgroup::"
+          }
+          exit 0
+
+      # Loads a page from each version that needs nothing but Windows.
+      - name: Run
+        run: |
+          foreach ($exe in Get-ChildItem out\fireball-*.exe) {
+            $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+            $server = Start-Process $exe.FullName "start --verbose" -PassThru -NoNewWindow
+            curl.exe -sS --retry 10 --retry-connrefused --retry-delay 1 --max-time 30 `
+              -o NUL -w "RESULT $($exe.Name): %{http_code} %{size_download}\n" http://127.0.0.1:4634/api/content
+            Stop-Process $server -ErrorAction Ignore
+            Wait-Process $server.Id -ErrorAction Ignore
+          }
+          exit 0
