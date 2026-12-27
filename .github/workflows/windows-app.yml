@@ -1,0 +1,75 @@
+name: Windows app experiment
+
+# Tries the window with the server from a published release, so it doesn't need
+# Swift.
+on:
+  push:
+    branches: [windows-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the server
+        env:
+          URL: https://github.com/sashaweiss/fireball/releases/download/v0.3.0/fireball-0.3.0-windows-x86_64.zip
+          SHA256: 63e0880268dd80fdb1cd772eb2738a4190608e6beedd81f18872ed76f7627f47
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          curl.exe -sSfL --retry 3 -o server.zip $env:URL
+          if ((Get-FileHash server.zip -Algorithm SHA256).Hash -ne $env:SHA256) {
+            throw "The server doesn't match its checksum"
+          }
+          Expand-Archive server.zip server
+          Get-ChildItem server -Recurse -File | Format-Table FullName, Length
+
+      - name: Build
+        run: |
+          ./FireballWindows/build.ps1 -Server server -Output dist -Version 0.3.0
+          Get-ChildItem dist -Recurse -File | Format-Table FullName, Length
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fireball-windows-app
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Look at this machine
+        run: |
+          $id = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          $version = (Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$id" -ErrorAction Ignore).pv
+          "WebView2: $version"
+          "Session: $((Get-Process -Id $PID).SessionId), interactive: $([Environment]::UserInteractive)"
+          "Node: $(node --version)"
+          if (-not $version) {
+            curl.exe -sSfL -o webview2.exe "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+            $signature = Get-AuthenticodeSignature webview2.exe
+            if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") {
+              throw "The WebView2 installer isn't signed by Microsoft"
+            }
+            Start-Process .\webview2.exe "/silent /install" -Wait
+          }
+
+      - name: Try it
+        timeout-minutes: 10
+        run: ./FireballWindows/test/test.ps1 -App dist -Shots shots
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: shots
+          retention-days: 7
