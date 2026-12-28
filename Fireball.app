@@ -1,0 +1,1 @@
+.build/app/Build/Products/Release/Fireball.app
