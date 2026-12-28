@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- Better-organize GitHub Release artifacts.
+
 ## 0.5.1
 
 ### macOS app
