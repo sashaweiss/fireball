@@ -10,7 +10,14 @@ sealed class SiteView : WebView2
 {
     const string blank = "about:blank";
 
+    /// Every window shares it. Null if a new one is needed.
     static Task<CoreWebView2Environment> environment;
+
+    static SiteView()
+    {
+        // This fails once the loader is in use.
+        CoreWebView2Environment.SetLoaderDllFolderPath(Program.Runtime);
+    }
 
     public event Action<string> TitleChanged;
     /// The page agreed to close.
@@ -22,9 +29,16 @@ sealed class SiteView : WebView2
     /// Throws if WebView2 isn't installed.
     public async Task Open(string url)
     {
-        // Windows share it, since the loader's folder can only be set once.
         if (environment == null) { environment = CreateEnvironment(); }
-        await EnsureCoreWebView2Async(await environment);
+        try
+        {
+            await EnsureCoreWebView2Async(await environment);
+        }
+        catch
+        {
+            environment = null;
+            throw;
+        }
 
         CoreWebView2.Settings.IsStatusBarEnabled = false;
         // It would ask Microsoft about addresses, and they're all on this computer.
@@ -42,8 +56,9 @@ sealed class SiteView : WebView2
         CoreWebView2.NewWindowRequested += (sender, e) =>
         {
             e.Handled = true;
-            if (e.Uri.StartsWith(Server.Url)) { RequestWindow(e.Uri); }
-            else { MainWindow.OpenInBrowser(e.Uri); }
+            var page = e.Uri;
+            if (page.StartsWith(Server.Url)) { Later(() => WindowRequested?.Invoke(page)); }
+            else { MainWindow.OpenInBrowser(page); }
         };
         CoreWebView2.NavigationCompleted += (sender, e) =>
         {
@@ -54,8 +69,11 @@ sealed class SiteView : WebView2
             switch (e.ProcessFailedKind)
             {
                 case CoreWebView2ProcessFailedKind.BrowserProcessExited:
+                    environment = null;
+                    Later(() => Failed?.Invoke());
+                    break;
                 case CoreWebView2ProcessFailedKind.RenderProcessExited:
-                    Failed?.Invoke();
+                    Later(() => Failed?.Invoke());
                     break;
             }
         };
@@ -74,18 +92,17 @@ sealed class SiteView : WebView2
         base.OnKeyDown(e);
         if (e.KeyData != (Keys.Control | Keys.N)) { return; }
         e.Handled = true;
-        RequestWindow(Server.Url);
+        Later(() => WindowRequested?.Invoke(Server.Url));
     }
 
-    /// Later, since WebView2 waits for its events to be handled.
-    void RequestWindow(string url)
+    /// WebView2 waits for its events to be handled, so they shouldn't do much.
+    void Later(Action action)
     {
-        BeginInvoke(new Action(() => WindowRequested?.Invoke(url)));
+        BeginInvoke(action);
     }
 
     static Task<CoreWebView2Environment> CreateEnvironment()
     {
-        CoreWebView2Environment.SetLoaderDllFolderPath(Program.Runtime);
         var data = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "fireball",

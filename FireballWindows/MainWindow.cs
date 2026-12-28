@@ -43,14 +43,16 @@ sealed class MainWindow : Form
         Controls.Add(message);
     }
 
-    /// Down and to the right, or in the corner if it wouldn't fit there.
+    /// Down and to the right, as far as fits, or back in the corner.
     Point Beside(Form other, Rectangle screen)
     {
         var isNormal = other.WindowState == FormWindowState.Normal;
         var bounds = isNormal ? other.Bounds : other.RestoreBounds;
         var step = SystemInformation.CaptionHeight;
-        var location = new Point(bounds.X + step, bounds.Y + step);
-        return screen.Contains(new Rectangle(location, Size)) ? location : screen.Location;
+        var location = new Point(
+            Math.Max(screen.X, Math.Min(bounds.X + step, screen.Right - Width)),
+            Math.Max(screen.Y, Math.Min(bounds.Y + step, screen.Bottom - Height)));
+        return location == bounds.Location ? screen.Location : location;
     }
 
     protected override async void OnLoad(EventArgs e)
@@ -92,7 +94,7 @@ sealed class MainWindow : Form
         view.Failed += () =>
         {
             site = null;
-            Controls.Remove(view);
+            view.Dispose();
             OfferBrowser();
         };
         Controls.Add(view);
@@ -102,12 +104,13 @@ sealed class MainWindow : Form
         }
         catch
         {
-            Controls.Remove(view);
+            view.Dispose();
             throw;
         }
         site = view;
         message.Hide();
-        view.Focus();
+        // Focusing it would also bring this window forward.
+        if (ActiveForm == this) { view.Focus(); }
     }
 
     void OfferBrowser()
