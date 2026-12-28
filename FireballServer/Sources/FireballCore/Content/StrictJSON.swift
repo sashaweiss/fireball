@@ -111,6 +111,8 @@ enum StrictJSON {
                 let path = path.isEmpty ? key : "\(path).\(key)"
                 guard let value = written[key], !(value is NSNull) else { return [] }
                 guard let keptValue = kept[key] else {
+                    // The same as leaving it out.
+                    if let list = value as? [Any], list.isEmpty { return [] }
                     return [ContentIssue(path: path, message: "unknown field")]
                 }
                 return unknownFields(written: value, kept: keptValue, path: path)

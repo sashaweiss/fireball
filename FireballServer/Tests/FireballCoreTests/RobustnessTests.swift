@@ -31,6 +31,13 @@ struct RobustnessTests {
     }
 
     @Test
+    func emptyListsAreLikeNoLists() throws {
+        let modifier = #""type": "modifier", "stat": "initiative", "operation": "add", "amount": "1""#
+        #expect(try entry("a", rest: #""grants": [{\#(modifier), "conditions": []}]"#).grants
+            == entry("a", rest: #""grants": [{\#(modifier)}]"#).grants)
+    }
+
+    @Test
     func refusesWhatTheSheetWouldIgnore() throws {
         let action = #""type": "action", "id": "a", "name": "A", "activation": "action""#
         let spell = """

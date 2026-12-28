@@ -5,7 +5,7 @@ import Testing
 /// Checks the other books in `content/`, which aren't in the repo, if they're
 /// there.
 struct ContentDirectoryTests {
-    private static let books: [Pack] = {
+    private static let files: [URL] = {
         let directory = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -16,12 +16,24 @@ struct ContentDirectoryTests {
         )) ?? []
         return files
             .filter { $0.pathExtension == "json" && $0.lastPathComponent != "srd.json" }
-            .compactMap { try? StrictJSON.read(Pack.self, data: Data(contentsOf: $0)) }
     }()
+
+    private static let books = files.compactMap {
+        try? StrictJSON.read(Pack.self, data: Data(contentsOf: $0))
+    }
 
     private static let content = Content(srd: ContentStore.srd, books: books)
 
     private let content = Self.content
+
+    @Test
+    func booksCanBeRead() throws {
+        for file in Self.files {
+            #expect(throws: Never.self, "\(file.lastPathComponent)") {
+                try StrictJSON.read(Pack.self, data: Data(contentsOf: file))
+            }
+        }
+    }
 
     @Test
     func booksAreValid() {
