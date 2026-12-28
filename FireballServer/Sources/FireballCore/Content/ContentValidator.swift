@@ -258,6 +258,9 @@ struct ContentValidator {
             case .effect(let effect):
                 check(id: effect.id, seen: &partIDs, path: path)
                 check(name: effect.name, path: path)
+                if effect.id.string.hasPrefix(PartID.notePrefix) {
+                    report("\(path).id", "can't start with '\(PartID.notePrefix)'")
+                }
                 check(
                     grants: effect.grants,
                     entry: entry,
@@ -276,6 +279,12 @@ struct ContentValidator {
                 }
                 check(costs: spell.costs, entry: entry, path: path)
                 check(slot: spell.spellSlot, path: path)
+                if spell.spellSlot != nil, spell.castingLevel != nil {
+                    report("\(path).castingLevel", "comes from the spell slot")
+                }
+                if spell.spellSlot?.maximumCounted != nil {
+                    report("\(path).spellSlot.maximumCounted", "only works for actions")
+                }
             case .abilityIncrease(let increase):
                 check(id: increase.id, seen: &partIDs, path: path)
                 check(increase.amount, 1...10, path: "\(path).amount")
@@ -345,6 +354,14 @@ struct ContentValidator {
         }
         if action.consumesItem, entry.details.item == nil {
             report("\(path).consumesItem", "only works for items")
+        }
+        let usesSomething = !action.costs.isEmpty || action.spellSlot != nil
+            || !action.regains.isEmpty || action.regainsSlots != nil
+        if usesSomething, entry.details.kind == .spell {
+            report(path, "a spell's own actions can't spend or regain uses or spell slots")
+        }
+        if action.spellSlot != nil, action.costs.contains(where: { $0.maximumAmount != nil }) {
+            report("\(path).costs", "can't vary in an action that spends a spell slot")
         }
         check(slot: action.spellSlot, path: path)
         for (index, gain) in action.regains.enumerated() {

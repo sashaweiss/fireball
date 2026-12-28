@@ -161,7 +161,9 @@ struct ActiveGrants {
     /// Says which options the character has from somewhere else.
     private mutating func markRepeats() {
         var expertise: [String: [String]] = [:]
-        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
+        for active in grants {
+            let grant = active.grant
+            let owner = active.owner
             switch grant {
             case .proficiency(let proficiency):
                 sources[proficiency.string, default: []].append(owner.entry.name)
@@ -420,8 +422,15 @@ struct ActiveGrants {
     /// same note share an effect.
     private mutating func isOn(note: String?, owner: ActiveEntry) -> Bool {
         guard let note else { return true }
-        let words = note.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
-        let part = PartID(trusted: (["note"] + words).joined(separator: "-"))
+        // Spells out what an ID can't have, so that notes don't share one.
+        let slug = note.lowercased().unicodeScalars.map {
+            switch $0 {
+            case "a"..."z", "0"..."9": String($0)
+            case " ": "-"
+            default: "u\(String($0.value, radix: 16))"
+            }
+        }.joined()
+        let part = PartID(trusted: PartID.notePrefix + slug)
         let id = PartReference(entry: owner.entry.id, part: part)
         let isActive = character.activeEffects.contains(id)
         if !hasEffect(id) {
@@ -643,6 +652,7 @@ struct ActiveGrants {
                 guard let id = try? EntryID(string: value) else { continue }
                 if filter.isRitualOnly {
                     ritualSpells.append((id, owner))
+                    applyEffects(spell: id, owner: owner)
                     continue
                 }
                 if let costs = filter.castingCosts {

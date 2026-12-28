@@ -65,7 +65,7 @@ struct CarriedItem {
             // These work from the pack.
             switch $0.grant {
             case .action(let action): !action.consumesItem
-            case .effect: false
+            case .effect, .prose: false
             default: true
             }
         }

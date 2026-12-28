@@ -301,6 +301,96 @@ struct SheetRuleTests {
         #expect(wizard.spellSlotsUsed == [1: 1, 2: 1, 3: 1])
     }
 
+    /// Uses can be more than a maximum that has since dropped.
+    @Test
+    func regainsFromWhatTheSheetShows() throws {
+        let content = try content(entry("magic", #"{"kind": "classFeature"}"#, grants: """
+        {"type": "resource", "id": "points", "name": "Points", "maximum": "2", "recovery": []},
+        {"type": "action", "id": "slot", "name": "Slot", "activation": "free",
+         "regainsSlots": {"maximumLevel": "1"}},
+        {"type": "action", "id": "point", "name": "Point", "activation": "free",
+         "regains": [{"resource": "points", "amount": "1"}]},
+        {"type": "action", "id": "nothing", "name": "Nothing", "activation": "free",
+         "regains": [{"resource": "points", "amount": "-1"}]}
+        """))
+        var wizard = try exampleFighter()
+        wizard.classes = [.init(id: EntryID(trusted: "srd:class/wizard"), level: 1)]
+        wizard.grants = [try grant(#"{"type": "entry", "entry": "magic"}"#)]
+        let points = try PartReference(string: "magic#points")
+        wizard.resourcesUsed[points] = 9
+        wizard.spellSlotsUsed = [1: 4]
+        for action in ["slot", "point", "nothing"] {
+            try CharacterChange.use(.init(
+                action: try PartReference(string: "magic#\(action)"),
+                healing: nil,
+                amount: nil,
+                slot: nil,
+                regained: action == "slot" ? ["slot-1": 1] : nil,
+            )).apply(to: &wizard, content: content)
+        }
+        #expect(wizard.spellSlotsUsed == [1: 1])
+        #expect(wizard.resourcesUsed[points] == 1)
+    }
+
+    @Test
+    func differentNotesAreDifferentEffects() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        fighter.grants = try ["+1", "-1", "в ярости", "под водой"].map {
+            try grant(#"{"type": "resistance", "damageType": "force", "note": "\#($0)"}"#)
+        }
+        let effects = Sheet.derive(character: fighter, content: content).effects
+        #expect(Set(effects.map { $0.id }).count == 4)
+        #expect(try effects.allSatisfy { try PartReference(string: $0.id.string) == $0.id })
+    }
+
+    @Test
+    func proficienciesCanDependOnSlowArmor() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        fighter.grants = [try grant("""
+        {"type": "proficiency", "proficiency": "skill.arcana", "conditions": ["slowedByArmor"]}
+        """)]
+        func isProficient() -> Bool? {
+            Sheet.derive(character: fighter, content: content).skills
+                .first { $0.name == "Arcana" }?.isProficient
+        }
+        #expect(isProficient() == false)
+        fighter.baseAbilities[.str] = 8
+        #expect(isProficient() == true)
+    }
+
+    @Test
+    func showsWhenSpellBonusesApply() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        fighter.grants = try [
+            #"{"type": "entry", "entry": "srd:spell/fire-bolt"}"#,
+            #"{"type": "spellBonus", "range": "1 mile", "text": "It glows", "note": "while raging"}"#,
+        ].map { try grant($0) }
+        let spell = Sheet.derive(character: fighter, content: content).spells.first
+        #expect(spell?.details.range == "120 feet")
+        #expect(spell?.notes.map { $0.text }
+            == ["It glows (while raging)", "Range 1 mile (while raging)"])
+    }
+
+    /// Classes and the like only have a place on the sheet if they have some.
+    @Test
+    func showsProseThatIsNotOnAFeature() throws {
+        let content = try content(entry(
+            "clan",
+            #"{"kind": "race", "sizes": ["medium"], "speed": 30}"#,
+            grants: #"{"type": "prose", "text": "You float."}"#,
+        ))
+        var fighter = try exampleFighter()
+        fighter.race = EntryID(trusted: "clan")
+        fighter.grants = [try grant(#"{"type": "prose", "text": "You owe a favor."}"#)]
+        let sheet = Sheet.derive(character: fighter, content: content)
+        let names = sheet.features.filter { sheet.prose[$0.id] != nil }.map { $0.name }
+        #expect(names == ["clan", "Your adjustments"])
+        #expect(!sheet.features.contains { $0.name == "Fighter" })
+    }
+
     @Test
     func copiesOfWeaponsFitTheirVariants() throws {
         let weapon = """

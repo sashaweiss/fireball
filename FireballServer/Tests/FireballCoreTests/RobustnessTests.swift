@@ -30,6 +30,25 @@ struct RobustnessTests {
         ContentValidator.issues(pack: pack("Test", entry), otherEntries: [:]).map { $0.message }
     }
 
+    @Test
+    func refusesWhatTheSheetWouldIgnore() throws {
+        let action = #""type": "action", "id": "a", "name": "A", "activation": "action""#
+        let spell = """
+        {"kind": "spell", "level": 0, "school": "evocation", "castingTime": "1 action",
+         "range": "120 feet", "duration": "Instantaneous", "isVerbal": true, "isSomatic": true}
+        """
+        #expect(try issues(entry("s", details: spell, rest: """
+        "grants": [{\(action), "spellSlot": {}}]
+        """)).contains { $0.contains("a spell's own actions") })
+        #expect(try issues(entry("f", rest: """
+        "grants": [{"type": "resource", "id": "r", "name": "R", "maximum": "2", "recovery": []},
+                   {\(action), "spellSlot": {}, "costs": [{"resource": "r", "amount": "1", "maximumAmount": "2"}]}]
+        """)).contains { $0.contains("can't vary") })
+        #expect(try issues(entry("g", rest: """
+        "grants": [{"type": "effect", "id": "note-x", "name": "X", "grants": []}]
+        """)).contains { $0.contains("can't start with") })
+    }
+
     private func speedModifier(_ amount: String, rest: String = "") -> String {
         """
         "grants": [{"type": "modifier", "stat": "speed.walk", "operation": "add",

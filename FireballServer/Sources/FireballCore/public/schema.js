@@ -118,12 +118,14 @@ const id = field("id", "ID", partID);
 const name = field("name", "Name", text);
 const formulaHint = "Such as 2, 1d6, or prof + mod(str)";
 
+// Casting a spell uses a slot already.
+const isNotSpell = ({ kind }) => kind !== "spell";
+
 // What an action or spell can spend besides uses.
-const spellSlot = optional("spellSlot", "Spends a spell slot", object(
-  field("minimumLevel", "Lowest level", integer, { initial: 1 }),
-  optional("maximumCounted", "Highest level that adds more", integer),
+const spellSlot = (...fields) => optional("spellSlot", "Spends a spell slot", object(
+  field("minimumLevel", "Lowest level", integer, { initial: 1 }), ...fields,
   field("isPactOnly", "Only Pact Magic slots", flag),
-));
+), { when: isNotSpell });
 
 // MARK: Actions and choices
 
@@ -152,7 +154,7 @@ const action = [
   field("activation", "Takes", select(named({
     action: "An action", bonusAction: "A bonus action", reaction: "A reaction", free: "No action", minutes: "Minutes or more",
   })), { initial: "action" }),
-  field("costs", "Costs", costs), spellSlot,
+  field("costs", "Costs", costs, { when: isNotSpell }), spellSlot(optional("maximumCounted", "Highest level that adds more", integer)),
   optional("attack", "Attack roll", object(
     field("kind", "Kind", select(named({ weapon: "Weapon", spell: "Spell", unarmed: "Unarmed Strike" })), {
       initial: "weapon", rerenders: true,
@@ -181,12 +183,12 @@ const action = [
   optional("effect", "Turns on", part("effects"), {}),
   field("regains", "Regains uses", list(() => object(
     field("resource", "Of", part("resources")), field("amount", "Amount", formula, { initial: "1" }), perExtra,
-  ), "resource")),
+  ), "resource"), { when: isNotSpell }),
   optional("regainsSlots", "Regains spell slots", object(
     field("maximumLevel", "Highest level", formula, { initial: "5" }),
     optional("totalLevels", "Levels in total", formula, { hint: "Such as half(classLevel). Leave empty for one slot" }),
     field("isPactOnly", "Only Pact Magic slots", flag),
-  )),
+  ), { when: isNotSpell }),
   field("consumesItem", "Uses up the item", flag, { when: ({ kind }) => itemKinds.includes(kind) }),
 ];
 
@@ -377,9 +379,9 @@ export const grant = union("type", {
     fields: [
       id,
       field("spell", "Spell", entry("spell")),
-      field("costs", "Costs", costs), spellSlot,
+      field("costs", "Costs", costs), spellSlot(),
       optional("ability", "Ability", select(abilities), {}),
-      optional("castingLevel", "Cast at level", formula),
+      optional("castingLevel", "Cast at level", formula, { when: (_, value) => !value.spellSlot }),
       optional("dc", "Save DC", formula),
       optional("attackBonus", "Attack bonus", formula),
     ],

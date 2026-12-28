@@ -450,13 +450,16 @@ export async function sheetPage(id) {
   async function finishUse(action, body, { extra = 0, critical = false } = {}) {
     if (action.regainsSlots && !body.regained) return askForRegained(action, (regained) => finishUse(action, { ...body, regained }, { extra, critical }));
     const healing = action.healing && scale(action.healing, extra);
-    const send = (result) => change("use", { action: action.id, ...body, healing: result });
-    if (healing && /d/.test(healing)) return askForHealing(action.name, healing, send);
-    if (!await send(healing && Number(healing))) return undefined;
     // The buttons only roll the least.
     const damage = action.damage.filter((x) => x.perExtra);
-    if (!damage.length) return toast(`Used ${action.name}`);
-    return damage.forEach((x) => rollAmount([action.name, x.type && `(${x.type})`].filter(Boolean).join(" "), scale(x, extra), { critical }));
+    const send = async (result) => {
+      const isDone = await change("use", { action: action.id, ...body, healing: result });
+      if (isDone) damage.forEach((x) => rollAmount([action.name, x.type && `(${x.type})`].filter(Boolean).join(" "), scale(x, extra), { critical }));
+      return isDone;
+    };
+    if (healing && /d/.test(healing)) return askForHealing(action.name, healing, send);
+    if (await send(healing && Number(healing)) && !damage.length) toast(`Used ${action.name}`);
+    return undefined;
   }
 
   function askForSlot(action) {
@@ -525,7 +528,9 @@ export async function sheetPage(id) {
         }, "End") : h("label", {}, h("input", {
           type: "checkbox", checked: effect.isActive, "data-key": `effect-${effect.id}`, "aria-label": `${effect.name} active`,
           onchange: (event) => toggle(event, "effect", { effect: effect.id, isActive: event.target.checked }),
-        }), "On")))),
+        }), "On"),
+        // Others do these, so they have no feature here.
+        effect.isApplied && h("div", {}, prose(effect.source.id))))),
     h("button", { type: "button", "data-key": "add-effect", onclick: addEffect }, "Add condition or effect"));
   }
 

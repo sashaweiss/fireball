@@ -52,16 +52,6 @@ struct SheetBuilder {
             }
         }
 
-        for grant in grants.map({ $0.grant }) {
-            switch grant {
-            case .proficiency(let proficiency): proficiencies.insert(proficiency)
-            case .expertise(let proficiency): expertise.insert(proficiency)
-            default: break
-            }
-        }
-        for proficiency in expertise.subtracting(proficiencies).sorted(by: { $0.name < $1.name }) {
-            warnings.append("Expertise in \(proficiency.name) needs proficiency in it")
-        }
         notices = active.repeatedPicks
 
         for ability in Ability.allCases {
@@ -84,6 +74,17 @@ struct SheetBuilder {
             (ability, modified(scores[ability] ?? Sheet.Value(), stat: .abilityScore(ability)))
         })
         updateAbilityModifiers()
+        // After the scores, which heavy armor needs.
+        for grant in grants.map({ $0.grant }) {
+            switch grant {
+            case .proficiency(let proficiency): proficiencies.insert(proficiency)
+            case .expertise(let proficiency): expertise.insert(proficiency)
+            default: break
+            }
+        }
+        for proficiency in expertise.subtracting(proficiencies).sorted(by: { $0.name < $1.name }) {
+            warnings.append("Expertise in \(proficiency.name) needs proficiency in it")
+        }
         speeds[.walk] = speed().total
         // Those that use each other get the amounts from before that.
         for speed in otherSpeeds() { speeds[speed.id] = speed.feet.total }
@@ -386,7 +387,10 @@ struct SheetBuilder {
         func addNote(_ text: String, when note: String?, owner: ActiveEntry) {
             notes.append("\([text, note].compactMap { $0 }.joined(separator: " ")) (\(owner.entry.name))")
         }
-        for (grant, owner, note) in grants.map({ ($0.grant, $0.owner, $0.note) }) {
+        for active in grants {
+            let grant = active.grant
+            let owner = active.owner
+            let note = active.note
             switch grant {
             case .rollMode(let rollMode) where tests.contains(rollMode.on)
                 && (rollMode.ability == nil || rollMode.ability == ability):
@@ -596,28 +600,34 @@ struct SheetBuilder {
     }
 
     private func features() -> [Sheet.Feature] {
-        active.entries.compactMap { active in
-            switch active.entry.details.kind {
+        let prose = prose()
+        return active.entries.compactMap { active in
+            let entry = active.entry
+            let isShown = switch entry.details.kind {
             case .classFeature, .racialTrait, .backgroundFeature, .feat, .rule:
-                active.entry.id == ActiveGrants.ownID ? nil : Sheet.Feature(
-                    id: active.entry.id,
-                    name: active.entry.name,
-                    text: active.entry.text,
-                    source: active.source,
-                    characterClass: active.characterClass,
-                    level: active.gainedAt,
-                    parent: parent(of: active),
-                )
-            case .characterClass, .subclass, .race, .subrace, .background, .weapon, .armor, .gear,
-                 .variant, .spell:
-                nil
+                entry.id != ActiveGrants.ownID || prose[entry.id] != nil
+            // Only to show their prose.
+            case .characterClass, .subclass, .race, .subrace, .background: prose[entry.id] != nil
+            case .weapon, .armor, .gear, .variant, .spell: false
             }
+            guard isShown else { return nil }
+            return Sheet.Feature(
+                id: entry.id,
+                name: entry.name,
+                text: entry.text,
+                source: active.source,
+                characterClass: active.characterClass,
+                level: active.gainedAt,
+                parent: parent(of: active),
+            )
         }
     }
 
     private func prose() -> [EntryID: [String]] {
         var prose: [EntryID: [String]] = [:]
-        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
+        for active in grants {
+            let grant = active.grant
+            let owner = active.owner
             guard case .prose(let text) = grant else { continue }
             // Something can come from several places.
             if prose[owner.entry.id]?.contains(text) != true {
@@ -798,7 +808,9 @@ struct SheetBuilder {
         }
         var damage = damage.evaluate(context: context(owner: owner))
         let name = baseName(item: item, weapon: weapon)
-        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
+        for active in grants {
+            let grant = active.grant
+            let owner = active.owner
             guard
                 case .weaponAbility(let grant) = grant,
                 grant.weapons.isEmpty || grant.weapons.contains(where: { $0.matches(weapon, name: name) })
@@ -862,7 +874,10 @@ struct SheetBuilder {
     ) -> (included: Amount, separate: [Sheet.ExtraDamage]) {
         var included = Amount()
         var separate: [Sheet.ExtraDamage] = []
-        for (grant, owner, note) in grants.map({ ($0.grant, $0.owner, $0.note) }) {
+        for active in grants {
+            let grant = active.grant
+            let owner = active.owner
+            let note = active.note
             guard
                 case .hitDamage(let damage) = grant,
                 weapon != nil || damage.includesUnarmed,
@@ -960,7 +975,9 @@ struct SheetBuilder {
     private mutating func findResources() {
         var seen: Set<PartReference> = []
         var found: [(id: PartReference, resource: Resource, owner: ActiveEntry)] = []
-        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
+        for active in grants {
+            let grant = active.grant
+            let owner = active.owner
             guard case .resource(let resource) = grant else { continue }
             let id = PartReference(entry: owner.entry.id, part: resource.id)
             guard seen.insert(id).inserted else { continue }
@@ -1261,7 +1278,9 @@ struct SheetBuilder {
                 castings: castings,
             ))
         }
-        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
+        for active in grants {
+            let grant = active.grant
+            let owner = active.owner
             guard
                 case .spell(let spell) = grant,
                 let entry = content.entries[spell.spell],
@@ -1419,13 +1438,21 @@ struct SheetBuilder {
             details: spell.details,
             characterClass: characterClass,
         )
-        for (bonus, owner, _) in bonuses {
-            if let range = bonus.range { spell.details.range = range }
-            guard let text = bonus.text else { continue }
-            spell.notes.append(Sheet.Spell.Note(
-                source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
-                text: text,
-            ))
+        for (bonus, owner, note) in bonuses {
+            var texts = [bonus.text]
+            if let range = bonus.range {
+                if note == nil {
+                    spell.details.range = range
+                } else {
+                    texts.append("Range \(range)")
+                }
+            }
+            for text in texts.compactMap({ $0 }) {
+                spell.notes.append(Sheet.Spell.Note(
+                    source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
+                    text: note.map { "\(text) (\($0))" } ?? text,
+                ))
+            }
         }
     }
 
@@ -1557,7 +1584,9 @@ struct SheetBuilder {
 
     private func infusions() -> [Sheet.Infusion] {
         var infusions: [Sheet.Infusion] = []
-        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
+        for active in grants {
+            let grant = active.grant
+            let owner = active.owner
             guard case .infusion(let infusion) = grant else { continue }
             let items = infusion.items.compactMap { content.entries[$0] }
                 .map { Sheet.Reference(id: $0.id, name: $0.name) }

@@ -44,6 +44,9 @@ struct EntryID: StringCodable {
 /// Identifies a part of an entry: a resource, action, choice, option, or
 /// scaling value. Unique within its entry, and never changes.
 struct PartID: StringCodable {
+    /// For effects that stand for a grant's note.
+    static let notePrefix = "note-"
+
     let string: String
 
     /// For IDs in code, which are known to be valid.

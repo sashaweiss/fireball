@@ -554,6 +554,7 @@ enum CharacterChange: Sendable {
         guard action.isAvailable else {
             throw Rejection("not enough uses left for \(action.name)")
         }
+        dropExcessUses(sheet: sheet, character: &character)
         var extra = 0
         for cost in action.costs {
             var amount = cost.amount
@@ -573,7 +574,7 @@ enum CharacterChange: Sendable {
             extra += slot.extra
         }
         for gain in action.regains {
-            let amount = gain.amount + extra * gain.perExtra
+            let amount = max(0, gain.amount + extra * gain.perExtra)
             let used = max(0, (character.resourcesUsed[gain.resource] ?? 0) - amount)
             character.resourcesUsed[gain.resource] = used == 0 ? nil : used
         }
@@ -616,6 +617,7 @@ enum CharacterChange: Sendable {
             throw Rejection("no such spell")
         }
         guard casting.isAvailable else { throw Rejection("no uses left for \(casting.name)") }
+        dropExcessUses(sheet: sheet, character: &character)
         if let slot = casting.slot { spend(slot: slot, count: 1, character: &character) }
         for cost in casting.costs {
             character.resourcesUsed[cost.resource, default: 0] += cost.amount
@@ -626,6 +628,20 @@ enum CharacterChange: Sendable {
             character: &character,
             content: content,
         )
+    }
+
+    /// Uses beyond a maximum that has since dropped don't count.
+    private static func dropExcessUses(sheet: Sheet, character: inout PlayerCharacter) {
+        for resource in sheet.resources {
+            character.resourcesUsed[resource.id] = resource.used == 0 ? nil : resource.used
+        }
+        for slots in sheet.spellSlots {
+            if slots.isPact {
+                character.pactSlotsUsed = slots.used
+            } else {
+                character.spellSlotsUsed[slots.level] = slots.used == 0 ? nil : slots.used
+            }
+        }
     }
 
     /// Uses slots with an ID from `Sheet.SpellSlots`, or gives them back.
