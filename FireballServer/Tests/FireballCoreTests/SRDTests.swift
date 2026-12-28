@@ -188,6 +188,22 @@ struct SRDTests {
     }
 
     @Test
+    func actionsGoByWhatTheyTake() throws {
+        let sheet = try sheet(character([("rogue", 5), ("paladin", 3)]))
+        #expect(sheet.actions.map { $0.name } == [
+            "Divine Sense",
+            "Lay on Hands",
+            "Lay on Hands: Cure",
+            "Cunning Action: Dash",
+            "Cunning Action: Disengage",
+            "Cunning Action: Hide",
+            "Uncanny Dodge",
+            "Sneak Attack",
+            "Divine Smite",
+        ])
+    }
+
+    @Test
     func improvedDivineSmiteNeedsAWeapon() throws {
         var paladin = try character([("paladin", 11)])
         paladin.inventory = [carried("weapon/mace"), carried("weapon/longbow")]

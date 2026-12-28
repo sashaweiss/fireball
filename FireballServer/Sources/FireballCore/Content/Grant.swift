@@ -602,7 +602,8 @@ struct Resource: Codable, Equatable, Sendable {
 /// Something to do from the sheet. Attacks with weapons don't need one; they
 /// come from the weapon's own fields.
 struct Action: Codable, Equatable, Sendable {
-    enum Activation: String, Codable, Sendable {
+    /// In the order that the sheet lists them.
+    enum Activation: String, CaseIterable, Codable, Sendable {
         case action
         case bonusAction
         case reaction

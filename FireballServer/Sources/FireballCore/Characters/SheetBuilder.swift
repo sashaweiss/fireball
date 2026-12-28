@@ -1060,9 +1060,10 @@ struct SheetBuilder {
         }
     }
 
+    /// By what they take, then in the order of what gives them.
     private func actions() -> [Sheet.Action] {
         var seen: Set<PartReference> = []
-        return grants.compactMap { active in
+        let actions: [Sheet.Action] = grants.compactMap { active in
             let grant = active.grant
             let owner = active.owner
             guard case .action(let action) = grant else { return nil }
@@ -1071,6 +1072,9 @@ struct SheetBuilder {
             let id = PartReference(entry: owner.entry.id, part: action.id)
             guard seen.insert(id).inserted else { return nil }
             return self.action(action, owner: owner, context: fullContext(owner: owner))
+        }
+        return Action.Activation.allCases.flatMap { activation in
+            actions.filter { $0.activation == activation }
         }
     }
 
