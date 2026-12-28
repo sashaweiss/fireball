@@ -1,9 +1,11 @@
 import AppKit
+import FireballCore
 
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let model = ServerModel()
-    private var mainWindowController: MainWindowController?
+    static let home = URL(string: App.url(port: App.defaultPort))!
+
+    private var tabs: [TabController] = []
 
     static func main() {
         let application = NSApplication.shared
@@ -14,54 +16,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         application.run()
     }
 
+    // MARK: - Tabs
+
+    /// Opens a tab next to `neighbor`, or in a new window.
+    func openTab(url: URL, neighbor: TabController?, isSelected: Bool) {
+        let tab = TabController(appDelegate: self)
+        tabs.append(tab)
+        if let window = tab.window, let neighborWindow = neighbor?.window {
+            neighborWindow.addTabbedWindow(window, ordered: .above)
+            if isSelected { window.makeKeyAndOrderFront(nil) }
+        } else {
+            tab.restoreFrame()
+            tab.showWindow(nil)
+        }
+        tab.load(url: url)
+    }
+
+    /// Closing the last tab quits, which stops the server.
+    func didClose(tab: TabController) {
+        tabs.removeAll { $0 === tab }
+        if tabs.isEmpty { NSApplication.shared.terminate(nil) }
+    }
+
+    // MARK: - Server
+
+    /// Starts the server in this process, unless one is already running (e.g.,
+    /// from `fireball start`). If it can't, offers to try again or quit.
+    func startServer() async {
+        let version = Bundle.main
+            .infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
+        while await App.probe(port: App.defaultPort) == nil {
+            do {
+                try await App.startInBackground(port: App.defaultPort, version: version)
+                return
+            } catch {
+                let alert = NSAlert()
+                alert.messageText = "Fireball couldn't start"
+                alert.informativeText = "\(error)"
+                alert.addButton(withTitle: "Try Again")
+                alert.addButton(withTitle: "Quit")
+                guard alert.runModal() == .alertFirstButtonReturn else { exit(1) }
+            }
+        }
+    }
+
+    // MARK: - NSApplicationDelegate
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApplication.shared.mainMenu = makeMainMenu()
-
+        NSApplication.shared.mainMenu = MainMenu.make()
         Task {
-            await model.start()
+            await startServer()
+            openTab(url: Self.home, neighbor: nil, isSelected: true)
+            NSApplication.shared.activate()
         }
-
-        let mainWindowController = MainWindowController(model: model)
-        mainWindowController.showWindow(nil)
-        self.mainWindowController = mainWindowController
-
-        NSApplication.shared.activate()
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
-    }
-
-    /// The Fireball and Window menus.
-    private func makeMainMenu() -> NSMenu {
-        let appName = ProcessInfo.processInfo.processName
-
-        let appMenu = NSMenu()
-        appMenu.addItem(
-            withTitle: "About \(appName)",
-            action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
-            keyEquivalent: "",
-        )
-        appMenu.addItem(.separator())
-        appMenu.addItem(
-            withTitle: "Quit \(appName)",
-            action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q",
-        )
-
-        let windowMenu = NSMenu(title: "Window")
-        windowMenu.addItem(
-            withTitle: "Minimize",
-            action: #selector(NSWindow.performMiniaturize(_:)),
-            keyEquivalent: "m",
-        )
-        NSApplication.shared.windowsMenu = windowMenu
-
-        let mainMenu = NSMenu()
-        for menu in [appMenu, windowMenu] {
-            let item = mainMenu.addItem(withTitle: menu.title, action: nil, keyEquivalent: "")
-            item.submenu = menu
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !tabs.isEmpty else { return .terminateNow }
+        Task {
+            for tab in tabs {
+                guard await tab.canLeavePage() else {
+                    sender.reply(toApplicationShouldTerminate: false)
+                    return
+                }
+            }
+            sender.reply(toApplicationShouldTerminate: true)
         }
-        return mainMenu
+        return .terminateLater
     }
 }
