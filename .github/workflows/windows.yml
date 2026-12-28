@@ -94,7 +94,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
           $version = .\dist\runtime\fireball.exe --version
-          "name=fireball-$version-windows-x86_64" >> $env:GITHUB_OUTPUT
+          "name=fireball-$version-windows-app-x86_64" >> $env:GITHUB_OUTPUT
           $server = Start-Process .\dist\runtime\fireball.exe "start --verbose" -PassThru -NoNewWindow
           try {
             curl.exe -sSf --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4634/api/hello
@@ -152,5 +152,4 @@ jobs:
         run: |
           gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > "$NAME.zip"
           unzip -t "$NAME.zip"
-          sha256sum "$NAME.zip" > "$NAME.zip.sha256"
-          gh release upload "$TAG" "$NAME.zip" "$NAME.zip.sha256"
+          gh release upload "$TAG" "$NAME.zip#Fireball.exe (Windows, x86_64)"
