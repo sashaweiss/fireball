@@ -4572,7 +4572,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "attack",
-     "note": "against a creature you are grappling"
+     "isSituational": true
     }
    ]
   },
@@ -5851,7 +5851,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against being frightened"
+     "isSituational": true
     }
    ]
   },
@@ -6525,7 +6525,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.dex",
-     "note": "against effects you can see"
+     "isSituational": true
     }
    ]
   },
@@ -6644,7 +6644,7 @@
           "type": "rollMode",
           "mode": "advantage",
           "on": "savingThrow.all",
-          "note": "against being frightened"
+          "isSituational": true
          }
         ]
        }
@@ -8221,10 +8221,15 @@
    ],
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "2",
-     "note": "with a melee weapon in one hand and no other weapons",
-     "range": "melee"
+     "type": "action",
+     "id": "damage",
+     "name": "Dueling",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "2"
+      }
+     ]
     }
    ]
   },
@@ -8240,7 +8245,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against poison"
+     "isSituational": true
     }
    ]
   },
@@ -8416,7 +8421,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against being charmed"
+     "isSituational": true
     }
    ]
   },
@@ -8459,7 +8464,7 @@
      ],
      "isClassOnly": true,
      "damage": "mod(int)",
-     "note": "to one damage roll"
+     "isSituational": true
     }
    ]
   },
@@ -8784,13 +8789,13 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "skill.survival",
-     "note": "to track your favored enemies"
+     "isSituational": true
     },
     {
      "type": "rollMode",
      "mode": "advantage",
      "on": "abilityCheck.int",
-     "note": "to recall information about your favored enemies"
+     "isSituational": true
     }
    ],
    "scaling": [
@@ -9677,19 +9682,19 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.int",
-     "note": "against magic"
+     "isSituational": true
     },
     {
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.wis",
-     "note": "against magic"
+     "isSituational": true
     },
     {
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.cha",
-     "note": "against magic"
+     "isSituational": true
     }
    ]
   },
@@ -9717,7 +9722,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against being charmed"
+     "isSituational": true
     }
    ]
   },
@@ -9893,9 +9898,15 @@
         "name": "Colossus Slayer",
         "grants": [
          {
-          "type": "hitDamage",
-          "amount": "1d8",
-          "note": "if the target is below its hit point maximum, once per turn"
+          "type": "action",
+          "id": "damage",
+          "name": "Colossus Slayer",
+          "activation": "free",
+          "damage": [
+           {
+            "amount": "1d8"
+           }
+          ]
          }
         ]
        },
@@ -10587,7 +10598,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against magical plants that impede movement"
+     "isSituational": true
     }
    ]
   },
@@ -10664,10 +10675,16 @@
    },
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "scale(strike)",
-     "damageType": "radiant",
-     "note": "once on each of your turns"
+     "type": "action",
+     "id": "damage",
+     "name": "Divine Strike",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "scale(strike)",
+       "type": "radiant"
+      }
+     ]
     }
    ],
    "scaling": [
@@ -10693,10 +10710,16 @@
    ],
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "max(1, mod(cha))",
-     "damageType": "necrotic",
-     "note": "with your pact weapon"
+     "type": "action",
+     "id": "damage",
+     "name": "Lifedrinker",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "max(1, mod(cha))",
+       "type": "necrotic"
+      }
+     ]
     }
    ],
    "minimumLevel": 12
@@ -13116,7 +13139,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against magical plants that impede movement"
+     "isSituational": true
     }
    ]
   },
@@ -13289,8 +13312,7 @@
      "type": "spellBonus",
      "spells": [
       "srd:spell/eldritch-blast"
-     ],
-     "text": "A hit can push the creature up to 10 feet away from you."
+     ]
     }
    ]
   },
@@ -14017,9 +14039,15 @@
    },
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "scale(dice)",
-     "note": "once per turn, with a finesse or ranged weapon and advantage or an ally near the target"
+     "type": "action",
+     "id": "damage",
+     "name": "Sneak Attack",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "scale(dice)"
+      }
+     ]
     }
    ],
    "scaling": [
@@ -14721,7 +14749,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "skill.stealth",
-     "note": "if you move no more than half your speed on the turn"
+     "isSituational": true
     }
    ]
   },
@@ -28673,10 +28701,16 @@
    },
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "1d8",
-     "damageType": "radiant",
-     "note": "against undead"
+     "type": "action",
+     "id": "damage",
+     "name": "Sun Blade",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "1d8",
+       "type": "radiant"
+      }
+     ]
     }
    ]
   },
@@ -30445,7 +30479,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against spells and other magical effects"
+     "isSituational": true
     }
    ]
   },
@@ -33594,7 +33628,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "skill.stealth",
-     "note": "to move silently"
+     "isSituational": true
     }
    ]
   },
@@ -34088,7 +34122,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "skill.stealth",
-     "note": "to hide"
+     "isSituational": true
     }
    ]
   },
@@ -34579,7 +34613,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "skill.investigation",
-     "note": "that relies on sight within 1 foot"
+     "isSituational": true
     }
    ]
   },
@@ -34597,7 +34631,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "skill.perception",
-     "note": "that relies on sight"
+     "isSituational": true
     }
    ]
   },
@@ -35641,7 +35675,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against spells"
+     "isSituational": true
     }
    ]
   },
@@ -35854,7 +35888,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against harmful gases and vapors"
+     "isSituational": true
     }
    ]
   },
@@ -36376,7 +36410,7 @@
        "type": "rollMode",
        "mode": "advantage",
        "on": "skill.athletics",
-       "note": "to climb"
+       "isSituational": true
       }
      ]
     },
@@ -38213,7 +38247,7 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
-     "note": "against spells that target only you"
+     "isSituational": true
     }
    ],
    "tags": [
@@ -40959,9 +40993,15 @@
    },
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "3d6",
-     "note": "against dragons"
+     "type": "action",
+     "id": "damage",
+     "name": "Dragon Slayer",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "3d6"
+      }
+     ]
     }
    ]
   },
@@ -41062,9 +41102,15 @@
    },
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "2d6",
-     "note": "against giants"
+     "type": "action",
+     "id": "damage",
+     "name": "Giant Slayer",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "2d6"
+      }
+     ]
     }
    ]
   },
@@ -41092,10 +41138,16 @@
    },
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "2d10",
-     "damageType": "radiant",
-     "note": "against fiends and undead"
+     "type": "action",
+     "id": "damage",
+     "name": "Holy Avenger",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "2d10",
+       "type": "radiant"
+      }
+     ]
     }
    ]
   },
@@ -41242,10 +41294,16 @@
    },
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "3d6",
-     "damageType": "necrotic",
-     "note": "on a roll of 20"
+     "type": "action",
+     "id": "damage",
+     "name": "Sword of Life Stealing",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "3d6",
+       "type": "necrotic"
+      }
+     ]
     }
    ]
   },
@@ -41306,9 +41364,15 @@
    },
    "grants": [
     {
-     "type": "hitDamage",
-     "amount": "2d6",
-     "note": "on a roll of 20"
+     "type": "action",
+     "id": "damage",
+     "name": "Vicious Weapon",
+     "activation": "free",
+     "damage": [
+      {
+       "amount": "2d6"
+      }
+     ]
     }
    ]
   },
@@ -42219,13 +42283,13 @@
        "type": "rollMode",
        "mode": "disadvantage",
        "on": "attack",
-       "note": "while you can see what you fear"
+       "isSituational": true
       },
       {
        "type": "rollMode",
        "mode": "disadvantage",
        "on": "abilityCheck.all",
-       "note": "while you can see what you fear"
+       "isSituational": true
       }
      ],
      "isForOthers": true

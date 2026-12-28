@@ -11,13 +11,13 @@ struct LeveledGrant: Codable, Equatable, Sendable {
     /// For a class's grants, whether it's the character's first class. Nil
     /// means either.
     var classUse: ClassUse?
-    /// All of these have to be true. Only for what `Grant.noteUse` isn't nil
-    /// for.
+    /// All of these have to be true. Only for what `Grant.situationalUse` isn't
+    /// nil for.
     var conditions: [Condition]
-    /// When it applies, in the player's words, such as "against being
-    /// Frightened". Nil means always. `Grant.noteUse` says what the sheet does
-    /// with it.
-    var note: String?
+    /// Whether it only applies sometimes, as the entry's text explains, such as
+    /// for saves against being Frightened. `Grant.situationalUse` says what the
+    /// sheet does about it.
+    var isSituational: Bool
     var grant: Grant
 
     enum ClassUse: String, Codable, Sendable {
@@ -30,7 +30,7 @@ struct LeveledGrant: Codable, Equatable, Sendable {
         case usesCharacterLevel
         case classUse
         case conditions
-        case note
+        case isSituational
     }
 
     init(from decoder: Decoder) throws {
@@ -39,7 +39,7 @@ struct LeveledGrant: Codable, Equatable, Sendable {
         usesCharacterLevel = try container.decodeFlag(.usesCharacterLevel)
         classUse = try container.decodeIfPresent(ClassUse.self, forKey: .classUse)
         conditions = try container.decodeList(.conditions)
-        note = try container.decodeIfPresent(String.self, forKey: .note)
+        isSituational = try container.decodeFlag(.isSituational)
         grant = try Grant(from: decoder)
     }
 
@@ -49,7 +49,7 @@ struct LeveledGrant: Codable, Equatable, Sendable {
         if usesCharacterLevel { try container.encode(true, forKey: .usesCharacterLevel) }
         try container.encodeIfPresent(classUse, forKey: .classUse)
         if !conditions.isEmpty { try container.encode(conditions, forKey: .conditions) }
-        try container.encodeIfPresent(note, forKey: .note)
+        if isSituational { try container.encode(true, forKey: .isSituational) }
         try grant.encode(to: encoder)
     }
 }
@@ -268,10 +268,10 @@ enum Grant: Codable, Equatable, Sendable {
 // MARK: -
 
 extension Grant {
-    /// What the sheet does with a note about when a grant applies, since only
-    /// the player can tell.
-    enum NoteUse {
-        /// Shows it with the roll, for the player to apply.
+    /// What the sheet does with a grant that only applies sometimes, since only
+    /// the player can tell when.
+    enum SituationalUse {
+        /// Names its source with the roll, for the player to apply.
         case shown
         /// Makes it an effect that the player turns on and off, since the grant
         /// changes numbers that are always there.
@@ -279,7 +279,7 @@ extension Grant {
     }
 
     /// Nil if the grant can't depend on anything but the level.
-    var noteUse: NoteUse? {
+    var situationalUse: SituationalUse? {
         switch self {
         case .rollMode, .rollBonus, .rollMinimum, .hitDamage, .spellBonus: .shown
         case .modifier, .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
@@ -387,12 +387,11 @@ struct SpellBonus: Codable, Equatable, Sendable {
     var isCantripOnly: Bool
     /// Only for spells from the class that gives this.
     var isClassOnly: Bool
-    /// Added to each damage roll, or if the grant has a note, rolled separately.
+    /// Added to each damage roll, or if the grant is situational, rolled
+    /// separately.
     var damage: Formula?
     /// Replaces the spell's own.
     var range: String?
-    /// What else the spells do, in a sentence.
-    var text: String?
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -403,7 +402,6 @@ struct SpellBonus: Codable, Equatable, Sendable {
         isClassOnly = try container.decodeFlag(.isClassOnly)
         damage = try container.decodeIfPresent(Formula.self, forKey: .damage)
         range = try container.decodeIfPresent(String.self, forKey: .range)
-        text = try container.decodeIfPresent(String.self, forKey: .text)
     }
 }
 

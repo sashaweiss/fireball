@@ -314,8 +314,8 @@ export class Form {
     }), name)));
   }
 
-  // What limits a benefit: levels, what the sheet can check, and anything else
-  // in the player's words. `common` in the schema puts it on every one.
+  // What limits a benefit: levels, what the sheet can check, and whether it's
+  // up to the player. `common` in the schema puts it on every one.
   when(value, path) {
     const element = h("div", { class: "when" });
     const isByClass = usesClassLevels(this.context);
@@ -326,8 +326,8 @@ export class Form {
       else element.querySelector(".limit:last-of-type input")?.focus();
     };
     const add = () => element.querySelector("select");
-    const limit = (key, label, input, remove) => h("div", { class: "row limit", "data-path": `${path}.${key}` }, label && h("span", {}, label), input,
-      h("button", { type: "button", "aria-label": `Remove: ${label || "your own words"}`, onclick: () => { remove(); change(true); } }, "✕"));
+    const limit = (key, label, input, remove) => h("div", { class: "row limit", "data-path": `${path}.${key}` }, h("span", {}, label), input,
+      h("button", { type: "button", "aria-label": `Remove: ${label}`, onclick: () => { remove(); change(true); } }, "✕"));
     const level = (usesCharacterLevel) => () => {
       value.level = 1;
       if (usesCharacterLevel) value.usesCharacterLevel = true;
@@ -342,9 +342,7 @@ export class Form {
           value.conditions = current.filter((y) => y !== x);
           if (!value.conditions.length) delete value.conditions;
         })),
-        value.note !== undefined && limit("note", "", h("input", {
-          type: "text", class: "grow", value: value.note, "aria-label": "When", placeholder: "while raging", autocomplete: "off", oninput: ({ target }) => { value.note = target.value; },
-        }), () => { delete value.note; }),
+        value.isSituational && limit("isSituational", "Only sometimes", undefined, () => { delete value.isSituational; }),
       ].filter(Boolean);
       const options = [
         ...(hasLevels(this.context) && value.level === undefined ? [
@@ -352,7 +350,7 @@ export class Form {
         ] : []),
         ...(canBeLimited(value) ? [
           ...conditions.filter((x) => !current.includes(x.value)).map((x) => ({ label: x.name, run: () => { value.conditions = [...current, x.value]; } })),
-          value.note === undefined && { label: "In your own words…", run: () => { value.note = ""; } },
+          !value.isSituational && { label: "Only sometimes", run: () => { value.isSituational = true; } },
         ] : []),
       ].filter(Boolean);
       element.replaceChildren(...limits, options.length > 0 && h("select", { "aria-label": limits.length ? "Add another limit" : "When", onchange: ({ target }) => {

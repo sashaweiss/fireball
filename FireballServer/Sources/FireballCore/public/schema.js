@@ -152,7 +152,7 @@ const perExtra = optional("perExtra", ({ kind }) => (kind === "spell" ? "For eac
 const action = [
   id, name,
   field("activation", "Takes", select(named({
-    action: "An action", bonusAction: "A bonus action", reaction: "A reaction", free: "No action", minutes: "Minutes or more",
+    action: "An action", bonusAction: "A bonus action", reaction: "A reaction", free: "Other", minutes: "Minutes or more",
   })), { initial: "action" }),
   field("costs", "Costs", costs, { when: isNotSpell }), spellSlot(optional("maximumCounted", "Highest level that adds more", integer)),
   optional("attack", "Attack roll", object(
@@ -240,7 +240,7 @@ export const usesClassLevels = ({ kind }) => ["class", "subclass", "classFeature
 
 // Only where the class page puts them.
 const classUse = optional("classUse", "Applies to", select(named({ first: "A character's first class", additional: "Multiclassing into it" })), { when: () => false });
-const when = { is: "when", fields: ["level", "usesCharacterLevel", "conditions", "note"] };
+const when = { is: "when", fields: ["level", "usesCharacterLevel", "conditions", "isSituational"] };
 const common = [
   classUse, { key: "when", label: "When", type: when, when: ({ kind }, value) => hasLevels({ kind }) || canBeLimited(value) },
 ];
@@ -306,9 +306,8 @@ export const grant = union("type", {
     label: "Better spells, such as extra damage",
     fields: [
       field("spells", "Only these spells", entries("spell"), { hint: "Leave empty for any" }),
-      optional("damage", "Extra damage", formula, { hint: "Such as mod(cha)" }),
+      optional("damage", "Extra damage", formula, { hint: "Such as mod(cha). Without this or a new range, the spells only link here" }),
       optional("range", "New range", text, { hint: "Such as 300 feet" }),
-      optional("text", "What else they do", text, { isWide: true }),
       field("isCantripOnly", "Only cantrips", flag),
       field("isClassOnly", "Only spells from the class that gives this", flag),
       field("schools", "Only from schools", checks(schools), { hint: "Leave empty for any" }),
@@ -672,8 +671,8 @@ export function title(value, type, names, numbers = (x) => x) {
       case "rollMinimum": return value.on && join(names(value.on), "rolls count as at least", value.minimum);
       case "spellBonus": {
         const which = value.spells?.length ? value.spells.map((x) => names(x)).join(", ") : value.isCantripOnly ? "Cantrips" : "Spells";
-        const what = [value.damage && `+${numbers(value.damage)} damage`, value.range, value.text].filter(Boolean).join(", ");
-        return what && `${which}: ${what}`;
+        const what = [value.damage && `+${numbers(value.damage)} damage`, value.range].filter(Boolean).join(", ");
+        return what ? `${which}: ${what}` : value.spells?.length > 0 && `Linked from ${which}`;
       }
       case "hitDamage": return value.amount && join("Hits deal", numbers(value.amount), "extra", value.damageType, "damage");
       case "unarmedStrike": return value.damage && `Unarmed Strikes deal ${numbers(value.damage)}`;
@@ -685,7 +684,7 @@ export function title(value, type, names, numbers = (x) => x) {
     }
   };
   const label = type.is === "union" ? type.cases[value[type.key]].label : "New";
-  const limits = [...conditions.filter((x) => value.conditions?.includes(x.value)).map((x) => x.name.toLowerCase()), value.note].filter(Boolean);
+  const limits = [...conditions.filter((x) => value.conditions?.includes(x.value)).map((x) => x.name.toLowerCase()), value.isSituational && "sometimes"].filter(Boolean);
   return join(value.level && `Level ${value.level}:`, summary() || label, type.is === "union" && limits.length > 0 && `(${limits.join(", ")})`,
     value.classUse && (value.classUse === "first" ? "(first class)" : "(multiclassing)"));
 }

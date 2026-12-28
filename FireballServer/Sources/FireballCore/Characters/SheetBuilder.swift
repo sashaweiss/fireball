@@ -384,27 +384,27 @@ struct SheetBuilder {
         var notes = disadvantages
         var total = Amount()
         var minimum: Int?
-        func addNote(_ text: String, when note: String?, owner: ActiveEntry) {
-            notes.append("\([text, note].compactMap { $0 }.joined(separator: " ")) (\(owner.entry.name))")
+        func addNote(_ text: String, active: ActiveGrant) {
+            let name = active.owner.entry.name
+            notes.append(active.isSituational ? "\(text): \(name)" : "\(text) (\(name))")
         }
         for active in grants {
             let grant = active.grant
             let owner = active.owner
-            let note = active.note
             switch grant {
             case .rollMode(let rollMode) where tests.contains(rollMode.on)
                 && (rollMode.ability == nil || rollMode.ability == ability):
-                if note == nil { modes.insert(rollMode.mode) }
-                addNote(rollMode.mode.name, when: note, owner: owner)
+                if !active.isSituational { modes.insert(rollMode.mode) }
+                addNote(rollMode.mode.name, active: active)
             case .rollBonus(let bonus) where tests.contains(bonus.on):
                 let amount = bonus.amount.evaluate(context: context(owner: owner))
-                if note == nil { total = total + amount }
-                addNote("Add \(amount.string)", when: note, owner: owner)
+                if !active.isSituational { total = total + amount }
+                addNote("Add \(amount.string)", active: active)
             case .rollMinimum(let roll) where tests.contains(roll.on)
                 && (isProficient || !roll.needsProficiency):
-                if note == nil { minimum = max(minimum ?? 0, roll.minimum) }
+                if !active.isSituational { minimum = max(minimum ?? 0, roll.minimum) }
                 let text = "A d20 below \(roll.minimum) counts as \(roll.minimum)"
-                addNote(text, when: note, owner: owner)
+                addNote(text, active: active)
             default:
                 continue
             }
@@ -877,7 +877,6 @@ struct SheetBuilder {
         for active in grants {
             let grant = active.grant
             let owner = active.owner
-            let note = active.note
             guard
                 case .hitDamage(let damage) = grant,
                 weapon != nil || damage.includesUnarmed,
@@ -890,7 +889,7 @@ struct SheetBuilder {
             default: break
             }
             let amount = damage.amount.evaluate(context: context(owner: owner))
-            if damage.damageType == nil, note == nil, amount.dice.isEmpty {
+            if damage.damageType == nil, !active.isSituational, amount.dice.isEmpty {
                 included = included + amount
                 continue
             }
@@ -901,7 +900,6 @@ struct SheetBuilder {
                     type: damage.damageType ?? weapon?.damage.type ?? .bludgeoning,
                     perExtra: nil,
                 ),
-                note: note,
             ))
         }
         return (included, separate)
@@ -1376,7 +1374,7 @@ struct SheetBuilder {
         id: EntryID,
         details: Spell,
         characterClass: EntryID?,
-    ) -> [(bonus: SpellBonus, owner: ActiveEntry, note: String?)] {
+    ) -> [(bonus: SpellBonus, owner: ActiveEntry, isSituational: Bool)] {
         grants.compactMap { active in
             let grant = active.grant
             let owner = active.owner
@@ -1388,7 +1386,7 @@ struct SheetBuilder {
                 !bonus.isClassOnly
                 || characterClass != nil && characterClass == owner.characterClass
             else { return nil }
-            return (bonus, owner, active.note)
+            return (bonus, owner, active.isSituational)
         }
     }
 
@@ -1404,7 +1402,7 @@ struct SheetBuilder {
             details: details,
             characterClass: spell.characterClass,
         )
-        for (bonus, owner, note) in bonuses {
+        for (bonus, owner, isSituational) in bonuses {
             guard
                 let formula = bonus.damage,
                 let index = damage.firstIndex(where: { damage in
@@ -1414,7 +1412,7 @@ struct SheetBuilder {
             else { continue }
             let amount = formula.evaluate(context: context(owner: owner))
             let old = damage[index]
-            if note == nil, amount.dice.isEmpty {
+            if !isSituational, amount.dice.isEmpty {
                 damage[index] = Sheet.Damage(
                     amount: old.amount + amount,
                     type: old.type,
@@ -1424,7 +1422,6 @@ struct SheetBuilder {
                 separate.append(Sheet.ExtraDamage(
                     source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
                     damage: Sheet.Damage(amount: amount, type: old.type, perExtra: nil),
-                    note: note,
                 ))
             }
         }
@@ -1438,20 +1435,12 @@ struct SheetBuilder {
             details: spell.details,
             characterClass: characterClass,
         )
-        for (bonus, owner, note) in bonuses {
-            var texts = [bonus.text]
-            if let range = bonus.range {
-                if note == nil {
-                    spell.details.range = range
-                } else {
-                    texts.append("Range \(range)")
-                }
-            }
-            for text in texts.compactMap({ $0 }) {
-                spell.notes.append(Sheet.Spell.Note(
-                    source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
-                    text: note.map { "\(text) (\($0))" } ?? text,
-                ))
+        for (bonus, owner, isSituational) in bonuses {
+            if let range = bonus.range, !isSituational {
+                spell.details.range = range
+            } else if bonus.range != nil || bonus.damage == nil {
+                let source = Sheet.Reference(id: owner.entry.id, name: owner.entry.name)
+                spell.alsoAffectedBy.append(source)
             }
         }
     }

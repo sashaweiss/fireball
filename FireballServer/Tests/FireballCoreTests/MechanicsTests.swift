@@ -78,8 +78,8 @@ struct MechanicsTests {
             "from": {"type": "spellcastingAbility", "abilities": ["wis", "cha"]}},
            {"type": "spell", "id": "blast", "spell": "blast"},
            {"type": "unarmedStrike", "damage": "1d6", "abilities": ["dex"]},
-           {"type": "hitDamage", "amount": "1d6", "range": "melee", "note": "once per turn"},
-           {"type": "rollMode", "on": "savingThrow.all", "mode": "advantage", "note": "against magic"},
+           {"type": "hitDamage", "amount": "1d6", "range": "melee", "isSituational": true},
+           {"type": "rollMode", "on": "savingThrow.all", "mode": "advantage", "isSituational": true},
            {"type": "rollMode", "on": "skill.stealth", "mode": "advantage"},
            {"type": "immunity", "damageType": "fire"},
            {"type": "conditionImmunity", "condition": "charmed"},
@@ -331,9 +331,9 @@ struct MechanicsTests {
         #expect(sheet.spells[0].castings[0].actions[0].save?.dc == 14)
         let unarmed = try #require(sheet.attacks.last)
         #expect(unarmed.damage.amount.string == "1d6 + 4" && unarmed.toHit.total == 6)
-        #expect(sheet.attacks[0].extraDamage.map { $0.note } == ["once per turn"])
+        #expect(sheet.attacks[0].extraDamage.map { $0.source.name } == ["Extras"])
         #expect(sheet.attacks[0].criticalFrom == 19 && sheet.attacksPerAction == 2)
-        #expect(sheet.abilities[4].saveMode.notes.contains("Advantage against magic (Extras)"))
+        #expect(sheet.abilities[4].saveMode.notes.contains("Advantage: Extras"))
         #expect(sheet.abilities[4].save.total == 2)
         // Chain Mail cancels the Advantage.
         #expect(sheet.skills.first { $0.id == .stealth }?.mode.mode == nil)

@@ -86,7 +86,6 @@ struct Sheet: Encodable, Sendable {
     struct ExtraDamage: Encodable, Sendable {
         let source: Reference
         let damage: Damage
-        let note: String?
     }
 
     /// An attack with an equipped weapon, or an Unarmed Strike.
@@ -201,17 +200,12 @@ struct Sheet: Encodable, Sendable {
             let isAvailable: Bool
         }
 
-        struct Note: Encodable, Sendable {
-            let source: Reference
-            let text: String
-        }
-
         let id: EntryID
         let name: String
         let source: String
         var details: FireballCore.Spell
-        /// What the character's features add to it.
-        var notes: [Note] = []
+        /// What else affects it, in ways that only its own text explains.
+        var alsoAffectedBy: [Reference] = []
         var castings: [Casting]
     }
 

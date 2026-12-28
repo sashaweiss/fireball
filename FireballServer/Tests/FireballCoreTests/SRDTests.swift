@@ -177,6 +177,17 @@ struct SRDTests {
     }
 
     @Test
+    func situationalDamageIsAnAction() throws {
+        var rogue = try character([("rogue", 5)])
+        rogue.inventory = [carried("weapon/dagger")]
+        let sheet = sheet(rogue)
+        let sneakAttack = try #require(sheet.actions.first { $0.name == "Sneak Attack" })
+        #expect(sneakAttack.activation == .free)
+        #expect(sneakAttack.damage.map { $0.amount.string } == ["3d6"])
+        #expect(sheet.attacks.allSatisfy { $0.extraDamage.isEmpty })
+    }
+
+    @Test
     func improvedDivineSmiteNeedsAWeapon() throws {
         var paladin = try character([("paladin", 11)])
         paladin.inventory = [carried("weapon/mace"), carried("weapon/longbow")]

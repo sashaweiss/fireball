@@ -186,21 +186,21 @@ struct SheetRuleTests {
     }
 
     @Test
-    func turnsNotesOnNumbersIntoEffects() throws {
+    func turnsSituationalNumbersIntoAnEffect() throws {
         let content = try content()
         var fighter = try exampleFighter()
         fighter.grants = try [
-            #"{"type": "modifier", "stat": "initiative", "operation": "add", "amount": "5", "note": "while hidden"}"#,
-            #"{"type": "resistance", "damageType": "psychic", "note": "While hidden"}"#,
-            #"{"type": "rollMode", "on": "attack", "mode": "advantage", "note": "while hidden"}"#,
+            #"{"type": "modifier", "stat": "initiative", "operation": "add", "amount": "5", "isSituational": true}"#,
+            #"{"type": "resistance", "damageType": "psychic", "isSituational": true}"#,
+            #"{"type": "rollMode", "on": "attack", "mode": "advantage", "isSituational": true}"#,
         ].map { try grant($0) }
         var sheet = Sheet.derive(character: fighter, content: content)
         let initiative = sheet.initiative.total
-        // Both share one, and the roll only shows its note.
-        #expect(sheet.effects.map { $0.name } == ["While hidden"])
+        // Both share one, and the roll only names its source.
+        #expect(sheet.effects.map { $0.name } == ["Your adjustments"])
         #expect(!sheet.resistances.contains(.psychic))
         #expect(sheet.attacks[0].mode.mode == nil)
-        #expect(sheet.attacks[0].mode.notes == ["Advantage while hidden (Your adjustments)"])
+        #expect(sheet.attacks[0].mode.notes == ["Advantage: Your adjustments"])
 
         try CharacterChange.setEffect(.init(effect: sheet.effects[0].id, isActive: true))
             .apply(to: &fighter, content: content)
@@ -333,18 +333,6 @@ struct SheetRuleTests {
     }
 
     @Test
-    func differentNotesAreDifferentEffects() throws {
-        let content = try content()
-        var fighter = try exampleFighter()
-        fighter.grants = try ["+1", "-1", "в ярости", "под водой"].map {
-            try grant(#"{"type": "resistance", "damageType": "force", "note": "\#($0)"}"#)
-        }
-        let effects = Sheet.derive(character: fighter, content: content).effects
-        #expect(Set(effects.map { $0.id }).count == 4)
-        #expect(try effects.allSatisfy { try PartReference(string: $0.id.string) == $0.id })
-    }
-
-    @Test
     func proficienciesCanDependOnSlowArmor() throws {
         let content = try content()
         var fighter = try exampleFighter()
@@ -361,17 +349,17 @@ struct SheetRuleTests {
     }
 
     @Test
-    func showsWhenSpellBonusesApply() throws {
+    func linksToWhatElseAffectsASpell() throws {
         let content = try content()
         var fighter = try exampleFighter()
         fighter.grants = try [
             #"{"type": "entry", "entry": "srd:spell/fire-bolt"}"#,
-            #"{"type": "spellBonus", "range": "1 mile", "text": "It glows", "note": "while raging"}"#,
+            #"{"type": "spellBonus", "range": "1 mile", "isSituational": true}"#,
+            #"{"type": "spellBonus", "schools": ["evocation"]}"#,
         ].map { try grant($0) }
         let spell = Sheet.derive(character: fighter, content: content).spells.first
         #expect(spell?.details.range == "120 feet")
-        #expect(spell?.notes.map { $0.text }
-            == ["It glows (while raging)", "Range 1 mile (while raging)"])
+        #expect(spell?.alsoAffectedBy.map { $0.name } == ["Your adjustments", "Your adjustments"])
     }
 
     /// Classes and the like only have a place on the sheet if they have some.

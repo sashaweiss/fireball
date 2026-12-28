@@ -9,9 +9,8 @@ import { Catalog, pick } from "./picker.js";
 import { rollAmount, rollTest } from "./tray.js";
 
 const activationNames = {
-  action: "Action", bonusAction: "Bonus action", reaction: "Reaction", free: "No action", minutes: "Takes minutes",
+  action: "Action", bonusAction: "Bonus action", reaction: "Reaction", free: "Other", minutes: "Takes minutes",
 };
-const triggerNames = { shortRest: "short rest", longRest: "long rest", dawn: "dawn", initiative: "initiative roll" };
 
 // A number that shows what it's made of on hover or focus.
 function value({ total, parts }, { text = String(total), label, onclick, rollMode } = {}) {
@@ -413,7 +412,7 @@ export async function sheetPage(id) {
   };
 
   const extraDamage = (extra) => h("div", { class: "row small" },
-    h("span", { class: "grow muted" }, entryLink(extra.source.id, extra.source.name), extra.note && `, ${extra.note}`),
+    h("span", { class: "grow muted" }, entryLink(extra.source.id, extra.source.name)),
     damageButtons(extra.source.name, extra.damage, true));
 
   function attacks() {
@@ -611,13 +610,16 @@ export async function sheetPage(id) {
           type: "button", class: "rollable", onclick: () => rollAmount(spell.name, action.healing.amount),
         }, healingText(action.healing)))),
       picked?.actions.flatMap((action) => action.extraDamage).map((extra) => extraDamage(extra)),
-      spell.notes.map((note) => h("div", { class: "small muted" },
-        entryLink(note.source.id, note.source.name), `: ${note.text}`)),
+      spell.alsoAffectedBy.map((x) => h("div", { class: "small muted" }, entryLink(x.id, x.name))),
       h("div", { class: "muted small" }, facts), prose(spell.id));
   }
 
   const saveText = (save) => `${save.ability.toUpperCase()} save DC ${save.dc}${save.isHalfOnSuccess ? ", half on success" : ""}`;
   const healingText = (healing) => (healing.isTemporary ? `${healing.amount} temporary` : `Heals ${healing.amount}`);
+
+  // What only adds dice to damage is usually for a hit, such as Sneak Attack.
+  const canBeCritical = (action, damage) => Boolean(action.toHit)
+    || (action.activation === "free" && !action.save && !action.healing && damage.amount.includes("d"));
 
   function actions() {
     return sheet.actions.length > 0 && section("Actions", "actions", scrolling("Actions", h("ul", {}, sheet.actions.map((action) =>
@@ -629,7 +631,7 @@ export async function sheetPage(id) {
             rollMode: action.mode,
             onclick: () => rollTest(action.name, action.toHit.total, { rollMode: action.mode, criticalFrom: 20 }),
           }),
-          action.damage.map((damage) => damageButtons(action.name, damage, Boolean(action.toHit))),
+          action.damage.map((damage) => damageButtons(action.name, damage, canBeCritical(action, damage))),
           action.roll && h("button", {
             type: "button", class: "rollable", onclick: () => rollAmount(action.name, action.roll),
           }, action.roll),
@@ -673,8 +675,6 @@ export async function sheetPage(id) {
   function resources() {
     const dice = sheet.classes.map((c) => h("li", { class: "row" },
       h("span", { class: "grow" }, `Hit Dice (d${c.hitDie})`), h("span", {}, `${c.level - c.hitDiceUsed} / ${c.level}`)));
-    const recovery = (resource) => resource.recovery.map((x) =>
-      `${x.amount ?? "all"} on a ${triggerNames[x.on]}`.replace("on a dawn", "at dawn")).join(", ");
     return (sheet.resources.length > 0 || dice.length > 0) && section("Resources", "resources", h("ul", {},
       sheet.resources.map((resource) => {
         const set = (used) => change("resource", { resource: resource.id, used });
@@ -682,9 +682,6 @@ export async function sheetPage(id) {
           h("div", { class: "row" },
             h("span", { class: "grow" }, resource.sources.length > 1 ? resource.name : entryLink(resource.sources[0].id, resource.name)),
             counter(resource.name, resource.id, resource.used, resource.maximum, set)),
-          h("div", { class: "muted small" }, [
-            recovery(resource) && `Regain ${recovery(resource)}`,
-          ].filter(Boolean).join(" · ")),
           resource.sources.length > 1 && h("div", { class: "muted small" }, "From ",
             resource.sources.map((x, index) => [index > 0 && ", ", entryLink(x.id, sourceName(x, resource.sources))])),
           resource.sources.filter((x) => !actionWithProse(x.id)).map((x) => prose(x.id)));

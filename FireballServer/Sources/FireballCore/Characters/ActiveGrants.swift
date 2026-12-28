@@ -33,8 +33,8 @@ struct ActiveGrant: Sendable {
     let grant: Grant
     let owner: ActiveEntry
     var conditions: [Condition] = []
-    /// When it applies, for the sheet to show.
-    var note: String?
+    /// Whether it's up to the player to apply it.
+    var isSituational = false
 }
 
 struct ActiveEffect: Sendable {
@@ -403,40 +403,30 @@ struct ActiveGrants {
     }
 
     private mutating func add(_ leveled: LeveledGrant, owner: ActiveEntry) {
-        var note = leveled.note
-        switch leveled.grant.noteUse {
-        case .toggled:
-            guard isOn(note: leveled.note, owner: owner) else { return }
-            note = nil
-        case .shown, nil: break
+        var isSituational = leveled.isSituational
+        switch leveled.grant.situationalUse {
+        case .toggled where isSituational:
+            guard isOn(owner: owner) else { return }
+            isSituational = false
+        case .toggled, .shown, nil: break
         }
         grants.append(ActiveGrant(
             grant: leveled.grant,
             owner: owner,
             conditions: leveled.conditions,
-            note: note,
+            isSituational: isSituational,
         ))
     }
 
-    /// Whether the player says that this is so. Grants in an entry with the
-    /// same note share an effect.
-    private mutating func isOn(note: String?, owner: ActiveEntry) -> Bool {
-        guard let note else { return true }
-        // Spells out what an ID can't have, so that notes don't share one.
-        let slug = note.lowercased().unicodeScalars.map {
-            switch $0 {
-            case "a"..."z", "0"..."9": String($0)
-            case " ": "-"
-            default: "u\(String($0.value, radix: 16))"
-            }
-        }.joined()
-        let part = PartID(trusted: PartID.notePrefix + slug)
-        let id = PartReference(entry: owner.entry.id, part: part)
+    /// Whether the player turned on the entry's situational grants, which share
+    /// an effect.
+    private mutating func isOn(owner: ActiveEntry) -> Bool {
+        let id = PartReference(entry: owner.entry.id, part: .situational)
         let isActive = character.activeEffects.contains(id)
         if !hasEffect(id) {
             effects.append(ActiveEffect(
                 id: id,
-                name: note.prefix(1).uppercased() + note.dropFirst(),
+                name: owner.entry.name,
                 outlastsRest: true,
                 owner: owner,
                 isActive: isActive,

@@ -52,8 +52,8 @@ struct RobustnessTests {
                    {\(action), "spellSlot": {}, "costs": [{"resource": "r", "amount": "1", "maximumAmount": "2"}]}]
         """)).contains { $0.contains("can't vary") })
         #expect(try issues(entry("g", rest: """
-        "grants": [{"type": "effect", "id": "note-x", "name": "X", "grants": []}]
-        """)).contains { $0.contains("can't start with") })
+        "grants": [{"type": "effect", "id": "situational", "name": "X", "grants": []}]
+        """)).contains { $0.contains("can't be 'situational'") })
     }
 
     private func speedModifier(_ amount: String, rest: String = "") -> String {

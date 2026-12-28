@@ -228,12 +228,9 @@ struct ContentValidator {
         for (index, leveled) in grants.enumerated() {
             let path = "\(path)[\(index)]"
             if let level = leveled.level { check(level: level, path: "\(path).level") }
-            if leveled.note?.allSatisfy({ $0.isWhitespace }) == true {
-                report("\(path).note", "must not be empty")
-            }
-            if leveled.grant.noteUse == nil {
+            if leveled.grant.situationalUse == nil {
                 let message = "can only depend on the level"
-                if leveled.note != nil { report("\(path).note", message) }
+                if leveled.isSituational { report("\(path).isSituational", message) }
                 if !leveled.conditions.isEmpty { report("\(path).conditions", message) }
             }
             switch leveled.grant {
@@ -258,8 +255,8 @@ struct ContentValidator {
             case .effect(let effect):
                 check(id: effect.id, seen: &partIDs, path: path)
                 check(name: effect.name, path: path)
-                if effect.id.string.hasPrefix(PartID.notePrefix) {
-                    report("\(path).id", "can't start with '\(PartID.notePrefix)'")
+                if effect.id == .situational {
+                    report("\(path).id", "can't be '\(effect.id.string)'")
                 }
                 check(
                     grants: effect.grants,

@@ -53,7 +53,7 @@ An abridged subrace:
 - `text` is the full rules text in Markdown, with links to other entries as `[Shield](srd:spell/shield)`. `public/markdown.js` shows what's supported.
 - `tags` are how choices find their options. A new wizard spell needs `wizard-spell` to be offered to wizards.
 - `prose` grants are for players' homebrew. Don't use them in an import.
-- Any grant can have a `level`. Some can have `conditions` or a `note` ("against being frightened"): `Grant.noteUse` says which, and what a note does.
+- Any grant can have a `level`. Some can have `conditions`, or `isSituational` if they only apply sometimes, such as advantage on saves against being frightened. `Grant.situationalUse` says which, and what the sheet does. Situational damage, such as Sneak Attack, is an action with the activation `free`.
 - A trait's kind is `classFeature`, `racialTrait`, or `backgroundFeature`. Their IDs all say `feature/`.
 
 ## Steps
