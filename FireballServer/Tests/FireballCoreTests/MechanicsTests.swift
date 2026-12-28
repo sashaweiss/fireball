@@ -17,7 +17,10 @@ struct MechanicsTests {
            {"type": "proficiency", "proficiency": "weapon.martial.light"},
            {"type": "choice", "id": "spells", "name": "Prepared Spells", "count": "2",
             "from": {"type": "entries", "kind": "spell", "tags": ["mage-spell"],
-                     "maximumSpellLevel": "classLevel"}}]},
+                     "maximumSpellLevel": "classLevel"}},
+           {"type": "choice", "id": "book", "name": "Spellbook", "count": "2", "isOptional": true,
+            "from": {"type": "entries", "kind": "spell", "tags": ["mage-spell"],
+                     "maximumSpellLevel": "classLevel", "isRitualOnly": true}}]},
         {"id": "witch", "name": "Witch", "text": "", 
          "details": {"kind": "class", "hitDie": 8, "primaryAbilities": ["cha"],
                      "spellcasting": {"ability": "cha", "slots": "pact"}}},
@@ -191,6 +194,30 @@ struct MechanicsTests {
         try apply("use", #"{"action": "ward#push"}"#, to: &mage)
         try apply("effect", #"{"effect": "ward#ward", "isActive": false}"#, to: &mage)
         #expect(self.sheet(mage).actions.isEmpty)
+    }
+
+    /// A spellbook has spells that aren't prepared. Without one, they're gone.
+    @Test(arguments: [false, true])
+    func spellEffectsShowWhilePreparedOrOn(hasSpellbook: Bool) throws {
+        var mage = try mage(level: 3)
+        let prepared = try ChoiceKey(string: "mage#spells")
+        if hasSpellbook { mage.answers[try ChoiceKey(string: "mage#book")] = ["blast", "ward"] }
+        func isOn() -> Bool? { sheet(mage).effects.first { $0.name == "Ward" }?.isActive }
+
+        #expect(isOn() == false)
+        mage.answers[prepared] = ["blast"]
+        #expect(isOn() == nil)
+
+        mage.answers[prepared] = ["blast", "ward"]
+        try apply("effect", #"{"effect": "ward#ward", "isActive": true}"#, to: &mage)
+        #expect(isOn() == true)
+        mage.answers[prepared] = ["blast"]
+        #expect(isOn() == true && sheet(mage).armorClass.total == 13)
+        #expect(sheet(mage).effects.count { $0.name == "Ward" } == 1)
+
+        try apply("effect", #"{"effect": "ward#ward", "isActive": false}"#, to: &mage)
+        #expect(isOn() == nil && sheet(mage).armorClass.total == 10)
+        #expect(mage.activeEffects.isEmpty && mage.appliedEffects == nil)
     }
 
     @Test

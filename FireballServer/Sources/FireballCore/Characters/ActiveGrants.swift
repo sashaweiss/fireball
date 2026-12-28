@@ -142,6 +142,7 @@ struct ActiveGrants {
         )
         entries.append(own)
         apply(grants: character.grants, owner: own)
+        applyLeftoverSpellEffects(owner: own)
         for id in character.appliedEffects ?? [] { apply(effect: id) }
 
         markRepeats()
@@ -196,6 +197,18 @@ struct ActiveGrants {
                     ? "\(other): you have \(option.name) twice"
                     : "You have \(option.name) from both \(choice.source.name) and \(other)")
             }
+        }
+    }
+
+    /// Effects can outlast having the spell, and the player needs to see them to
+    /// turn them off.
+    private mutating func applyLeftoverSpellEffects(owner: ActiveEntry) {
+        for id in character.activeEffects where !hasEffect(id) {
+            guard
+                let entry = content.effect(id)?.entry,
+                case .spell = entry.details
+            else { continue }
+            applyEffects(spell: entry.id, owner: owner, isPrepared: false)
         }
     }
 
@@ -373,7 +386,7 @@ struct ActiveGrants {
             case .spell(let spell):
                 add(item, owner: owner)
                 givenSpells.append((spell.spell, owner, false))
-                applyEffects(spell: spell.spell, owner: owner)
+                applyEffects(spell: spell.spell, owner: owner, isPrepared: true)
             case .infusion(let infusion):
                 add(item, owner: owner)
                 if !isInstalled(infusion), let id = infusion.items.first { addMissing(id: id) }
@@ -460,12 +473,16 @@ struct ActiveGrants {
         }
     }
 
-    /// A spell that isn't prepared can still be on.
-    private mutating func applyEffects(spell: EntryID, owner: ActiveEntry) {
+    /// If the spell isn't prepared, only the effects that are on.
+    private mutating func applyEffects(spell: EntryID, owner: ActiveEntry, isPrepared: Bool) {
         guard let entry = content.entries[spell], !visited.contains(spell.string) else { return }
         let effects = entry.grants.filter {
             switch $0.grant {
-            case .effect, .prose: true
+            case .effect(let effect):
+                isPrepared || character.activeEffects.contains(
+                    PartReference(entry: spell, part: effect.id),
+                )
+            case .prose: true
             default: false
             }
         }
@@ -642,7 +659,7 @@ struct ActiveGrants {
                 guard let id = try? EntryID(string: value) else { continue }
                 if filter.isRitualOnly {
                     ritualSpells.append((id, owner))
-                    applyEffects(spell: id, owner: owner)
+                    applyEffects(spell: id, owner: owner, isPrepared: false)
                     continue
                 }
                 if let costs = filter.castingCosts {
