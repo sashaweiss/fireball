@@ -93,5 +93,4 @@ For anything longer, such as joining entries or comparing numbers in text with t
 - **Refer by ID, not by name.** Names repeat (each class has its own Spellcasting), and an ID's prefix says which book it's from.
 - **An entry isn't always where you expect.** Fighting styles, invocations, maneuvers, conditions, and actions are entries of their own, usually found by tag. A class's features are separate entries that its `entry` grants refer to.
 - **The grants might be on another entry.** `mpmm:feature/fire-resistance` has only text: the resistance is on the subrace that grants it. Before reporting a gap, look at what refers to the entry, and at what it refers to.
-- **A `prose` grant marks a rule that the sheet only reminds the player of.** Look for those first when deciding what to automate.
 - **Be suspicious of no results.** Before saying that something isn't there, run the same query for something you know is.

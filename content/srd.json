@@ -4740,13 +4740,7 @@
    "text": "At 20th level, you can use your Wild Shape an unlimited number of times.\n\nAdditionally, you can ignore the verbal and somatic components of your druid spells, as well as any material components that lack a cost and aren’t consumed by a spell. You gain this benefit in both your normal shape and your beast shape from Wild Shape.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "You can use Wild Shape any number of times. Your druid spells don’t need verbal, somatic, or free material components."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/archery",
@@ -4792,13 +4786,7 @@
    "text": "Whenever you make an Intelligence (History) check related to magic items, alchemical objects, or technological devices, you can add twice your proficiency bonus, instead of any proficiency bonus you normally apply.",
    "details": {
     "kind": "racialTrait"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Add twice your proficiency bonus to History checks about magic items, alchemical objects, and technological devices."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/ascendant-step",
@@ -5727,13 +5715,7 @@
    "text": "Beginning at 18th level, you can cast many of your druid spells in any shape you assume using Wild Shape. You can perform the somatic and verbal components of a druid spell while in a beast shape, but you aren’t able to provide material components.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "You can cast druid spells in a beast shape, if they don’t need material components."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/beguiling-influence",
@@ -5802,13 +5784,7 @@
    "text": "Beginning at 6th level, the healing spells you cast on others heal you as well. When you cast a spell of 1st level or higher that restores hit points to a creature other than you, you regain hit points equal to 2 + the spell’s level.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "When you heal another creature with a spell of 1st level or higher, you regain 2 + the spell’s level hit points."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/blindsense",
@@ -5816,13 +5792,7 @@
    "text": "Starting at 14th level, if you are able to hear, you are aware of the location of any hidden or [invisible](srd:rule/invisible) creature within 10 feet of you.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "If you can hear, you know where hidden and invisible creatures within 10 feet are."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/book-of-ancient-secrets",
@@ -5927,13 +5897,7 @@
    "text": "Beginning at 9th level, you can roll one additional weapon damage die when determining the extra damage for a critical hit with a melee attack.\n\nThis increases to two additional dice at 13th level and three additional dice at 17th level.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Critical hits with melee attacks roll one more weapon damage die (two from level 13, three from level 17)."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/cantrip",
@@ -6665,22 +6629,12 @@
        {
         "id": "escape-the-horde",
         "name": "Escape the Horde",
-        "grants": [
-         {
-          "type": "prose",
-          "text": "Opportunity attacks against you have disadvantage."
-         }
-        ]
+        "grants": []
        },
        {
         "id": "multiattack-defense",
         "name": "Multiattack Defense",
-        "grants": [
-         {
-          "type": "prose",
-          "text": "When a creature hits you, you have +4 AC against its other attacks this turn."
-         }
-        ]
+        "grants": []
        },
        {
         "id": "steel-will",
@@ -6743,13 +6697,7 @@
    "text": "Starting at 5th level, when an undead fails its saving throw against your Turn Undead feature, the creature is instantly destroyed if its challenge rating is at or below a certain threshold, as shown in the Destroy Undead table.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Undead that fail their save against Turn Undead are destroyed if their challenge rating is at most 1/2 (1 from level 8, 2 from level 11, 3 from level 14, 4 from level 17)."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/devils-sight",
@@ -6934,13 +6882,7 @@
    "text": "Also starting at 1st level, your healing spells are more effective. Whenever you use a spell of 1st level or higher to restore hit points to a creature, the creature regains additional hit points equal to 2 + the spell’s level.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Your healing spells of 1st level or higher restore 2 + the spell’s level more hit points."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/distant-spell",
@@ -6973,13 +6915,7 @@
    "text": "By 3rd level, the divine magic flowing through you makes you immune to disease.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "You’re immune to disease."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/divine-intervention",
@@ -7012,10 +6948,6 @@
       }
      ],
      "roll": "1d100"
-    },
-    {
-     "type": "prose",
-     "text": "Works if you roll your cleric level or lower on a d100, or always at level 20. If it works, you can’t use it again for 7 days."
     }
    ]
   },
@@ -7076,10 +7008,6 @@
        "perExtra": "1d8"
       }
      ]
-    },
-    {
-     "type": "prose",
-     "text": "When you hit with a melee weapon. Deals 1d8 more to undead and fiends."
     }
    ]
   },
@@ -7807,10 +7735,6 @@
        }
       ]
      }
-    },
-    {
-     "type": "prose",
-     "text": "Your proficiency bonus is doubled for Charisma checks with dragons, if it applies."
     }
    ]
   },
@@ -8467,10 +8391,6 @@
    },
    "grants": [
     {
-     "type": "prose",
-     "text": "When you cast a spell of your ancestry’s damage type, add your Charisma modifier to one damage roll."
-    },
-    {
      "type": "action",
      "id": "resist",
      "name": "Elemental Affinity: Resistance",
@@ -8514,13 +8434,7 @@
    "text": "Elves don’t need to sleep. Instead, they meditate deeply, remaining semiconscious, for 4 hours a day. (The Common word for such meditation is “trance.”) While meditating, you can dream after a fashion; such dreams are actually mental exercises that have become reflexive through years of practice. After resting in this way, you gain the same benefit that a human does from 8 hours of sleep.",
    "details": {
     "kind": "racialTrait"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "4 hours of meditation gives you the same benefit as 8 hours of sleep."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/elusive",
@@ -8528,13 +8442,7 @@
    "text": "Beginning at 18th level, you are so evasive that attackers rarely gain the upper hand against you. No attack roll has advantage against you while you aren’t [incapacitated](srd:rule/incapacitated).",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Attack rolls against you can’t have advantage unless you’re incapacitated."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/empowered-evocation",
@@ -8675,13 +8583,7 @@
    "text": "Beginning when you select this school at 2nd level, the gold and time you must spend to copy an evocation spell into your spellbook is halved.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Copying evocation spells into your spellbook takes half the gold and time."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/extended-spell",
@@ -8915,10 +8817,6 @@
      "type": "rollMode",
      "mode": "advantage",
      "on": "initiative"
-    },
-    {
-     "type": "prose",
-     "text": "If you’re surprised, you can act normally on your first turn if you rage first."
     }
    ]
   },
@@ -8928,13 +8826,7 @@
    "text": "At 18th level, you gain preternatural senses that help you fight creatures you can’t see. When you attack a creature you can’t see, your inability to see it doesn’t impose disadvantage on your attack rolls against it. You are also aware of the location of any [invisible](srd:rule/invisible) creature within 30 feet of you, provided that the creature isn’t hidden from you and you aren’t [blinded](srd:rule/blinded) or [deafened](srd:rule/deafened).",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Attacking creatures you can’t see doesn’t give you disadvantage. If you can see and hear, you know where invisible creatures within 30 feet are, unless they’re hidden from you."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/fiendish-resilience",
@@ -9751,10 +9643,6 @@
      "id": "attack",
      "name": "Frenzy: Attack",
      "activation": "bonusAction"
-    },
-    {
-     "type": "prose",
-     "text": "When your rage ends, you gain one level of exhaustion."
     }
    ]
   },
@@ -9815,12 +9703,6 @@
    "tags": [
     "fighter-fighting-style",
     "paladin-fighting-style"
-   ],
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Reroll each 1 or 2 on the damage dice of a melee weapon you hold in two hands, once."
-    }
    ]
   },
   {
@@ -9878,13 +9760,7 @@
    "text": "You can move through the space of any creature that is of a size larger than yours.",
    "details": {
     "kind": "racialTrait"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "You can move through the space of any creature larger than you."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/heightened-spell",
@@ -10146,10 +10022,6 @@
        "amount": "1"
       }
      ]
-    },
-    {
-     "type": "prose",
-     "text": "Reroll a saving throw you failed. You must use the new roll."
     }
    ],
    "scaling": [
@@ -10170,13 +10042,7 @@
    "text": "Beginning at 18th level, if your total for a Strength check is less than your Strength score, you can use that score in place of the total.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "If your total for a Strength check is less than your Strength score, use the score."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/infernal-legacy",
@@ -10294,13 +10160,7 @@
    "text": "Starting at 6th level, your unarmed strikes count as magical for the purpose of overcoming resistance and immunity to nonmagical attacks and damage.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Your unarmed strikes count as magical."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/land-bonus-cantrip",
@@ -10724,10 +10584,6 @@
    },
    "grants": [
     {
-     "type": "prose",
-     "text": "Nonmagical difficult terrain and plants don’t slow or hurt you."
-    },
-    {
      "type": "rollMode",
      "mode": "advantage",
      "on": "savingThrow.all",
@@ -10890,13 +10746,7 @@
    "text": "When you roll a 1 on the d20 for an attack roll, ability check, or saving throw, you can reroll the die and must use the new roll.",
    "details": {
     "kind": "racialTrait"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "When you roll a 1 on the d20 for an attack roll, ability check, or saving throw, reroll it."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/magical-secrets",
@@ -10980,10 +10830,6 @@
      "id": "strike",
      "name": "Martial Arts: Unarmed Strike",
      "activation": "bonusAction"
-    },
-    {
-     "type": "prose",
-     "text": "After attacking with an unarmed strike or monk weapon, you can make an unarmed strike as a bonus action. Not with armor or a shield."
     }
    ],
    "scaling": [
@@ -11497,13 +11343,7 @@
    "text": "At 7th level, your instinctive agility lets you dodge out of the way of certain area effects, such as a blue dragon’s lightning breath or a [fireball](srd:spell/fireball) spell. When you are subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw, and only half damage if you fail.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "When a Dexterity save would halve damage, you take none on a success and half on a failure."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/monk-extra-attack",
@@ -11819,10 +11659,6 @@
        }
       ]
      }
-    },
-    {
-     "type": "prose",
-     "text": "Your proficiency bonus is doubled for Intelligence and Wisdom checks about your favored terrain, if you’re proficient in the skill. After an hour of travel there, difficult terrain doesn’t slow your group, you can’t get lost, you stay alert, and you find twice the food."
     }
    ],
    "scaling": [
@@ -11880,13 +11716,7 @@
    "text": "You can attempt to hide even when you are obscured only by a creature that is at least one size larger than you.",
    "details": {
     "kind": "racialTrait"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "You can try to hide behind a creature at least one size larger than you."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/natures-sanctuary",
@@ -11923,10 +11753,6 @@
     {
      "type": "conditionImmunity",
      "condition": "poisoned"
-    },
-    {
-     "type": "prose",
-     "text": "Elementals and fey can’t charm or frighten you. You’re immune to disease."
     }
    ]
   },
@@ -12012,10 +11838,6 @@
      "id": "use",
      "name": "Overchannel",
      "activation": "free"
-    },
-    {
-     "type": "prose",
-     "text": "Deal maximum damage with a wizard spell of 5th level or lower. After the first time each long rest, take 2d12 necrotic damage per spell level, and 1d12 more per level each time after that."
     }
    ]
   },
@@ -12665,13 +12487,7 @@
    "text": "At 20th level, when you roll for initiative and have no ki points remaining, you regain 4 ki points.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "If you have no ki points when you roll initiative, you regain 4."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/persistent-rage",
@@ -12679,13 +12495,7 @@
    "text": "Beginning at 15th level, your rage is so fierce that it ends early only if you fall [unconscious](srd:rule/unconscious) or if you choose to end it.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Your rage only ends early if you fall unconscious or choose to end it."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/potent-cantrip",
@@ -12693,13 +12503,7 @@
    "text": "Starting at 6th level, your damaging cantrips affect even creatures that avoid the brunt of the effect. When a creature succeeds on a saving throw against your cantrip, the creature takes half the cantrip’s damage (if any) but suffers no additional effect from the cantrip.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Creatures that succeed on a save against your cantrip still take half its damage."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/primal-champion",
@@ -12866,10 +12670,6 @@
        "type": "necrotic"
       }
      ]
-    },
-    {
-     "type": "prose",
-     "text": "The vibrations last for your monk level in days, on one creature at a time. If it fails the save, it drops to 0 hit points instead of taking the damage."
     }
    ]
   },
@@ -13317,10 +13117,6 @@
      "mode": "advantage",
      "on": "savingThrow.all",
      "note": "against magical plants that impede movement"
-    },
-    {
-     "type": "prose",
-     "text": "Nonmagical difficult terrain and plants don’t slow or hurt you."
     }
    ]
   },
@@ -13443,10 +13239,6 @@
      "id": "rage",
      "name": "Relentless Rage",
      "activation": "free"
-    },
-    {
-     "type": "prose",
-     "text": "While raging, when you drop to 0 hit points but don’t die outright, a DC 10 Constitution save drops you to 1 instead. The DC goes up by 5 each time until you rest."
     }
    ]
   },
@@ -13479,10 +13271,6 @@
      "stat": "initiative",
      "operation": "add",
      "amount": "half(prof + 1)"
-    },
-    {
-     "type": "prose",
-     "text": "Add half your proficiency bonus (rounded up) to Strength, Dexterity, and Constitution checks that don’t already use it. Your running long jump covers more feet equal to your Strength modifier."
     }
    ]
   },
@@ -13874,13 +13662,7 @@
    "text": "Beginning at 7th level, you can nimbly dodge out of the way of certain area effects, such as a red dragon’s fiery breath or an [ice storm](srd:spell/ice-storm) spell. When you are subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw, and only half damage if you fail.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "When a Dexterity save would halve damage, you take none on a success and half on a failure."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/rogue-expertise",
@@ -13959,13 +13741,7 @@
    "text": "When you score a critical hit with a melee weapon attack, you can roll one of the weapon’s damage dice one additional time and add it to the extra damage of the critical hit.",
    "details": {
     "kind": "racialTrait"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Critical hits with melee weapons roll one more of the weapon’s damage dice."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/sculpt-spells",
@@ -13973,13 +13749,7 @@
    "text": "Beginning at 2nd level, you can create pockets of relative safety within the effects of your evocation spells. When you cast an evocation spell that affects other creatures that you can see, you can choose a number of them equal to 1 + the spell’s level. The chosen creatures automatically succeed on their saving throws against the spell, and they take no damage if they would normally take half damage on a successful save.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "When you cast an evocation spell, up to 1 + its level creatures you can see automatically succeed on their saves, and take no damage if they’d take half."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/sculptor-of-flesh",
@@ -14027,13 +13797,7 @@
    "text": "When you choose this archetype at 3rd level, you gain the ability to climb faster than normal; climbing no longer costs you extra movement.\n\nIn addition, when you make a running jump, the distance you cover increases by a number of feet equal to your Dexterity modifier.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Climbing costs no extra movement. Your running jump covers more feet equal to your Dexterity modifier."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/second-wind",
@@ -14774,13 +14538,7 @@
    "text": "Whenever you make an Intelligence (History) check related to the origin of stonework, you are considered proficient in the History skill and add double your proficiency bonus to the check, instead of your normal proficiency bonus.",
    "details": {
     "kind": "racialTrait"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Add twice your proficiency bonus to History checks about stonework."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/stroke-of-luck",
@@ -14941,13 +14699,7 @@
    "text": "At 20th level, when you roll initiative and have no uses of Bardic Inspiration left, you regain one use.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "If you have no Bardic Inspiration when you roll initiative, you regain one use."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/supreme-healing",
@@ -14955,13 +14707,7 @@
    "text": "Starting at 17th level, when you would normally roll one or more dice to restore hit points with a spell, you instead use the highest number possible for each die. For example, instead of restoring 2d6 hit points to a creature, you restore 12.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Your healing spells restore the highest number possible for each die."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/supreme-sneak",
@@ -14995,10 +14741,6 @@
      "healing": {
       "amount": "5 + mod(con)"
      }
-    },
-    {
-     "type": "prose",
-     "text": "At the start of each turn, if you have at least 1 hit point but no more than half."
     }
    ]
   },
@@ -15047,13 +14789,7 @@
    "text": "When you reach 17th level, you have become adept at laying ambushes and quickly escaping danger. You can take two turns during the first round of any combat. You take your first turn at your normal initiative and your second turn at your initiative minus 10. You can’t use this feature when you are [surprised](srd:rule/surprise).",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "You take two turns in the first round of combat, the second at your initiative minus 10. Not when you’re surprised."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/thieves-cant",
@@ -15127,13 +14863,7 @@
    "text": "Beginning at 11th level, you can enter a special meditation that surrounds you with an aura of peace. At the end of a long rest, you gain the effect of a [sanctuary](srd:spell/sanctuary) spell that lasts until the start of your next long rest (the spell can end early as normal). The saving throw DC for the spell equals 8 + your Wisdom modifier + your proficiency bonus.",
    "details": {
     "kind": "classFeature"
-   },
-   "grants": [
-    {
-     "type": "prose",
-     "text": "After a long rest, you have the effect of sanctuary until your next one."
-    }
-   ]
+   }
   },
   {
    "id": "srd:feature/twinned-spell",
@@ -15172,12 +14902,6 @@
     "fighter-fighting-style",
     "bard-fighting-style",
     "ranger-fighting-style"
-   ],
-   "grants": [
-    {
-     "type": "prose",
-     "text": "Add your ability modifier to the damage of your second attack with two weapons."
-    }
    ]
   },
   {
@@ -15197,11 +14921,6 @@
       "notWearingArmor",
       "notUsingShield"
      ]
-    },
-    {
-     "type": "prose",
-     "text": "You can move along vertical surfaces and across liquids on your turn without falling.",
-     "level": 9
     }
    ],
    "scaling": [
@@ -15687,10 +15406,6 @@
        "amount": "1"
       }
      ]
-    },
-    {
-     "type": "prose",
-     "text": "Alternate stat blocks are not yet supported."
     }
    ],
    "scaling": [
@@ -15714,13 +15429,7 @@
    "tags": [
     "eldritch-invocation"
    ],
-   "minimumLevel": 15,
-   "grants": [
-    {
-     "type": "prose",
-     "text": "You see the true form of shapechangers and creatures hidden by illusion or transmutation magic within 30 feet."
-    }
-   ]
+   "minimumLevel": 15
   },
   {
    "id": "srd:feature/wizard-ability-score-improvement",
@@ -32148,8 +31857,7 @@
     "kind": "gear",
     "weight": 1,
     "costInCopper": 1000
-   },
-   "grants": []
+   }
   },
   {
    "id": "srd:gear/longship",

@@ -92,17 +92,17 @@ export async function sheetPage(id) {
     ],
   ];
 
+  // The character's own adjustments aren't an entry.
+  const entryLink = (id, name) => (id === "character" ? name : h("button", { type: "button", class: "link", onclick: () => openEntry(id) }, name));
+
   const blocks = {
     abilities, skills, proficiencies, effects, attacks, actions, resources, spells, features, inventory, notes,
   };
 
   function header() {
-    const link = (reference) => reference && h("button", {
-      type: "button", class: "link", onclick: () => openEntry(reference.id),
-    }, reference.name);
     const parts = [
-      link(sheet.race), link(sheet.subrace), link(sheet.background),
-      ...sheet.classes.map((c) => [link(c), ` ${c.level}`]),
+      ...[sheet.race, sheet.subrace, sheet.background].map((x) => x && entryLink(x.id, x.name)),
+      ...sheet.classes.map((c) => [entryLink(c.id, c.name), ` ${c.level}`]),
     ].filter(Boolean);
     const open = sheet.choices.filter((x) => !x.isOptional && x.answer.length < x.count).length;
     return h("header", { class: "sheet-header" },
@@ -413,8 +413,8 @@ export async function sheetPage(id) {
   };
 
   const extraDamage = (extra) => h("div", { class: "row small" },
-    h("span", { class: "grow muted" }, [extra.name, extra.note].filter(Boolean).join(", ")),
-    damageButtons(extra.name, extra.damage, true));
+    h("span", { class: "grow muted" }, entryLink(extra.source.id, extra.source.name), extra.note && `, ${extra.note}`),
+    damageButtons(extra.source.name, extra.damage, true));
 
   function attacks() {
     return section("Attacks", "attacks",
@@ -426,7 +426,7 @@ export async function sheetPage(id) {
       return h("li", { class: "stacked" },
         h("div", { class: "row" },
           h("span", { class: "grow" },
-            attack.entry ? h("button", { type: "button", class: "link", onclick: () => openEntry(attack.entry) }, name) : name),
+            attack.entry ? entryLink(attack.entry, name) : name),
           value(attack.toHit, {
             label: `${name} to hit`, text: signed(attack.toHit.total),
             rollMode: attack.mode,
@@ -519,9 +519,7 @@ export async function sheetPage(id) {
   function effects() {
     return section("Effects", "effects", sheet.effects.length > 0 && h("ul", {}, sheet.effects.map((effect) =>
       h("li", { class: "row" },
-        h("span", { class: "grow" }, h("button", {
-          type: "button", class: "link", onclick: () => openEntry(effect.source.id),
-        }, effect.name), effect.source.name !== effect.name && h("span", { class: "muted small" }, ` ${effect.source.name}`)),
+        h("span", { class: "grow" }, entryLink(effect.source.id, effect.name), effect.source.name !== effect.name && h("span", { class: "muted small" }, ` ${effect.source.name}`)),
         effect.isApplied ? h("button", {
           type: "button", "data-key": `effect-${effect.id}`, "data-next": "add-effect", "aria-label": `End ${effect.name}`,
           onclick: () => change("effect", { effect: effect.id, isActive: false }),
@@ -588,7 +586,7 @@ export async function sheetPage(id) {
     ].filter(Boolean).join(" · ");
     return h("li", { class: "stacked" },
       h("div", { class: "row" },
-        h("span", { class: "grow" }, h("button", { type: "button", class: "link", onclick: () => openEntry(spell.id) }, spell.name)),
+        h("span", { class: "grow" }, entryLink(spell.id, spell.name)),
         picked && spell.castings.length > 1 && h("select", {
           "aria-label": `How to cast ${spell.name}`, "data-key": `casting-${spell.id}`,
           onchange: (event) => { pickedCastings.set(spell.id, event.target.value); render(); },
@@ -614,7 +612,7 @@ export async function sheetPage(id) {
         }, healingText(action.healing)))),
       picked?.actions.flatMap((action) => action.extraDamage).map((extra) => extraDamage(extra)),
       spell.notes.map((note) => h("div", { class: "small muted" },
-        h("button", { type: "button", class: "link", onclick: () => openEntry(note.source.id) }, note.source.name), `: ${note.text}`)),
+        entryLink(note.source.id, note.source.name), `: ${note.text}`)),
       h("div", { class: "muted small" }, facts), prose(spell.id));
   }
 
@@ -625,9 +623,7 @@ export async function sheetPage(id) {
     return sheet.actions.length > 0 && section("Actions", "actions", scrolling("Actions", h("ul", {}, sheet.actions.map((action) =>
       h("li", { class: "stacked" },
         h("div", { class: "row" },
-          h("span", { class: "grow" }, h("button", {
-            type: "button", class: "link", onclick: () => openEntry(action.source.id),
-          }, action.name)),
+          h("span", { class: "grow" }, entryLink(action.source.id, action.name)),
           action.toHit && value(action.toHit, {
             label: `${action.name} to hit`, text: signed(action.toHit.total),
             rollMode: action.mode,
@@ -668,6 +664,12 @@ export async function sheetPage(id) {
     ];
   }
 
+  // Says which class or race it's from, for two with the same name.
+  const sourceName = ({ id, name }, others) => {
+    const from = others.filter((x) => x.name === name).length > 1 && sheet.features.find((x) => x.id === id)?.source;
+    return from ? `${name} (${from})` : name;
+  };
+
   function resources() {
     const dice = sheet.classes.map((c) => h("li", { class: "row" },
       h("span", { class: "grow" }, `Hit Dice (d${c.hitDie})`), h("span", {}, `${c.level - c.hitDiceUsed} / ${c.level}`)));
@@ -678,12 +680,13 @@ export async function sheetPage(id) {
         const set = (used) => change("resource", { resource: resource.id, used });
         return h("li", { class: "stacked" },
           h("div", { class: "row" },
-            h("span", { class: "grow" }, resource.name),
+            h("span", { class: "grow" }, resource.sources.length > 1 ? resource.name : entryLink(resource.sources[0].id, resource.name)),
             counter(resource.name, resource.id, resource.used, resource.maximum, set)),
           h("div", { class: "muted small" }, [
             recovery(resource) && `Regain ${recovery(resource)}`,
-            resource.sources.length > 1 && `From ${resource.sources.map((x) => x.name).join(", ")}`,
           ].filter(Boolean).join(" · ")),
+          resource.sources.length > 1 && h("div", { class: "muted small" }, "From ",
+            resource.sources.map((x, index) => [index > 0 && ", ", entryLink(x.id, sourceName(x, resource.sources))])),
           resource.sources.filter((x) => !actionWithProse(x.id)).map((x) => prose(x.id)));
       }), dice));
   }
@@ -710,7 +713,7 @@ export async function sheetPage(id) {
     const isHere = !item.infusion?.isCarriedByOther;
     return h("li", { class: "row" },
       h("span", { class: "grow" },
-        h("button", { type: "button", class: "link", onclick: () => openEntry(item.entry) }, item.name),
+        entryLink(item.entry, item.name),
         item.quantity > 1 && ` × ${item.quantity}`, prose(item.entry)),
       h("button", { type: "button", class: "plain", "data-key": `manage-${item.id}`, "data-next": "infuse", ...manage }, "⋯"),
       isHere && item.requiresAttunement && h("label", { class: "attuned" }, h("input", {
@@ -801,7 +804,7 @@ export async function sheetPage(id) {
     showDialog(item.name, (close) => {
       const send = (name, body) => () => { close(); change(name, { item: item.id, ...body }); };
       return [
-        h("p", {}, "This has your infusion ", h("button", { type: "button", class: "link", onclick: () => openEntry(feature.id) }, feature.name), "."),
+        h("p", {}, "This has your infusion ", entryLink(feature.id, feature.name), "."),
         h("p", {}, isCarriedByOther ? "Someone else has it, so it does nothing for you. It still counts toward your limit."
           : "If someone else carries it, it does nothing for you, but still counts toward your limit."),
         h("p", {}, returns ? `If you end the infusion, you get your ordinary ${returns.name} back.` : "If you end the infusion, this leaves your inventory."),

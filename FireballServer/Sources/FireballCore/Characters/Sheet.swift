@@ -84,7 +84,7 @@ struct Sheet: Encodable, Sendable {
     }
 
     struct ExtraDamage: Encodable, Sendable {
-        let name: String
+        let source: Reference
         let damage: Damage
         let note: String?
     }

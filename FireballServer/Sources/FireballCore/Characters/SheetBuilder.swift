@@ -895,7 +895,7 @@ struct SheetBuilder {
                 continue
             }
             separate.append(Sheet.ExtraDamage(
-                name: owner.entry.name,
+                source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
                 damage: Sheet.Damage(
                     amount: amount,
                     type: damage.damageType ?? weapon?.damage.type ?? .bludgeoning,
@@ -1422,7 +1422,7 @@ struct SheetBuilder {
                 )
             } else {
                 separate.append(Sheet.ExtraDamage(
-                    name: owner.entry.name,
+                    source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
                     damage: Sheet.Damage(amount: amount, type: old.type, perExtra: nil),
                     note: note,
                 ))
