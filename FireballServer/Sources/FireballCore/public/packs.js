@@ -119,7 +119,7 @@ export async function packsPage() {
 
   function group(title, hint, packs, ...rest) {
     const optional = packs.filter((x) => x.kind !== "srd");
-    return h("section", { class: "panel", "aria-label": title }, h("h2", {}, title), h("p", { class: "muted small" }, hint),
+    return h("section", { class: "panel", "aria-label": title }, h("h2", {}, title), hint && h("p", { class: "muted small" }, hint),
       packs.length > 0 && h("ul", { class: "packs" }, packs.map((x) => row(x))),
       h("div", { class: "row" }, rest,
         optional.length > 1 && [[true, "Turn all on"], [false, "Turn all off"]].map(([isEnabled, label]) => h("button", {
@@ -138,7 +138,7 @@ export async function packsPage() {
         h("ul", {}, list.problems.map((x) => h("li", {}, `${x.source}: `, x.issues.slice(0, 5).map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; "))))),
       group("Homebrew", "What you make goes in one of these.", list.packs.filter((x) => x.kind === "homebrew"),
         h("button", { type: "button", "data-key": "new-pack", onclick: () => newPack(() => refresh()) }, "New pack…")),
-      group("Books", "Changes you make to these are kept separately, so they aren't in what you export. They're kept while a book is off, too.", list.packs.filter((x) => x.kind !== "homebrew")),
+      group("Books", undefined, list.packs.filter((x) => x.kind !== "homebrew")),
       h("p", { class: "muted small" }, "Files are in ", h("code", {}, list.directory)),
     ]);
   }
