@@ -88,7 +88,7 @@ export function spellcastingFeature({ id, slots, ability, style, tag, hasCantrip
     from: { type: "entries", kind: "spell", tags: [tag], maximumSpellLevel: "0" },
   };
   return {
-    id, name: "Spellcasting", text: "", details: { kind: "feature" }, tags: [], isFullyAutomated: true,
+    id, name: "Spellcasting", text: "", details: { kind: "classFeature" }, tags: [],
     grants: hasCantrips ? [cantrips, ...choices] : choices,
     scaling: [
       { id: "slot-level", name: "Highest spell level", values: progression.spellLevels },
@@ -111,7 +111,7 @@ export function askForSpellcasting({ kind, tags, newTag, current }, onDone) {
     const list = select("Spells come from", [
       ...tags.map((x) => [x, `The ${x.replace(/-spell$/, "").replace(/-/g, " ")} list`]), [newTag, "A new list of its own"],
     ], tags.includes("wizard-spell") ? "wizard-spell" : newTag);
-    const listHint = h("p", { class: "muted small", hidden: true }, "To put spells in it, edit each one, and under Who can learn it, use Other to add ", h("code", {}, newTag), ".");
+    const listHint = h("p", { class: "muted small", hidden: true }, "Tag spells with ", h("code", {}, newTag), " to put them in it.");
     list.element.addEventListener("change", () => { listHint.hidden = list.element.value !== newTag; });
     listHint.hidden = list.element.value !== newTag;
     const cantrips = h("input", { type: "checkbox", checked: true });
@@ -128,7 +128,6 @@ export function askForSpellcasting({ kind, tags, newTag, current }, onDone) {
     },
     [ability, slots, style, list].map((x) => x.field), listHint,
     h("p", {}, h("label", {}, cantrips, "Learns cantrips")), h("p", {}, h("label", {}, rituals, "Can cast its spells as rituals")),
-    h("p", { class: "muted small" }, "This adds a Spellcasting feature with the usual numbers, which you can change."),
     h("button", { type: "submit", class: "primary" }, "Add spellcasting"));
   });
 }

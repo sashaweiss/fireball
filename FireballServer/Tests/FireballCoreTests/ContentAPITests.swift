@@ -32,8 +32,7 @@ struct ContentAPITests {
             "id": id,
             "name": "Test",
             "text": "",
-            "isFullyAutomated": true,
-            "details": ["kind": "feature"],
+            "details": ["kind": "classFeature"],
             "grants": grants,
         ]
     }
@@ -72,8 +71,9 @@ struct ContentAPITests {
 
         let refused = try await send("DELETE", "entries/\(id)")
         #expect(refused.status == 400 && refused.body["error"] as? String == "Test still uses this")
-        // Only that one gave it, so it goes too.
-        #expect(try await send("DELETE", "entries/\(user["id"]!)").status == 200)
+        for unused in [user["id"]!, id] {
+            #expect(try await send("DELETE", "entries/\(unused)").status == 200)
+        }
         #expect(try await send("GET", "entries/\(id)").status == 404)
     }
 
@@ -271,39 +271,16 @@ struct ContentAPITests {
     }
 
     @Test
-    func deletesFeaturesWithWhatGivesThem() async throws {
-        let ids = (0..<4).map { _ in UUID().uuidString }
-        let pool: [String: Any] = [
-            "type": "resource",
-            "id": "pool",
-            "name": "Pool",
-            "maximum": "1",
-            "recovery": [Any](),
-        ]
-        func gives(_ id: String) -> [String: Any] { ["type": "entry", "entry": id] }
-        let use: [String: Any] = [
-            "type": "action",
-            "id": "use",
-            "name": "Use",
-            "activation": "action",
-            "costs": [["resource": "\(ids[0])#pool", "amount": "1"]],
-        ]
-        var feat = feature(id: ids[0], grants: [pool, gives(ids[1]), gives(ids[3])])
-        feat["details"] = ["kind": "feat"]
+    func keepsFeaturesWhenWhatGivesThemIsDeleted() async throws {
+        let ids = (0..<2).map { _ in UUID().uuidString }
         let saved = try await save(
-            feat,
-            feature(id: ids[1], grants: [use, gives(ids[2])]),
-            feature(id: ids[2], grants: []),
-            feature(id: ids[3], grants: []),
-            feature(grants: [gives(ids[3])]),
+            feature(id: ids[0], grants: [["type": "entry", "entry": ids[1]]]),
+            feature(id: ids[1], grants: []),
         )
         #expect(saved.status == 200, "\(saved.body)")
         #expect(try await send("DELETE", "entries/\(ids[1])").status == 400)
         #expect(try await send("DELETE", "entries/\(ids[0])").status == 200)
-        // Something else gives the last one.
-        for (id, status) in zip(ids, [404, 404, 404, 200]) {
-            #expect(try await send("GET", "entries/\(id)").status == status)
-        }
+        #expect(try await send("GET", "entries/\(ids[1])").status == 200)
     }
 
     @Test

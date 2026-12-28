@@ -6,7 +6,7 @@ import { Form } from "./form.js";
 import { newPack } from "./packs.js";
 import { Catalog, describe, find, kindName, pick } from "./picker.js";
 import { askForSpellcasting, improvement, improvementLevels, moveLevels, progressions, spellcastingFeature, subclassChoice, subclassLevel, usualSubclassLevels } from "./classes.js";
-import { assignIDs, blankEntry, copyOf, entryGrants, entryType, isSimilar, kinds, templates } from "./schema.js";
+import { assignIDs, blankEntry, copyOf, entryType, isSimilar, kinds, madeFrom, templates } from "./schema.js";
 
 const limit = 200;
 
@@ -50,7 +50,7 @@ export async function contentPage() {
   } }, h("option", { value: "" }, "New…"), templates.map((x) => h("optgroup", { label: x.label }, x.items.map((y) => h("option", { value: y.id }, y.name)))));
 
   return h("main", { class: "medium" },
-    h("div", { class: "row" }, h("h1", { class: "grow" }, "Content"), h("a", { class: "button", href: "/content/packs" }, "Packs"), create),
+    h("div", { class: "row" }, h("h1", { class: "grow" }, "Content"), h("a", { class: "button", href: "/content/tags" }, "Tags"), h("a", { class: "button", href: "/content/packs" }, "Packs"), create),
     problems.length > 0 && h("div", { class: "warnings", role: "alert" },
       h("strong", {}, "Some content couldn't be used"),
       h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, x.issues.map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; ")))),
@@ -60,21 +60,35 @@ export async function contentPage() {
     attributions.map((x) => h("p", { class: "muted small" }, `${x} Adapted for Fireball.`)));
 }
 
+// Every tag, each with what it's on.
+export async function tagsPage() {
+  document.title = "Tags · Fireball";
+  const catalog = await Catalog.load();
+  const show = (tag) => pick(tag, {
+    choices: catalog.entries.filter((x) => x.tags.includes(tag)).sort((a, b) => a.name.localeCompare(b.name))
+      .map((x) => ({ value: x.id, name: x.name, note: describe(x), about: x.id, spellLevel: x.spellLevel })),
+    isBrowsing: true,
+  });
+  const tags = catalog.choices({ source: "tags" });
+  return h("main", { class: "medium" },
+    h("div", { class: "row" }, h("h1", { class: "grow" }, "Tags"), h("a", { class: "button", href: "/content" }, "Content")),
+    h("section", { class: "panel", "aria-label": "Tags" }, h("ul", { class: "entries" }, tags.map((x) => h("li", { class: "row" },
+      h("button", { type: "button", class: "link", onclick: () => show(x.value) }, x.name))))));
+}
+
 const findTemplate = (id) => templates.flatMap((x) => x.items).find((x) => x.id === id);
 
 // Asks what to make something new from.
 function start(template, entries) {
-  const name = newName(template);
+  const name = template.name.toLowerCase();
   const similar = entries.filter((x) => isSimilar(x, template));
   pick(`New ${name}`, {
     first: { name: "Start from scratch", run: () => { location.href = `/content/new?make=${template.id}`; } },
-    hint: "Or start from a copy of one of these:",
+    hint: "Or start from:",
     choices: similar.map((x) => ({ value: x.id, name: x.name, note: x.note, about: x.id, spellLevel: x.spellLevel })),
     onPick: (x) => { location.href = copyPath(x.value); },
   });
 }
-
-const newName = (template) => template.name.toLowerCase().replace(/^new /, "");
 
 // MARK: Editing
 
@@ -82,9 +96,16 @@ export async function newPage(query) {
   const copied = query.get("copy");
   const template = findTemplate(query.get("make"));
   if (copied) {
-    const { entry } = await get(`entries/${copied}`);
+    const { entry, bases } = await get(`entries/${copied}`);
+    if (bases && !query.has("any")) {
+      const base = query.get("base");
+      if (!base) return basesPage(entry, bases);
+      const { entry: ordinary } = await get(`entries/${base}`);
+      return editor({ entry: madeFrom(entry, ordinary, uuid()), isNew: true });
+    }
     const copy = { ...copyOf(entry, uuid()), name: `${entry.name} (copy)` };
     const newClass = entry.details.kind === "subclass" && query.get("class");
+    if (entry.details.kind === "weapon") copy.details.baseWeapon ??= entry.name;
     const note = newClass ? await moveToClass(copy, newClass) : undefined;
     return editor({ entry: copy, isNew: true, note });
   }
@@ -93,6 +114,16 @@ export async function newPage(query) {
   if (template.kind === "class") entry.grants = [subclassChoice(3), ...improvementLevels.map((x) => improvement(x))];
   if (template.kind === "subclass" && query.get("class")) entry.details.class = query.get("class");
   return editor({ entry, isNew: true, template });
+}
+
+// Asks which kind of item to make a copy of something like Flame Tongue as.
+// Infusions need one that can be any of them.
+function basesPage(entry, bases) {
+  document.title = `${entry.name} · Fireball`;
+  const link = (name, rest) => h("li", {}, h("a", { href: `${copyPath(entry.id)}&${rest}` }, name));
+  return h("main", { class: "medium" }, h("h1", {}, `${entry.name}: which kind?`),
+    h("section", { class: "panel", "aria-label": "Kinds" }, h("ul", { class: "entries" },
+      bases.map((x) => link(x.name, `base=${encodeURIComponent(x.id)}`)), link("Any of these, for an infusion", "any"))));
 }
 
 // Makes a subclass one of another class's, and says what that changed.
@@ -142,76 +173,35 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
   const { kind } = entry.details;
   let saved = JSON.stringify(entry);
   const loaded = saved;
-  const title = `New ${template ? newName(template) : kindName(kind).toLowerCase()}`;
+  const title = `New ${template ? template.name.toLowerCase() : kindName(kind).toLowerCase()}`;
   document.title = `${entry.name || title} · Fireball`;
 
   const problems = h("div", { class: "issues" });
   const save = h("button", { type: "submit", class: "primary" }, "Save");
-  // Features to save along with it.
+  // Features to save along with it, which only setting up spellcasting makes.
   const { drafts } = catalog;
 
-  function featureEditor() {
-    const summary = (id) => catalog.entries.find((x) => x.id === id);
-    return {
-      forms: new Map(),
-      newID: () => uuid(),
-      unsaved: () => [entry, ...drafts.values()],
-      // Others, such as those in books or that something else gives too, are
-      // copied before they change.
-      isOwn: (id, parentID) => {
-        const feature = summary(id);
-        return drafts.has(id) || (feature?.isHomebrew && feature.packID === packID && feature.sources.every((x) => x.id === parentID));
-      },
-      load: async (id) => drafts.get(id) ?? (await get(`entries/${id}`)).entry,
-      create: () => {
-        const feature = blankEntry("feature", uuid());
-        drafts.set(feature.id, feature);
-        return feature.id;
-      },
-      setUpSpellcasting: () => {
-        const tags = catalog.choices({ source: "tags" }).map((x) => x.value).filter((x) => x.endsWith("-spell"));
-        const newTag = `${(entry.name || kind).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-spell`;
-        askForSpellcasting({ kind, tags: tags.filter((x) => x !== newTag), newTag, current: entry.details.spellcasting }, (answers) => {
-          // Setting it up again replaces what it made before.
-          const isOld = (x) => x.type === "entry" && catalog.name(x.entry) === "Spellcasting";
-          const old = entry.grants.find((x) => isOld(x))?.entry;
-          const feature = spellcastingFeature({ id: old && features.isOwn(old, entry.id) ? old : uuid(), ...answers });
-          if (old && old !== feature.id) feature.copiedFrom = [old];
-          entry.grants = entry.grants.filter((x) => !isOld(x));
-          drafts.set(feature.id, feature);
-          const { ability, slots, canCastRituals } = answers;
-          entry.details.spellcasting = { ability, slots, canCastRituals };
-          entry.grants.push({ type: "entry", entry: feature.id, ...(progressions[slots].start > 1 && { level: progressions[slots].start }) });
-          form.rebuild();
-        });
-      },
-    };
-  }
-
-  const features = featureEditor();
-
-  // Those that nothing else gives, including those inside others.
-  const ownFeatures = async () => {
-    const own = new Map();
-    const visit = async (parent) => {
-      for (const { entry: id } of entryGrants(parent)) {
-        if (own.has(id) || !catalog.isFeature(id) || !features.isOwn(id, parent.id)) continue;
-        own.set(id, await features.load(id));
-        await visit(own.get(id));
-      }
-    };
-    await visit(entry);
-    return [...own.values()];
-  };
-
-  // An entry's own features go with it to another pack.
-  const bringFeatures = async () => {
-    if (isNew || target.value === packID) return;
-    for (const feature of await ownFeatures()) drafts.set(feature.id, feature);
+  const setUpSpellcasting = () => {
+    const allTags = catalog.choices({ source: "tags" }).map((x) => x.value).filter((x) => x.endsWith("-spell"));
+    const newTag = `${(entry.name || kind).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-spell`;
+    askForSpellcasting({ kind, tags: allTags.filter((x) => x !== newTag), newTag, current: entry.details.spellcasting }, (answers) => {
+      // Setting it up again replaces what it made before.
+      const isOld = (x) => x.type === "entry" && catalog.name(x.entry) === "Spellcasting";
+      const old = entry.grants.find((x) => isOld(x))?.entry;
+      const feature = spellcastingFeature({ id: uuid(), ...answers });
+      if (old && !drafts.has(old)) feature.copiedFrom = [old];
+      drafts.clear();
+      drafts.set(feature.id, feature);
+      entry.grants = entry.grants.filter((x) => !isOld(x));
+      const { ability, slots, canCastRituals } = answers;
+      entry.details.spellcasting = { ability, slots, canCastRituals };
+      entry.grants.push({ type: "entry", entry: feature.id, ...(progressions[slots].start > 1 && { level: progressions[slots].start }) });
+      form.rebuild();
+    });
   };
 
   const form = new Form({
-    type: entryType(kind), value: entry, catalog, context: { kind }, features,
+    type: entryType(kind), value: entry, catalog, context: { kind }, setUpSpellcasting,
     onChange: ({ isTyping }) => { if (!isTyping) assignIDs(entry, { onlyNamed: true }); },
   });
   const target = await packPicker(packID);
@@ -241,48 +231,21 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
     await send();
   };
 
-  // Those that were removed again aren't worth saving.
-  const usedDrafts = () => {
-    const used = new Set();
-    const visit = (parent) => {
-      for (const { entry: id } of entryGrants(parent)) {
-        const draft = drafts.get(id);
-        if (!draft || used.has(draft)) continue;
-        used.add(draft);
-        visit(draft);
-      }
-    };
-    visit(entry);
-    return [...used];
-  };
-
-  // Each goes next to its field, in the entry's form or a feature's.
-  const showIssues = (issues, saved) => {
-    const place = (x) => x.path.match(/^entries\[(\d+)\]\.?(.*)$/);
-    const others = saved.slice(1).flatMap((feature, index) => {
-      const own = issues.filter((x) => Number(place(x)?.[1]) === index + 1).map((x) => ({ ...x, path: place(x)[2] }));
-      const unplaced = features.forms.get(feature.id)?.showIssues(own) ?? own;
-      return unplaced.map((x) => ({ ...x, path: [feature.name || "New feature", x.path].filter(Boolean).join(" ") }));
-    });
-    return [...form.showIssues(issues.filter((x) => !place(x))), ...others];
-  };
-
   const send = async () => {
     document.querySelector("dialog[open]")?.close();
     problems.replaceChildren();
-    for (const x of [form, ...features.forms.values()]) x.showIssues([]);
+    form.showIssues([]);
     save.disabled = true;
-    let saved = [entry];
     try {
-      await bringFeatures();
-      saved = [entry, ...usedDrafts()];
-      for (const x of saved) assignIDs(x);
-      await post("entries", { pack: target.value || undefined, entries: saved });
+      const isUsed = (x) => entry.grants.some((y) => y.entry === x.id);
+      const entries = [entry, ...[...drafts.values()].filter((x) => isUsed(x))];
+      for (const x of entries) assignIDs(x);
+      await post("entries", { pack: target.value || undefined, entries });
       if (target.value) localStorage.setItem("pack", target.value);
       leave(`/content/edit/${entry.id}?saved`);
     } catch (error) {
       save.disabled = false;
-      const unplaced = error instanceof ApiError && error.issues ? showIssues(error.issues, saved) : [{ path: "", message: error.message }];
+      const unplaced = error instanceof ApiError && error.issues ? form.showIssues(error.issues) : [{ path: "", message: error.message }];
       problems.replaceChildren(...unplaced.map((x) => h("p", { class: "issue", role: "alert" }, [x.path, x.message].filter(Boolean).join(": "))));
       toast("Not saved: see what's marked");
     }
@@ -299,14 +262,10 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
       }
     } }, action),
   ]);
-  const deleteEntry = async () => {
-    const names = (await ownFeatures().catch(() => [])).filter((x) => catalog.isEntry(x.id)).map((x) => x.name);
-    const others = names.length > 0 ? ` This also deletes what only it gives: ${names.join(", ")}.` : "";
-    confirm(`Delete ${entry.name}?`, `Characters that have it will lose it.${others} This can't be undone.`, "Delete", async () => {
-      await remove(`entries/${entry.id}`);
-      leave("/content");
-    });
-  };
+  const deleteEntry = () => confirm(`Delete ${entry.name}?`, "Characters that have it will lose it. This can't be undone.", "Delete", async () => {
+    await remove(`entries/${entry.id}`);
+    leave("/content");
+  });
 
   // From any class, with those of the class this is a copy of first.
   const copySubclass = () => {
@@ -315,7 +274,6 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
     const all = catalog.choices({ source: "entries", kinds: ["subclass"] }).map((x) => ({ ...x, note: summary(summary(x.value).subclassOf)?.name ?? x.note }));
     pick("Copy a subclass", {
       choices: [...all.filter((x) => isSimilarClass(x)), ...all.filter((x) => !isSimilarClass(x))],
-      hint: "The copy belongs to this class, with its features at this class's levels.",
       onPick: (x) => { location.href = `${copyPath(x.value)}&class=${encodeURIComponent(entry.id)}`; },
     });
   };
@@ -335,13 +293,12 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
 
   return h("main", { class: "medium" },
     h("h1", {}, isNew ? title : entry.name),
-    template?.hint && h("p", {}, template.hint),
     note && h("p", { class: "warnings" }, note),
     h("p", { class: "muted" }, h("label", { class: "row" }, `${kindName(kind)}, homebrew in`, target)),
     issues && h("p", { class: "warnings", role: "alert" }, "This isn't in use. ",
       issues.length ? "Fix what's marked below." : "Something else in its pack has a problem."),
     isNew && kind === "class" && entry.name && h("p", { class: "warnings" },
-      "Subclasses belong to one class, so this copy has none yet. Save it, then use “Copy a subclass…” at the bottom for those you want."),
+      "This copy has no subclasses yet. Save it, then copy those you want at the bottom."),
     h("form", { onsubmit: submit, novalidate: true },
       form.element, !isNew && kind === "class" && subclasses(), problems,
       h("div", { class: "row save-bar" }, save,
@@ -383,7 +340,7 @@ function formulaHelp() {
     ["spellMod, spellDC", "Their modifier and save DC for this entry's spells"],
     ["speed", "Their walking speed"],
     ["speed(fly)", "Another speed: fly, swim, climb, or burrow"],
-    ["scale(rage-damage)", "A number that grows with level. Choose “Grows with level” to make one"],
+    ["scale(rage-damage)", "A number that grows with level"],
     ["max(1, mod(cha))", "The highest of several"],
     ["half(level)", "Half, rounded down"],
   ];

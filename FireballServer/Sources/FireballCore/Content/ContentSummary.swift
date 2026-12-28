@@ -61,7 +61,7 @@ struct ContentSummary: Encodable {
                     pack: pack.name,
                     packID: pack.id,
                     isHomebrew: !content.bookIDs.contains(pack.id),
-                    sources: entry.details.kind == .feature ? (sources[entry.id] ?? [:])
+                    sources: entry.details.kind.isFeature ? (sources[entry.id] ?? [:])
                         .map { Sheet.Reference(id: $0.key, name: $0.value) }
                         .sorted { ($0.name, $0.id.string) < ($1.name, $1.id.string) } : [],
                     spellLevel: entry.details.spell?.level,
@@ -99,7 +99,7 @@ struct ContentSummary: Encodable {
             levels[subclass.characterClass, default: []].append(Set(entry.grants.compactMap {
                 guard
                     case .entry(let id) = $0.grant,
-                    case .feature = content.entries[id]?.details
+                    content.entries[id]?.details.kind.isFeature == true
                 else { return nil }
                 return $0.level
             }))

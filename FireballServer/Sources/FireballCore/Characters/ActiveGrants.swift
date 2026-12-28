@@ -29,8 +29,18 @@ struct ActiveEntry: Sendable {
     }
 }
 
+struct ActiveGrant: Sendable {
+    let grant: Grant
+    let owner: ActiveEntry
+    var conditions: [Condition] = []
+    /// When it applies, for the sheet to show.
+    var note: String?
+}
+
 struct ActiveEffect: Sendable {
-    let effect: Effect
+    let id: PartReference
+    let name: String
+    let outlastsRest: Bool
     let owner: ActiveEntry
     let isActive: Bool
     /// Whether it isn't the character's own.
@@ -64,7 +74,7 @@ struct ActiveGrants {
     private(set) var entries: [ActiveEntry] = []
     /// Grants the character's level allows, except entries and choices, which
     /// are followed instead.
-    private(set) var grants: [(grant: Grant, owner: ActiveEntry)] = []
+    private(set) var grants: [ActiveGrant] = []
     private(set) var effects: [ActiveEffect] = []
     private(set) var choices: [Sheet.Choice] = []
     /// Spells the character can cast as Rituals without preparing them.
@@ -151,7 +161,7 @@ struct ActiveGrants {
     /// Says which options the character has from somewhere else.
     private mutating func markRepeats() {
         var expertise: [String: [String]] = [:]
-        for (grant, owner) in grants {
+        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
             switch grant {
             case .proficiency(let proficiency):
                 sources[proficiency.string, default: []].append(owner.entry.name)
@@ -198,7 +208,14 @@ struct ActiveGrants {
             level: character.level,
             depth: 0,
         )
-        effects.append(ActiveEffect(effect: effect, owner: owner, isActive: true, isApplied: true))
+        effects.append(ActiveEffect(
+            id: id,
+            name: effect.name,
+            outlastsRest: effect.outlastsRest,
+            owner: owner,
+            isActive: true,
+            isApplied: true,
+        ))
         apply(grants: effect.grants, owner: owner.nested)
     }
 
@@ -216,7 +233,7 @@ struct ActiveGrants {
     }
 
     private func hasEffect(_ id: PartReference) -> Bool {
-        effects.contains { $0.owner.entry.id == id.entry && $0.effect.id == id.part }
+        effects.contains { $0.id == id }
     }
 
     private mutating func addMissing(id: EntryID) {
@@ -251,7 +268,10 @@ struct ActiveGrants {
         )
         for leveled in entry.grants {
             switch leveled.grant {
-            case .action(let action) where action.consumesItem: grants.append((leveled.grant, owner))
+            case .action(let action) where action.consumesItem:
+                grants.append(ActiveGrant(grant: leveled.grant, owner: owner))
+            case .prose:
+                grants.append(ActiveGrant(grant: leveled.grant, owner: owner))
             case .effect: apply(grants: [leveled], owner: owner)
             default: break
             }
@@ -333,25 +353,27 @@ struct ActiveGrants {
             switch item.grant {
             case .modifier, .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
                  .rollMode, .rollBonus, .rollMinimum, .hitDamage, .spellBonus, .unarmedStrike,
-                 .weaponAbility, .resource, .action:
-                grants.append((item.grant, owner))
+                 .weaponAbility, .resource, .action, .prose:
+                add(item, owner: owner)
             case .effect(let effect):
                 let id = PartReference(entry: owner.entry.id, part: effect.id)
                 guard !effect.isForOthers, !hasEffect(id) else { continue }
                 let isActive = character.activeEffects.contains(id)
                 effects.append(ActiveEffect(
-                    effect: effect,
+                    id: id,
+                    name: effect.name,
+                    outlastsRest: effect.outlastsRest,
                     owner: owner,
                     isActive: isActive,
                     isApplied: false,
                 ))
                 if isActive { apply(grants: effect.grants, owner: owner.nested) }
             case .spell(let spell):
-                grants.append((item.grant, owner))
+                add(item, owner: owner)
                 givenSpells.append((spell.spell, owner, false))
                 applyEffects(spell: spell.spell, owner: owner)
             case .infusion(let infusion):
-                grants.append((item.grant, owner))
+                add(item, owner: owner)
                 if !isInstalled(infusion), let id = infusion.items.first { addMissing(id: id) }
             case .entry(let id):
                 givenSpells.append((id, owner, true))
@@ -376,6 +398,43 @@ struct ActiveGrants {
                 }
             }
         }
+    }
+
+    private mutating func add(_ leveled: LeveledGrant, owner: ActiveEntry) {
+        var note = leveled.note
+        switch leveled.grant.noteUse {
+        case .toggled:
+            guard isOn(note: leveled.note, owner: owner) else { return }
+            note = nil
+        case .shown, nil: break
+        }
+        grants.append(ActiveGrant(
+            grant: leveled.grant,
+            owner: owner,
+            conditions: leveled.conditions,
+            note: note,
+        ))
+    }
+
+    /// Whether the player says that this is so. Grants in an entry with the
+    /// same note share an effect.
+    private mutating func isOn(note: String?, owner: ActiveEntry) -> Bool {
+        guard let note else { return true }
+        let words = note.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
+        let part = PartID(trusted: (["note"] + words).joined(separator: "-"))
+        let id = PartReference(entry: owner.entry.id, part: part)
+        let isActive = character.activeEffects.contains(id)
+        if !hasEffect(id) {
+            effects.append(ActiveEffect(
+                id: id,
+                name: note.prefix(1).uppercased() + note.dropFirst(),
+                outlastsRest: true,
+                owner: owner,
+                isActive: isActive,
+                isApplied: false,
+            ))
+        }
+        return isActive
     }
 
     private func isInstalled(_ infusion: Infusion) -> Bool {
@@ -407,7 +466,7 @@ struct ActiveGrants {
         guard let entry = content.entries[spell], !visited.contains(spell.string) else { return }
         let effects = entry.grants.filter {
             switch $0.grant {
-            case .effect: true
+            case .effect, .prose: true
             default: false
             }
         }
@@ -491,6 +550,10 @@ struct ActiveGrants {
             maximumEach = 1
         }
         choiceSources[key] = choice.from
+        let tags: [String] = switch choice.from {
+        case .entries(let filter): filter.tags
+        default: []
+        }
         let saved = character.answers[key] ?? []
         let missingPicks = missingPicks(saved: saved, source: choice.from)
         for id in missingPicks { addMissing(id: id) }
@@ -548,6 +611,7 @@ struct ActiveGrants {
             options: options,
             affectsAbilityScores: choice.from.affectsAbilityScores,
             increase: nil,
+            tags: tags,
         ))
         let missingValues = Set(missingPicks.map { $0.string })
         apply(
@@ -583,7 +647,7 @@ struct ActiveGrants {
                 }
                 if let costs = filter.castingCosts {
                     let spell = SpellGrant(id: choice.id, spell: id, costs: costs)
-                    grants.append((.spell(spell), owner))
+                    grants.append(ActiveGrant(grant: .spell(spell), owner: owner))
                 }
                 follow(
                     id: id,
@@ -599,10 +663,10 @@ struct ActiveGrants {
                 break // Applied by the caller.
             case .expertise:
                 guard let proficiency = try? Proficiency(string: value) else { continue }
-                grants.append((.expertise(proficiency), owner))
+                grants.append(ActiveGrant(grant: .expertise(proficiency), owner: owner))
             case .proficiencies:
                 guard let proficiency = try? Proficiency(string: value) else { continue }
-                grants.append((.proficiency(proficiency), owner))
+                grants.append(ActiveGrant(grant: .proficiency(proficiency), owner: owner))
             case .abilityScores(let scores):
                 guard let ability = Ability(rawValue: value) else { continue }
                 abilityIncreases.append((ability, owner.entry.name, scores.maximumScore))

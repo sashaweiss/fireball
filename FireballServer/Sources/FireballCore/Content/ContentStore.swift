@@ -222,50 +222,24 @@ actor ContentStore {
             && file.lastPathComponent.lowercased() == "homebrew.json"
     }
 
-    /// Deletes a homebrew entry that no other entry uses, and the homebrew
-    /// features that only it gives.
+    /// Deletes a homebrew entry that no other entry uses.
     func delete(id: EntryID) throws {
         let loaded = load()
-        guard let (_, existing) = loaded.pack(entry: id) else {
-            throw ContentError("no such entry")
-        }
+        guard loaded.pack(entry: id) != nil else { throw ContentError("no such entry") }
         let all = Array(loaded.content.entries.values) + Array(loaded.content.turnedOff.values)
-        let written = try all.map { entry in
+        let users = try all.filter { entry in
             // Copies work without it.
             var copy = entry
             copy.copiedFrom = []
-            return (entry, String(decoding: try StrictJSON.write(copy), as: UTF8.self))
+            let written = String(decoding: try StrictJSON.write(copy), as: UTF8.self)
+            return entry.id != id && written.contains(id.string)
         }
-        func users(_ id: EntryID, besides ids: Set<EntryID>) -> [Entry] {
-            written.filter { !ids.contains($0.0.id) && $0.1.contains(id.string) }.map { $0.0 }
-        }
-        // Features can use what's in the entry that gives them, so they go
-        // together.
-        var ids: Set<EntryID> = [id]
-        var pending = existing.entries.filter { $0.id == id }
-        while let entry = pending.popLast() {
-            for grant in entry.allGrants {
-                guard
-                    case .entry(let given) = grant,
-                    !ids.contains(given),
-                    let feature = loaded.pack(entry: given)?.pack.entries.first(where: { $0.id == given }),
-                    case .feature = feature.details
-                else { continue }
-                ids.insert(given)
-                pending.append(feature)
-            }
-        }
-        // Keeps those that something else uses, and in turn what they use.
-        while let kept = ids.first(where: { $0 != id && !users($0, besides: ids).isEmpty }) {
-            ids.remove(kept)
-        }
-        let users = users(id, besides: ids)
         guard users.isEmpty else {
             let names = users.map { $0.name }.sorted().formatted(.list(type: .and))
             throw ContentError("\(names) still \(users.count == 1 ? "uses" : "use") this")
         }
         var packs = loaded.packs
-        for index in packs.indices { packs[index].pack.entries.removeAll { ids.contains($0.id) } }
+        for index in packs.indices { packs[index].pack.entries.removeAll { $0.id == id } }
         try check(packs: packs.map { $0.pack }, loaded: loaded)
         for (index, (file, pack)) in packs.enumerated()
             where pack.entries.count != loaded.packs[index].pack.entries.count

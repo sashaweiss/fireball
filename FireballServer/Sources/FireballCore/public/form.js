@@ -5,19 +5,19 @@ import { openEntry } from "./entry.js";
 import { renderMarkdown } from "./markdown.js";
 import { pick } from "./picker.js";
 import { improvement, usualSubclassLevels } from "./classes.js";
-import { anyScale, assignIDs, blank, blankCase, blankGrant, copyOf, entryGrants, entryType, isUsed, levelKinds, partsOf, scaleIDs, title, usesClassLevels, wholeEffect } from "./schema.js";
+import { anyScale, blank, blankCase, blankGrant, canBeLimited, conditions, hasLevels, isUsed, partsOf, scaleIDs, title, usesClassLevels } from "./schema.js";
 
 let lastID = 0;
+const menuOptions = (menu) => {
+  const all = menu.flatMap((x) => x.items);
+  return menu.map((x) => h("optgroup", { label: x.label }, x.items.map((y) => h("option", { value: all.indexOf(y) }, y.label))));
+};
 const scaleOf = (id) => new RegExp(`scale\\(\\s*${id}\\s*\\)`, "g");
 
 export class Form {
   // `context.kind` is the kind of entry. `onChange` is called after each change.
-  // `features` makes and changes features that are saved along with the entry.
-  // `context.isInside` is for a feature in another entry's form, and
-  // `isCopying` is for one that becomes a copy once it changes.
-  constructor({ type, value, catalog, context, onChange, features, isCopying = false }) {
-    Object.assign(this, { type, value, catalog, onChange, features, isCopying });
-    this.featureCards = new WeakMap();
+  constructor({ type, value, catalog, context, onChange, setUpSpellcasting }) {
+    Object.assign(this, { type, value, catalog, onChange, setUpSpellcasting });
     this.context = { ...context, entry: value };
     // List items stay open when the list is drawn again.
     this.opened = new WeakSet();
@@ -41,10 +41,8 @@ export class Form {
   // Shows issues from the server next to their fields. Returns those that
   // don't belong to any.
   showIssues(issues) {
-    for (const element of this.element.querySelectorAll(".issue")) {
-      if (element.closest(".form") === this.element) element.remove();
-    }
-    const fields = [...this.element.querySelectorAll("[data-path]")].filter((x) => x.dataset.path && x.closest(".form") === this.element);
+    for (const element of this.element.querySelectorAll(".issue")) element.remove();
+    const fields = [...this.element.querySelectorAll("[data-path]")].filter((x) => x.dataset.path);
     const unplaced = [];
     let first;
     for (const issue of issues) {
@@ -116,8 +114,9 @@ export class Form {
     }
     if (type.is === "spellcastingSetup") {
       return h("div", { class: "field wide" }, h("div", { class: "row label" }, h("strong", {}, "Spellcasting")),
-        h("button", { type: "button", onclick: () => this.features.setUpSpellcasting() }, parent.spellcasting ? "Set up again…" : "Set up spellcasting…"));
+        h("button", { type: "button", onclick: () => this.setUpSpellcasting() }, parent.spellcasting ? "Set up again…" : "Set up spellcasting…"));
     }
+    if (type.is === "when") return this.when(parent, path.slice(0, -".when".length));
     const id = `field-${++lastID}`;
     const set = (value) => {
       if (value === undefined) delete parent[key];
@@ -134,7 +133,7 @@ export class Form {
           ...attributes, type: "checkbox", checked: parent[key], onchange: (event) => set(event.target.checked),
         }), label), hintElement);
     }
-    const isGroup = ["object", "list", "benefits", "progression", "union", "levels", "checks", "picks"].includes(type.is);
+    const isGroup = ["object", "list", "progression", "union", "levels", "checks", "picks"].includes(type.is);
     if (optional && (type.is === "object" || type.is === "list")) {
       return this.toggle({ key, label, type }, parent, path, attributes, hintElement);
     }
@@ -147,7 +146,7 @@ export class Form {
       return h("fieldset", { class: "field wide", "data-path": path, "aria-describedby": attributes["aria-describedby"] },
         h("legend", {}, label), hintElement, this.group(type, parent, key, path, label));
     }
-    return h("div", { class: `field${type.is === "markdown" ? " wide" : ""}`, "data-path": path },
+    return h("div", { class: `field${type.is === "markdown" || field.isWide ? " wide" : ""}`, "data-path": path },
       h("label", { for: id }, label), this.control(type, parent[key], set, attributes, label, optional, parent), hintElement);
   }
 
@@ -171,12 +170,11 @@ export class Form {
     switch (type.is) {
       case "object": return h("div", { class: "nested" }, this.object(type, parent[key], path));
       case "list": return this.list(type, parent[key], path);
-      case "benefits": return this.benefits(type);
       case "progression": return this.progression(type, parent[key], path);
       case "union": return this.union(type, parent, key, path, label);
       case "levels": return this.levels(parent, key);
       case "checks": return this.checks(type, parent, key);
-      case "picks": return type.usual ? this.tags(type, parent, key, label) : this.picks(type, parent[key], label);
+      case "picks": return this.picks(type, parent[key], label);
       default: throw new Error(`not a group: ${type.is}`);
     }
   }
@@ -263,7 +261,6 @@ export class Form {
           else delete number.usesCharacterLevel;
         },
       }, h("option", { value: "" }, "Levels in the class"), h("option", { value: "character", selected: number.usesCharacterLevel }, "The character's levels")),
-      isUsed(this.value, number.id, 2) && h("p", { class: "muted small" }, "This is used elsewhere here too, and changes there as well."),
       h("div", { class: "row small" },
         h("button", { type: "button", onclick: () => swap(number.id, Object.values(number.values)[0] ?? "") }, "Same at every level"),
         h("button", { type: "button", onclick: () => search((x) => { if (x.value !== number.id) swap(number.id, `scale(${x.value})`); }) }, "Use another number…")));
@@ -285,7 +282,7 @@ export class Form {
   }
 
   markdown(value, set, attributes) {
-    const input = h("textarea", { ...attributes, rows: this.context.isInside ? 4 : 8, value: value ?? "", oninput: () => set(input.value) });
+    const input = h("textarea", { ...attributes, rows: 8, value: value ?? "", oninput: () => set(input.value) });
     const preview = h("div", { class: "preview", hidden: true });
     const link = h("button", { type: "button", onclick: () => this.search("Link to", { source: "entries", kinds: this.allKinds() }, (choice) => {
       const name = input.value.slice(input.selectionStart, input.selectionEnd) || choice.name;
@@ -302,7 +299,7 @@ export class Form {
       toggle.setAttribute("aria-pressed", String(!isShown));
     } }, "Preview");
     return h("div", {}, input, preview, h("div", { class: "row" }, link, toggle,
-      h("span", { class: "muted small" }, "Supports **bold**, *italics*, - lists, ### headings, and | tables |")));
+      h("span", { class: "muted small" }, "**bold**, *italics*, - lists, ### headings, | tables |")));
   }
 
   checks(type, parent, key) {
@@ -317,23 +314,54 @@ export class Form {
     }), name)));
   }
 
-  // Checkboxes for the usual tags, and a way to add others.
-  tags(type, parent, key, label) {
-    const element = h("div", { class: "list" });
-    const known = this.catalog.choices(type.from).map((x) => x.value);
+  // What limits a benefit: levels, what the sheet can check, and anything else
+  // in the player's words. `common` in the schema puts it on every one.
+  when(value, path) {
+    const element = h("div", { class: "when" });
+    const isByClass = usesClassLevels(this.context);
+    const change = (isRemoved) => {
+      render();
+      this.changed();
+      if (isRemoved) add().focus();
+      else element.querySelector(".limit:last-of-type input")?.focus();
+    };
+    const add = () => element.querySelector("select");
+    const limit = (key, label, input, remove) => h("div", { class: "row limit", "data-path": `${path}.${key}` }, label && h("span", {}, label), input,
+      h("button", { type: "button", "aria-label": `Remove: ${label || "your own words"}`, onclick: () => { remove(); change(true); } }, "✕"));
+    const level = (usesCharacterLevel) => () => {
+      value.level = 1;
+      if (usesCharacterLevel) value.usesCharacterLevel = true;
+    };
     const render = () => {
-      const usual = type.usual([...new Set([...known, ...parent[key]])]);
-      const others = this.picks(type, parent[key], label, {
-        usualTags: usual.length ? usual : undefined,
-        onReplace: () => {
-          render();
-          element.querySelector(":scope > .row > button:last-child").focus();
-        },
-      });
-      element.replaceChildren(...(usual.length ? [this.checks({ options: usual }, parent, key)] : []), others);
+      const current = value.conditions ?? [];
+      const limits = [
+        value.level !== undefined && limit("level", isByClass && !value.usesCharacterLevel ? "From class level" : "From level", h("input", {
+          type: "number", min: 1, max: 20, value: String(value.level), "aria-label": "Level", oninput: ({ target }) => { value.level = target.value ? Number(target.value) : undefined; },
+        }), () => { delete value.level; delete value.usesCharacterLevel; }),
+        ...current.map((x) => limit("conditions", conditions.find((y) => y.value === x).name, undefined, () => {
+          value.conditions = current.filter((y) => y !== x);
+          if (!value.conditions.length) delete value.conditions;
+        })),
+        value.note !== undefined && limit("note", "", h("input", {
+          type: "text", class: "grow", value: value.note, "aria-label": "When", placeholder: "while raging", autocomplete: "off", oninput: ({ target }) => { value.note = target.value; },
+        }), () => { delete value.note; }),
+      ].filter(Boolean);
+      const options = [
+        ...(hasLevels(this.context) && value.level === undefined ? [
+          { label: isByClass ? "From a class level…" : "From a level…", run: level(false) }, isByClass && { label: "From a character level…", run: level(true) },
+        ] : []),
+        ...(canBeLimited(value) ? [
+          ...conditions.filter((x) => !current.includes(x.value)).map((x) => ({ label: x.name, run: () => { value.conditions = [...current, x.value]; } })),
+          value.note === undefined && { label: "In your own words…", run: () => { value.note = ""; } },
+        ] : []),
+      ].filter(Boolean);
+      element.replaceChildren(...limits, options.length > 0 && h("select", { "aria-label": limits.length ? "Add another limit" : "When", onchange: ({ target }) => {
+        options[Number(target.value)].run();
+        change();
+      } }, h("option", { value: "" }, limits.length ? "And…" : "Always"), options.map((x, index) => h("option", { value: index }, x.label))) || "");
     };
     render();
-    return element;
+    return h("div", { class: "field wide" }, h("strong", {}, "When"), element);
   }
 
   // MARK: Picking
@@ -347,26 +375,15 @@ export class Form {
     return partsOf(this.value);
   }
 
-  // Those of the other entries in the form, which might not be saved yet.
-  unsavedParts(kind) {
-    return (this.features?.unsaved() ?? []).filter((x) => x !== this.value && x.id !== this.value.id)
-      .flatMap((entry) => partsOf(entry)[kind].map((x) => ({ value: `${entry.id}#${x.id}`, name: x.name, note: entry.name || "Around this one" })));
-  }
-
   name(from, value) {
-    const own = from.source === "parts" && (this.parts()[from.kind].find((x) => x.id === value) ?? this.unsavedParts(from.kind).find((x) => x.value === value));
+    const own = from.source === "parts" && this.parts()[from.kind].find((x) => x.id === value);
     return own ? own.name : this.catalog.name(value);
   }
 
   async search(title, from, onPick, rest = {}) {
     // There might be new entries, but the old ones will do.
     await this.catalog.refresh().catch(() => {});
-    const unsaved = from.source === "parts" ? this.unsavedParts(from.kind) : [];
-    const known = new Set(unsaved.map((x) => x.value));
-    const choices = this.catalog.choices(from, this.parts());
-    const own = choices.filter((x) => !x.value.includes("#"));
-    const all = from.source === "parts" ? [...own, ...unsaved, ...choices.filter((x) => x.value.includes("#") && !known.has(x.value))] : choices;
-    pick(title, { from, choices: all, onPick, ...rest });
+    pick(title, { from, choices: this.catalog.choices(from, this.parts()), onPick, ...rest });
   }
 
   pick(type, value, set, attributes, label, optional) {
@@ -391,19 +408,18 @@ export class Form {
     return h("div", { class: "row" }, button, clear);
   }
 
-  picks(type, values, label, { usualTags, onReplace } = {}) {
+  picks(type, values, label) {
     const element = h("div", { class: "row" });
     const replace = (choices) => {
       values.splice(0, values.length, ...choices.map((x) => x.value));
       render();
       this.changed();
-      if (onReplace) return onReplace();
       add.focus();
     };
     const add = h("button", {
-      type: "button", "aria-label": usualTags ? `Other: ${label}` : `Add to ${label}`, onclick: () => this.search(label, type.from, undefined, { picked: [...values], onPickMany: replace }),
-    }, usualTags ? "Other…" : "Add…");
-    const render = () => element.replaceChildren(...values.filter((x) => !usualTags?.some((y) => y.value === x)).map((value) => h("span", { class: "chip" }, this.name(type.from, value),
+      type: "button", "aria-label": `Add to ${label}`, onclick: () => this.search(label, type.from, undefined, { picked: [...values], onPickMany: replace }),
+    }, "Add…");
+    const render = () => element.replaceChildren(...values.map((value) => h("span", { class: "chip" }, this.name(type.from, value),
       h("button", { type: "button", class: "plain", "aria-label": `Remove ${this.name(type.from, value)}`, onclick: () => {
         values.splice(values.indexOf(value), 1);
         render();
@@ -459,26 +475,27 @@ export class Form {
       this.changed();
       items.lastElementChild.querySelector(".fields input, .fields select, .fields button, .fields textarea")?.focus();
     };
-    const extras = item.is === "union" && this.features && this.context.kind !== "spell"
-      ? [{ label: "Features", items: this.featureMenu((x, rest) => append(x, rest)) }] : [];
-    const menu = item.is === "union" ? [...extras, ...item.menu(this.context)] : [];
+    const menu = item.is === "union" ? item.menu(this.context) : [];
     const add = item.is === "union"
       ? h("select", { "aria-label": `Add a ${type.noun}`, onchange: () => {
         const choice = menu.flatMap((x) => x.items)[Number(add.value)];
         add.value = "";
-        if (!choice) return;
-        if (choice.run) return choice.run();
-        const value = blankGrant(choice);
-        if (!choice.group) return append(value);
-        // Goes straight to picking which ones.
-        this.search(choice.label, { source: "proficiencies" }, undefined, {
-          group: choice.group, onPickMany: (list) => list.forEach((x) => append({ ...value, proficiency: x.value }, { isOpen: false })),
-        });
-      } }, h("option", { value: "" }, `Add a ${type.noun}…`),
-      menu.map((x) => h("optgroup", { label: x.label }, x.items.map((y) => h("option", { value: menu.flatMap((z) => z.items).indexOf(y) }, y.label)))))
+        this.addGrant(choice, append);
+      } }, h("option", { value: "" }, `Add a ${type.noun}…`), menuOptions(menu))
       : h("button", { type: "button", onclick: () => append(blank(item)) }, `Add ${/^[aeiou]/.test(type.noun) ? "an" : "a"} ${type.noun}`);
     render();
     return h("div", { class: "list" }, items, add);
+  }
+
+  // Makes what was picked from the menu. Some go straight to picking which.
+  addGrant(choice, append) {
+    const value = blankGrant(choice);
+    const [from, make] = choice.group ? [{ source: "proficiencies" }, (x) => ({ ...value, proficiency: x.value })]
+      : choice.type === "entry" ? [{ source: "entries", kinds: [choice.kind] }, (x) => ({ ...value, entry: x.value })] : [];
+    if (!from) return append(value);
+    return this.search(choice.label.replace("…", ""), from, undefined, {
+      group: choice.group, onPickMany: (list) => list.forEach((x) => append(make(x), { isOpen: false })),
+    });
   }
 
   // Grants by level. A class can also have some that depend on whether it's the
@@ -501,36 +518,28 @@ export class Form {
 
     const adder = (label, start, { groups, extras = [] }) => {
       const items = [...extras, ...groups.flatMap((x) => x.items)];
-      const option = (x) => h("option", { value: items.indexOf(x) }, x.label);
       const select = h("select", { class: "adder", "aria-label": label, onchange: () => {
         const choice = items[Number(select.value)];
         select.value = "";
         if (choice.run) return choice.run();
-        const value = { ...blankGrant(choice), ...start };
-        if (!choice.group) return insert(value);
-        return this.search(choice.label, { source: "proficiencies" }, undefined, {
-          group: choice.group, onPickMany: (list) => list.forEach((x) => insert({ ...value, proficiency: x.value }, { isOpen: false })),
-        });
-      } }, h("option", { value: "" }, "Add…"), extras.length > 0 && h("optgroup", { label: "Features" }, extras.map(option)),
-      groups.map((x) => h("optgroup", { label: x.label }, x.items.map(option))));
+        return this.addGrant(choice, (x, rest) => insert({ ...x, ...start }, rest));
+      } }, h("option", { value: "" }, "Add…"), menuOptions([...(extras.length ? [{ label: "Usual", items: extras }] : []), ...groups]));
       return select;
     };
 
-    const menu = item.menu(this.context);
+    // Mostly features.
+    const menu = item.menu(this.context).sort((a, b) => b.label.startsWith("Features") - a.label.startsWith("Features"));
     const row = (label, hint, items, add) => h("div", { class: items.length ? "level" : "level bare" },
       h("div", { class: "level-name" }, label, hint && h("span", { class: "muted small" }, hint)),
-      h("div", { class: "level-items" }, items.map((x) => this.levelItem(item, x, `${path}[${values.indexOf(x)}]`, {
-        canMove: !x.classUse,
+      h("div", { class: "level-items" }, items.map((x) => this.item(item, x, `${path}[${values.indexOf(x)}]`, {
+        noun: "benefit", index: 0, count: 1, canMove: !x.classUse,
         redraw: () => { render(); this.changed(); },
         remove: () => { values.splice(values.indexOf(x), 1); render(); this.changed(); },
       })), add));
 
     const levelRow = (level) => {
       const start = level === suggested[0] && !isClass ? {} : level === 1 ? {} : { level };
-      const extras = [
-        ...this.featureMenu((x, rest) => insert({ ...x, ...start }, rest)),
-        isClass && { label: "Ability score improvement", run: () => insert(improvement(level)) },
-      ].filter(Boolean);
+      const extras = isClass ? [{ label: "Ability score improvement", run: () => insert(improvement(level), { isOpen: false }) }] : [];
       return row(`Level ${level}`, "", values.filter((x) => !x.classUse && levelOf(x) === level), adder(`Add at level ${level}`, start, { groups: menu, extras }));
     };
 
@@ -545,14 +554,14 @@ export class Form {
         render();
       } }, h("option", { value: "" }, "Use another level…"), others.map((x) => h("option", { value: x }, `Level ${x}`)));
       element.replaceChildren(...[
-        isClass && training("first", "As a first class", "Saving throws, armor, weapons, tools, and skills"),
-        isClass && training("additional", "When multiclassing", "What a character of another class gets instead"),
+        isClass && training("first", "As a first class", ""),
+        isClass && training("additional", "When multiclassing", ""),
         ...levels.map((x) => levelRow(x)), more,
       ].filter(Boolean));
     };
     // A card's own level field moves it.
     element.addEventListener("change", (event) => {
-      if (event.target.closest(".form") === this.element && /^grants\[\d+\]\.(level|classUse)$/.test(event.target.closest("[data-path]")?.dataset.path ?? "")) render();
+      if (/^grants\[\d+\]\.level$/.test(event.target.closest("[data-path]")?.dataset.path ?? "")) render();
     });
     render();
     return element;
@@ -564,14 +573,12 @@ export class Form {
     return parent?.subclassLevels?.length ? parent.subclassLevels : usualSubclassLevels;
   }
 
-  // Anything besides features can only move to another level or be removed, or
-  // opens for changes.
-  levelItem(type, value, path, { canMove, redraw, remove }) {
-    if (value.type !== "entry" || this.isFeature(value)) return this.item(type, value, path, { noun: "benefit", index: 0, count: 1, remove, redraw });
+  // A feature or spell can only be opened, moved to another level, or removed.
+  entryItem(value, path, { canMove, redraw, remove }) {
     const name = this.catalog.name(value.entry);
     return h("div", { class: "card row", "data-path": path },
-      h("span", { class: "grow" }, h("button", { type: "button", class: "link", onclick: () => openEntry(value.entry) }, name)),
-      canMove && this.levelPicker(value, name, redraw),
+      h("span", { class: "grow" }, this.catalog.isEntry(value.entry) ? h("button", { type: "button", class: "link", onclick: () => openEntry(value.entry) }, name) : name),
+      canMove && hasLevels(this.context) && this.levelPicker(value, name, redraw),
       h("button", { type: "button", "aria-label": `Remove ${name}`, onclick: remove }, "Remove"));
   }
 
@@ -586,141 +593,8 @@ export class Form {
     Array.from({ length: 20 }, (_, index) => h("option", { value: index + 1, selected: index + 1 === level }, `${isAlways ? "From level" : "Level"} ${index + 1}`)));
   }
 
-  // MARK: Features
-
-  isFeature(value) {
-    return value.type === "entry" && Boolean(this.features) && this.catalog.isFeature(value.entry);
-  }
-
-  // A feature that this entry gives, with its own form inside. The same card
-  // is used each time what's around it is drawn, so that it keeps its place.
-  featureCard(grant, path, buttons, redraw = () => {}) {
-    const known = this.featureCards.get(grant);
-    if (known) {
-      known.update(path, buttons, redraw);
-      return known;
-    }
-    const heading = h("strong", {});
-    const about = h("span", { class: "muted small" });
-    const body = h("div", { class: "feature-body" });
-    const footer = h("div", {});
-    const card = h("details", { class: "card feature" }, h("summary", {}, heading, " ", about), body, footer);
-    this.featureCards.set(grant, card);
-    let value;
-    card.update = (newPath, newButtons, newRedraw) => {
-      card.dataset.path = newPath;
-      footer.replaceChildren(newButtons);
-      redraw = newRedraw;
-    };
-    card.updateTitle = () => {
-      heading.textContent = value?.name || this.catalog.name(grant.entry) || "New feature";
-      const effect = value && wholeEffect(value);
-      about.textContent = [grant.level && !["class", "subclass"].includes(this.context.kind) && `from level ${grant.level}`, effect?.name].filter(Boolean).join(" · ");
-    };
-    const build = async () => {
-      const isOwn = this.features.isOwn(grant.entry, this.value.id);
-      value = await this.features.load(grant.entry);
-      const note = !isOwn && h("p", { class: "muted small" }, "Changing this makes a copy, only for here. The original stays as it is.");
-      let isKept = isOwn && this.catalog.drafts.has(grant.entry);
-      let before;
-      const keep = () => {
-        isKept = true;
-        if (!isOwn) {
-          const original = value.id;
-          const { id, copiedFrom } = copyOf(value, this.features.newID());
-          Object.assign(value, { id, copiedFrom });
-          for (const x of entryGrants(this.value)) if (x.entry === original) x.entry = id;
-          note.remove();
-        }
-        this.catalog.drafts.set(value.id, value);
-        this.features.forms.set(value.id, form);
-      };
-      const form = new Form({
-        type: entryType("feature"), value, catalog: this.catalog, features: this.features, isCopying: !isOwn,
-        context: { kind: "feature", isInside: true, isInCharacterLevels: !usesClassLevels(this.context) },
-        onChange: ({ isTyping }) => {
-          if (before === undefined) return;
-          if (!isTyping) assignIDs(value, { onlyNamed: true });
-          if (!isKept && JSON.stringify(value) !== before) {
-            keep();
-            this.changed({ isTyping });
-          } else card.updateTitle();
-        },
-      });
-      before = JSON.stringify(value);
-      if (isKept) this.features.forms.set(value.id, form);
-      const usesLevels = levelKinds.includes(this.context.kind);
-      body.replaceChildren(...[
-        note,
-        usesLevels && h("div", { class: "row" }, h("span", {}, "They get it"), this.levelPicker(grant, "this feature", () => {
-          redraw();
-          this.changed();
-        }), usesClassLevels(this.context) && h("label", { class: "small" }, h("input", {
-          type: "checkbox", checked: grant.usesCharacterLevel, onchange: ({ target }) => {
-            if (target.checked) grant.usesCharacterLevel = true;
-            else delete grant.usesCharacterLevel;
-          },
-        }), "That's the character's level")),
-        form.element,
-      ].filter(Boolean));
-      card.updateTitle();
-    };
-    let isBuilt = false;
-    const open = () => {
-      if (!card.open || isBuilt) return;
-      isBuilt = true;
-      build().catch((error) => {
-        isBuilt = false;
-        body.replaceChildren(h("p", { class: "issue" }, error.message));
-      });
-    };
-    card.addEventListener("toggle", open);
-    card.update(path, buttons, redraw);
-    card.updateTitle();
-    if (this.opened.has(grant)) {
-      card.open = true;
-      open();
-    }
-    return card;
-  }
-
-  // What to add besides single benefits.
-  featureMenu(insert) {
-    return [
-      { label: "New feature, with its own benefits", run: () => insert({ type: "entry", entry: this.features.create() }) },
-      { label: "Existing feature or feat…", run: () => this.search("Feature", { source: "entries", kinds: ["feature", "feat"] }, undefined, {
-        onPickMany: (list) => list.forEach((x) => insert({ type: "entry", entry: x.value }, { isOpen: false })),
-      }) },
-    ];
-  }
-
-  // All of an entry's benefits. If they only count some of the time, they're in
-  // one effect that the player turns on and off.
-  benefits(type) {
-    const element = h("div", {});
-    const render = () => {
-      const effect = wholeEffect(this.value);
-      const when = effect && h("input", {
-        type: "text", value: effect.name, placeholder: "While raging", "aria-label": "When", oninput: () => { effect.name = when.value; },
-      });
-      element.replaceChildren(...[
-        h("div", { class: "row counts" }, h("select", { "aria-label": "When these count", onchange: ({ target }) => {
-          this.value.grants = target.value
-            ? [{ type: "effect", id: "", name: "", grants: this.value.grants, isForOthers: false, outlastsRest: true }] : effect.grants;
-          render();
-          this.changed();
-          element.querySelector("input, select").focus();
-        } }, h("option", { value: "" }, "These always count"), h("option", { value: "sometimes", selected: Boolean(effect) }, "These only count sometimes")),
-        when && h("span", { class: "grow", "data-path": "grants[0]" }, when)),
-        effect && h("p", { class: "muted small" }, "Say when in a few words. The sheet shows it as a reminder, and the player turns it on and off there. While it's off, nothing below counts."),
-        effect ? this.list(type, effect.grants, "grants[0].grants") : this.list(type, this.value.grants, "grants"),
-      ].filter(Boolean));
-    };
-    render();
-    return element;
-  }
-
-  item(type, value, path, { noun, index, count, move, remove, redraw }) {
+  item(type, value, path, { noun, index, count, move, remove, canMove = true, redraw = () => this.changed() }) {
+    if (type.is === "union" && value.type === "entry") return this.entryItem(value, path, { canMove, redraw, remove });
     const fields = this.fields(
       () => (type.is === "union" ? [...type.cases[value[type.key]].fields, ...type.common] : type.fields), value, path,
     );
@@ -729,8 +603,7 @@ export class Form {
         h("button", { type: "button", disabled: index === 0, onclick: () => move(-1) }, "Move up"),
         h("button", { type: "button", disabled: index === count - 1, onclick: () => move(1) }, "Move down"),
       ],
-      h("button", { type: "button", onclick: remove }, `Remove this ${this.isFeature(value) ? "feature" : noun}`));
-    if (this.isFeature(value)) return this.featureCard(value, path, buttons, redraw);
+      h("button", { type: "button", onclick: remove }, `Remove this ${noun}`));
     const isNamed = type.is === "union" || type.fields.some((x) => x.key === "name");
     if (!isNamed) return h("div", { class: "card", "data-path": path }, fields, buttons);
 
@@ -745,10 +618,10 @@ export class Form {
     const isScaling = type.fields?.some((x) => x.type.is === "levels");
     const usage = isScaling && h("p", { class: "muted small" });
     if (usage) fields.after(usage);
-    const original = value.id && this.catalog.originalPart(value.id, [this.isCopying && this.value.id, ...(this.value.copiedFrom ?? [])]);
+    const original = value.id && this.catalog.originalPart(value.id, this.value.copiedFrom);
     if (original) {
       fields.before(h("p", { class: "muted small" },
-        `Any features that use the original ${original} will use this instead. If you remove this, those features will stop working.`));
+        `Features that use the original ${original} use this instead.`));
     }
     card.updateTitle = () => {
       heading.textContent = title(value, type, (x) => this.catalog.name(x), (x) => this.grown(x));

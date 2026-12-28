@@ -31,6 +31,10 @@ enum CharacterChange: Sendable {
         let healing: Int?
         /// How much to spend, for actions where that varies.
         let amount: Int?
+        /// The ID of the spell slot to spend, for actions that spend one.
+        let slot: String?
+        /// How many spell slots to get back, by ID.
+        let regained: [String: Int]?
     }
 
     struct Cast: Codable, Sendable {
@@ -550,6 +554,7 @@ enum CharacterChange: Sendable {
         guard action.isAvailable else {
             throw Rejection("not enough uses left for \(action.name)")
         }
+        var extra = 0
         for cost in action.costs {
             var amount = cost.amount
             if let maximum = cost.maximumAmount {
@@ -558,7 +563,27 @@ enum CharacterChange: Sendable {
                     throw Rejection("\(cost.name) has \(maximum) uses left")
                 }
             }
+            extra += amount - cost.amount
             character.resourcesUsed[cost.resource, default: 0] += amount
+        }
+        if !action.slots.isEmpty {
+            guard let slot = action.slots.first(where: { $0.id == change.slot && $0.isAvailable })
+            else { throw Rejection("pick a spell slot that you have left") }
+            spend(slot: slot.id, count: 1, character: &character)
+            extra += slot.extra
+        }
+        for gain in action.regains {
+            let amount = gain.amount + extra * gain.perExtra
+            let used = max(0, (character.resourcesUsed[gain.resource] ?? 0) - amount)
+            character.resourcesUsed[gain.resource] = used == 0 ? nil : used
+        }
+        if let gain = action.regainsSlots {
+            try regain(
+                slots: change.regained ?? [:],
+                gain: gain,
+                sheet: sheet,
+                character: &character,
+            )
         }
         if action.consumesItem {
             guard let index = character.inventory.firstIndex(where: {
@@ -591,14 +616,9 @@ enum CharacterChange: Sendable {
             throw Rejection("no such spell")
         }
         guard casting.isAvailable else { throw Rejection("no uses left for \(casting.name)") }
-        switch casting.id {
-        case "free", "ritual": break
-        case "pact": character.pactSlotsUsed += 1
-        case "slot-\(casting.level)": character.spellSlotsUsed[casting.level, default: 0] += 1
-        default:
-            for cost in casting.costs {
-                character.resourcesUsed[cost.resource, default: 0] += cost.amount
-            }
+        if let slot = casting.slot { spend(slot: slot, count: 1, character: &character) }
+        for cost in casting.costs {
+            character.resourcesUsed[cost.resource, default: 0] += cost.amount
         }
         try finish(
             actions: casting.actions,
@@ -606,6 +626,40 @@ enum CharacterChange: Sendable {
             character: &character,
             content: content,
         )
+    }
+
+    /// Uses slots with an ID from `Sheet.SpellSlots`, or gives them back.
+    private static func spend(slot id: String, count: Int, character: inout PlayerCharacter) {
+        if id == "pact" {
+            character.pactSlotsUsed += count
+        } else if let level = Int(id.dropFirst("slot-".count)) {
+            let used = (character.spellSlotsUsed[level] ?? 0) + count
+            character.spellSlotsUsed[level] = used == 0 ? nil : used
+        }
+    }
+
+    private static func regain(
+        slots counts: [String: Int],
+        gain: Sheet.Action.SlotGain,
+        sheet: Sheet,
+        character: inout PlayerCharacter,
+    ) throws {
+        var total = 0
+        for (id, count) in counts where count != 0 {
+            guard
+                let slots = sheet.spellSlots.first(where: { $0.id == id }),
+                slots.level <= gain.maximumLevel,
+                slots.isPact || !gain.isPactOnly,
+                (1...max(1, slots.used)).contains(count),
+                slots.used > 0
+            else { throw Rejection("you can't regain those spell slots") }
+            total += (gain.totalLevels == nil ? 1 : slots.level) * count
+            spend(slot: id, count: -count, character: &character)
+        }
+        guard total > 0 else { throw Rejection("pick a spell slot to regain") }
+        guard total <= gain.totalLevels ?? 1 else {
+            throw Rejection("that's more spell slots than this gives back")
+        }
     }
 
     /// Turns on the actions' effects, and heals the character.

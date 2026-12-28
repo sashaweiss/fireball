@@ -438,18 +438,48 @@ export async function sheetPage(id) {
     })));
   }
 
+  // Each step asks for something, if there's a choice.
   async function use(action) {
     const variable = action.costs.find((cost) => cost.maximumAmount !== null && cost.maximumAmount !== undefined);
+    if (action.slots.length) return askForSlot(action);
     if (variable && variable.maximumAmount > variable.amount) return askForAmount(action, variable);
-    return finishUse(action, undefined, action.healing?.amount);
+    return finishUse(action, {});
   }
 
-  async function finishUse(action, amount, healing) {
-    if (healing && /d/.test(healing)) {
-      askForHealing(action.name, healing, (result) => change("use", { action: action.id, amount, healing: result }));
-    } else if (await change("use", { action: action.id, amount, healing: healing && Number(healing) })) {
-      toast(`Used ${action.name}`);
-    }
+  // `extra` is how much more than the least it uses.
+  async function finishUse(action, body, { extra = 0, critical = false } = {}) {
+    if (action.regainsSlots && !body.regained) return askForRegained(action, (regained) => finishUse(action, { ...body, regained }, { extra, critical }));
+    const healing = action.healing && scale(action.healing, extra);
+    const send = (result) => change("use", { action: action.id, ...body, healing: result });
+    if (healing && /d/.test(healing)) return askForHealing(action.name, healing, send);
+    if (!await send(healing && Number(healing))) return undefined;
+    // The buttons only roll the least.
+    const damage = action.damage.filter((x) => x.perExtra);
+    if (!damage.length) return toast(`Used ${action.name}`);
+    return damage.forEach((x) => rollAmount([action.name, x.type && `(${x.type})`].filter(Boolean).join(" "), scale(x, extra), { critical }));
+  }
+
+  function askForSlot(action) {
+    const damage = (slot) => action.damage.map((x) => [scale(x, slot.extra), x.type].filter(Boolean).join(" ")).join(" + ");
+    showDialog(action.name, (close) => h("ul", {}, action.slots.map((slot) => {
+      const send = (rest) => () => { close(); finishUse(action, { slot: slot.id }, { extra: slot.extra, ...rest }); };
+      return h("li", { class: "row" }, h("span", { class: "grow" }, slot.name),
+        h("button", { type: "button", disabled: !slot.isAvailable, "aria-label": `Use ${slot.name}`, onclick: send() }, damage(slot) || "Use"),
+        action.damage.length > 0 && !action.save && h("button", { type: "button", disabled: !slot.isAvailable, "aria-label": `Use ${slot.name} on a critical hit`, onclick: send({ critical: true }) }, "Crit"));
+    })));
+  }
+
+  function askForRegained(action, onDone) {
+    const { maximumLevel, totalLevels, isPactOnly } = action.regainsSlots;
+    const slots = sheet.spellSlots.filter((x) => x.used > 0 && x.level <= maximumLevel && (x.isPact || !isPactOnly));
+    if (!slots.length) return toast("No spell slots to regain");
+    const regained = {};
+    return showDialog(action.name, (close) => h("form", { onsubmit: (event) => { event.preventDefault(); close(); onDone(regained); } },
+      h("p", {}, typeof totalLevels === "number" ? `Regain spell slots with up to ${totalLevels} levels in total:` : "Regain one spell slot:"),
+      slots.map((x) => h("label", { class: "field" }, `${x.name} (${x.used} used)`, h("input", {
+        type: "number", min: 0, max: x.used, value: 0, oninput: ({ target }) => { regained[x.id] = Number(target.value); },
+      }))),
+      h("button", { type: "submit", class: "primary" }, "Regain")));
   }
 
   function askForAmount(action, cost) {
@@ -462,13 +492,16 @@ export async function sheetPage(id) {
           event.preventDefault();
           const amount = Number(input.value);
           close();
-          finishUse(action, amount, action.healing && scale(action.healing, amount - cost.amount));
+          finishUse(action, { amount }, { extra: amount - cost.amount });
         },
       },
       h("label", { class: "field" }, `${cost.name} to spend (up to ${cost.maximumAmount}):`, input),
       h("button", { type: "submit", class: "primary" }, "Use"));
     });
   }
+
+  // Rules that come with an entry, for the player to remember.
+  const prose = (id) => sheet.prose[id]?.map((x) => h("p", { class: "prose small" }, x));
 
   // Adds an amount's extra for each use spent beyond the first.
   function scale({ amount, perExtra }, extra) {
@@ -574,7 +607,7 @@ export async function sheetPage(id) {
       picked?.actions.flatMap((action) => action.extraDamage).map((extra) => extraDamage(extra)),
       spell.notes.map((note) => h("div", { class: "small muted" },
         h("button", { type: "button", class: "link", onclick: () => openEntry(note.source.id) }, note.source.name), `: ${note.text}`)),
-      h("div", { class: "muted small" }, facts));
+      h("div", { class: "muted small" }, facts), prose(spell.id));
   }
 
   const saveText = (save) => `${save.ability.toUpperCase()} save DC ${save.dc}${save.isHalfOnSuccess ? ", half on success" : ""}`;
@@ -596,7 +629,7 @@ export async function sheetPage(id) {
           action.roll && h("button", {
             type: "button", class: "rollable", onclick: () => rollAmount(action.name, action.roll),
           }, action.roll),
-          (action.costs.length > 0 || action.healing || action.effect || action.consumesItem) && h("button", {
+          (action.costs.length > 0 || action.slots.length > 0 || action.regainsSlots || action.regains.length > 0 || action.healing || action.effect || action.consumesItem) && h("button", {
             type: "button", disabled: !action.isAvailable, "data-key": `use-${action.id}`,
             "aria-label": `Use ${action.name}`, onclick: () => use(action),
           }, "Use")),
@@ -605,8 +638,11 @@ export async function sheetPage(id) {
           action.save && saveText(action.save),
           action.healing && healingText(action.healing),
           ...action.costs.map((cost) => `Costs ${cost.amount}${cost.maximumAmount ? " or more" : ""} ${cost.name}${cost.isMissing ? ", which you don't have" : ""}`),
+          action.slots.length > 0 && "Costs a spell slot",
+          ...action.regains.map((x) => `Regain ${x.amount}${x.perExtra ? " or more" : ""} ${x.name}`),
+          action.regainsSlots && "Regain spell slots",
           action.consumesItem && "Uses it up",
-        ].filter(Boolean).join(" · ")))))));
+        ].filter(Boolean).join(" · ")), prose(action.source.id))))));
   }
 
   // What's left of something, with buttons to spend and regain it.
@@ -639,7 +675,8 @@ export async function sheetPage(id) {
           h("div", { class: "muted small" }, [
             recovery(resource) && `Regain ${recovery(resource)}`,
             resource.sources.length > 1 && `From ${resource.sources.map((x) => x.name).join(", ")}`,
-          ].filter(Boolean).join(" · ")));
+          ].filter(Boolean).join(" · ")),
+          resource.sources.filter((x) => !sheet.actions.some((y) => y.source.id === x.id)).map((x) => prose(x.id)));
       }), dice));
   }
 
@@ -666,7 +703,7 @@ export async function sheetPage(id) {
     return h("li", { class: "row" },
       h("span", { class: "grow" },
         h("button", { type: "button", class: "link", onclick: () => openEntry(item.entry) }, item.name),
-        item.quantity > 1 && ` × ${item.quantity}`),
+        item.quantity > 1 && ` × ${item.quantity}`, prose(item.entry)),
       h("button", { type: "button", class: "plain", "data-key": `manage-${item.id}`, "data-next": "infuse", ...manage }, "⋯"),
       isHere && item.requiresAttunement && h("label", { class: "attuned" }, h("input", {
         type: "checkbox", checked: item.isAttuned, "data-key": `attune-${item.id}`, "aria-label": `Attune ${item.name}`,
@@ -832,13 +869,12 @@ export async function sheetPage(id) {
     const picks = feature.children.length > 3 ? `${feature.children.length} picked` : feature.children.map((x) => x.name).join(", ");
     const note = [isNested ? item && "In use" : feature.source, picks].filter(Boolean).join(" · ");
     return h("details", { "data-key": feature.key },
-      h("summary", {}, feature.name, note && h("span", { class: "muted small" }, ` ${note}`)),
+      h("summary", {}, feature.name, note && h("span", { class: "muted small" }, ` ${note}`), prose(feature.id)),
       feature.children.length > 0 && h("div", { class: "nested" }, feature.children.map((x) => featureRow(x, true))),
       renderMarkdown(feature.text, openEntry),
       infusion && h("div", { class: "row" },
         h("p", { class: "muted small grow" }, item && `In use: ${item.name}`),
-        h("button", { type: "button", "data-key": `infuse-${feature.id}`, "aria-label": `Infuse an item with ${feature.name}`, onclick: () => infuse(infusion) }, "Infuse an item")),
-      !feature.isFullyAutomated && h("p", { class: "manual small" }, "Some of this isn't automated. Apply it yourself."));
+        h("button", { type: "button", "data-key": `infuse-${feature.id}`, "aria-label": `Infuse an item with ${feature.name}`, onclick: () => infuse(infusion) }, "Infuse an item")));
   }
 
   function notes() {

@@ -11,6 +11,13 @@ struct LeveledGrant: Codable, Equatable, Sendable {
     /// For a class's grants, whether it's the character's first class. Nil
     /// means either.
     var classUse: ClassUse?
+    /// All of these have to be true. Only for what `Grant.noteUse` isn't nil
+    /// for.
+    var conditions: [Condition]
+    /// When it applies, in the player's words, such as "against being
+    /// Frightened". Nil means always. `Grant.noteUse` says what the sheet does
+    /// with it.
+    var note: String?
     var grant: Grant
 
     enum ClassUse: String, Codable, Sendable {
@@ -22,6 +29,8 @@ struct LeveledGrant: Codable, Equatable, Sendable {
         case level
         case usesCharacterLevel
         case classUse
+        case conditions
+        case note
     }
 
     init(from decoder: Decoder) throws {
@@ -29,6 +38,8 @@ struct LeveledGrant: Codable, Equatable, Sendable {
         level = try container.decodeIfPresent(Int.self, forKey: .level)
         usesCharacterLevel = try container.decodeFlag(.usesCharacterLevel)
         classUse = try container.decodeIfPresent(ClassUse.self, forKey: .classUse)
+        conditions = try container.decodeList(.conditions)
+        note = try container.decodeIfPresent(String.self, forKey: .note)
         grant = try Grant(from: decoder)
     }
 
@@ -37,6 +48,8 @@ struct LeveledGrant: Codable, Equatable, Sendable {
         try container.encodeIfPresent(level, forKey: .level)
         if usesCharacterLevel { try container.encode(true, forKey: .usesCharacterLevel) }
         try container.encodeIfPresent(classUse, forKey: .classUse)
+        if !conditions.isEmpty { try container.encode(conditions, forKey: .conditions) }
+        try container.encodeIfPresent(note, forKey: .note)
         try grant.encode(to: encoder)
     }
 }
@@ -67,6 +80,9 @@ enum Grant: Codable, Equatable, Sendable {
     case infusion(Infusion)
     case entry(EntryID)
     case choice(Choice)
+    /// A rule for the player to remember, in a sentence. The sheet shows it with
+    /// whatever else the entry gives.
+    case prose(String)
 
     private enum Kind: String, Codable {
         case modifier
@@ -91,6 +107,7 @@ enum Grant: Codable, Equatable, Sendable {
         case infusion
         case entry
         case choice
+        case prose
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -99,6 +116,7 @@ enum Grant: Codable, Equatable, Sendable {
         case damageType
         case condition
         case entry
+        case text
     }
 
     init(from decoder: Decoder) throws {
@@ -166,6 +184,8 @@ enum Grant: Codable, Equatable, Sendable {
             self = .entry(try container.decode(EntryID.self, forKey: .entry))
         case .choice:
             self = .choice(try Choice(from: decoder))
+        case .prose:
+            self = .prose(try container.decode(String.self, forKey: .text))
         }
     }
 
@@ -238,6 +258,36 @@ enum Grant: Codable, Equatable, Sendable {
         case .choice(let choice):
             try container.encode(Kind.choice, forKey: .type)
             try choice.encode(to: encoder)
+        case .prose(let text):
+            try container.encode(Kind.prose, forKey: .type)
+            try container.encode(text, forKey: .text)
+        }
+    }
+}
+
+// MARK: -
+
+extension Grant {
+    /// What the sheet does with a note about when a grant applies, since only
+    /// the player can tell.
+    enum NoteUse {
+        /// Shows it with the roll, for the player to apply.
+        case shown
+        /// Makes it an effect that the player turns on and off, since the grant
+        /// changes numbers that are always there.
+        case toggled
+    }
+
+    /// Nil if the grant can't depend on anything but the level.
+    var noteUse: NoteUse? {
+        switch self {
+        case .rollMode, .rollBonus, .rollMinimum, .hitDamage, .spellBonus: .shown
+        case .modifier, .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
+             .unarmedStrike, .weaponAbility:
+            .toggled
+        case .abilityIncrease, .spellList, .resource, .action, .effect, .spell, .infusion, .entry,
+             .choice, .prose:
+            nil
         }
     }
 }
@@ -258,8 +308,6 @@ struct Modifier: Codable, Equatable, Sendable {
     var amount: Formula
     /// Adding stops at this total, such as 25 for an ability score.
     var maximum: Int?
-    /// All of these have to be true.
-    var conditions: [Condition]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -267,7 +315,6 @@ struct Modifier: Codable, Equatable, Sendable {
         operation = try container.decode(Operation.self, forKey: .operation)
         amount = try container.decode(Formula.self, forKey: .amount)
         maximum = try container.decodeIfPresent(Int.self, forKey: .maximum)
-        conditions = try container.decodeList(.conditions)
     }
 }
 
@@ -306,9 +353,6 @@ struct RollModeGrant: Codable, Equatable, Sendable {
     var mode: Mode
     /// For attack rolls, only those that use this ability.
     var ability: Ability?
-    /// When it applies, as in "against being Frightened". The sheet shows it,
-    /// but leaves applying it to the player. Nil means always.
-    var note: String?
 }
 
 /// Dice to add to a d20 roll, such as 1d4 from Bless. Fixed amounts are
@@ -316,8 +360,6 @@ struct RollModeGrant: Codable, Equatable, Sendable {
 struct RollBonus: Codable, Equatable, Sendable {
     var on: D20Test
     var amount: Formula
-    /// When it applies, as for `RollModeGrant`.
-    var note: String?
 }
 
 /// Counts a low d20 as a higher one, as Reliable Talent does.
@@ -326,15 +368,12 @@ struct RollMinimum: Codable, Equatable, Sendable {
     var minimum: Int
     /// Only for rolls that add the character's proficiency bonus.
     var needsProficiency: Bool
-    /// When it applies, as for `RollModeGrant`.
-    var note: String?
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         on = try container.decode(D20Test.self, forKey: .on)
         minimum = try container.decode(Int.self, forKey: .minimum)
         needsProficiency = try container.decodeFlag(.needsProficiency)
-        note = try container.decodeIfPresent(String.self, forKey: .note)
     }
 }
 
@@ -348,12 +387,12 @@ struct SpellBonus: Codable, Equatable, Sendable {
     var isCantripOnly: Bool
     /// Only for spells from the class that gives this.
     var isClassOnly: Bool
-    /// Added to each damage roll, or if there's a note, rolled separately.
+    /// Added to each damage roll, or if the grant has a note, rolled separately.
     var damage: Formula?
     /// Replaces the spell's own.
     var range: String?
-    /// When the damage applies, or what else the spell does.
-    var note: String?
+    /// What else the spells do, in a sentence.
+    var text: String?
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -364,7 +403,7 @@ struct SpellBonus: Codable, Equatable, Sendable {
         isClassOnly = try container.decodeFlag(.isClassOnly)
         damage = try container.decodeIfPresent(Formula.self, forKey: .damage)
         range = try container.decodeIfPresent(String.self, forKey: .range)
-        note = try container.decodeIfPresent(String.self, forKey: .note)
+        text = try container.decodeIfPresent(String.self, forKey: .text)
     }
 }
 
@@ -380,8 +419,6 @@ struct HitDamage: Codable, Equatable, Sendable {
     var ability: Ability?
     /// Whether it's for Unarmed Strikes too.
     var includesUnarmed: Bool
-    /// When it applies, if not always.
-    var note: String?
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -390,7 +427,6 @@ struct HitDamage: Codable, Equatable, Sendable {
         range = try container.decodeIfPresent(AttackRange.self, forKey: .range)
         ability = try container.decodeIfPresent(Ability.self, forKey: .ability)
         includesUnarmed = try container.decodeFlag(.includesUnarmed)
-        note = try container.decodeIfPresent(String.self, forKey: .note)
     }
 }
 
@@ -400,14 +436,11 @@ struct UnarmedStrike: Codable, Equatable, Sendable {
     var damage: Formula
     /// Can be used instead of Strength.
     var abilities: [Ability]
-    /// All of these have to be true.
-    var conditions: [Condition]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         damage = try container.decode(Formula.self, forKey: .damage)
         abilities = try container.decodeList(.abilities)
-        conditions = try container.decodeList(.conditions)
     }
 }
 
@@ -447,15 +480,12 @@ struct WeaponAbility: Codable, Equatable, Sendable {
     var abilities: [Ability]
     /// Can be rolled instead of the weapon's own damage.
     var damage: Formula?
-    /// All of these have to be true.
-    var conditions: [Condition]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         weapons = try container.decodeList(.weapons)
         abilities = try container.decodeList(.abilities)
         damage = try container.decodeIfPresent(Formula.self, forKey: .damage)
-        conditions = try container.decodeList(.conditions)
     }
 }
 
@@ -490,8 +520,9 @@ struct SpellGrant: Codable, Equatable, Sendable {
     /// Replaces the spell save DC, for items with their own.
     var dc: Formula?
     var attackBonus: Formula?
-    /// Free if empty.
     var costs: [Action.Cost]
+    /// Also spends a slot, and casts it at that level.
+    var spellSlot: SlotCost?
 
     init(id: PartID, spell: EntryID, costs: [Action.Cost]) {
         self.id = id
@@ -508,6 +539,24 @@ struct SpellGrant: Codable, Equatable, Sendable {
         dc = try container.decodeIfPresent(Formula.self, forKey: .dc)
         attackBonus = try container.decodeIfPresent(Formula.self, forKey: .attackBonus)
         costs = try container.decodeList(.costs)
+        spellSlot = try container.decodeIfPresent(SlotCost.self, forKey: .spellSlot)
+    }
+}
+
+/// A spell slot that the player picks to spend.
+struct SlotCost: Codable, Equatable, Sendable {
+    /// Each level above it counts as an extra use for `perExtra`.
+    var minimumLevel: Int
+    /// Levels above this don't add anything. Nil for no limit.
+    var maximumCounted: Int?
+    /// Only the slots from Pact Magic.
+    var isPactOnly: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        minimumLevel = try container.decodeIfPresent(Int.self, forKey: .minimumLevel) ?? 1
+        maximumCounted = try container.decodeIfPresent(Int.self, forKey: .maximumCounted)
+        isPactOnly = try container.decodeFlag(.isPactOnly)
     }
 }
 
@@ -607,8 +656,8 @@ struct Action: Codable, Equatable, Sendable {
         var amount: Formula
         /// Nil if it's one of several, as for Chromatic Orb.
         var type: DamageType?
-        /// Added for each spell slot level above the spell's own, or use spent
-        /// above the first.
+        /// Added for each spell slot level above the lowest it can use, or use
+        /// spent above the first.
         var perExtra: Formula?
     }
 
@@ -626,10 +675,35 @@ struct Action: Codable, Equatable, Sendable {
         }
     }
 
+    /// Uses of a resource to get back, up to its maximum.
+    struct Gain: Codable, Equatable, Sendable {
+        var resource: PartReference
+        var amount: Formula
+        /// As for `Damage`.
+        var perExtra: Formula?
+    }
+
+    /// Spell slots to get back, which the player picks.
+    struct SlotGain: Codable, Equatable, Sendable {
+        /// The highest level a slot can have.
+        var maximumLevel: Formula
+        /// What the slots' levels can add up to. Nil for one slot.
+        var totalLevels: Formula?
+        var isPactOnly: Bool
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            maximumLevel = try container.decode(Formula.self, forKey: .maximumLevel)
+            totalLevels = try container.decodeIfPresent(Formula.self, forKey: .totalLevels)
+            isPactOnly = try container.decodeFlag(.isPactOnly)
+        }
+    }
+
     let id: PartID
     var name: String
     var activation: Activation
     var costs: [Cost]
+    var spellSlot: SlotCost?
     var attack: Attack?
     var save: Save?
     var damage: [Damage]
@@ -640,6 +714,8 @@ struct Action: Codable, Equatable, Sendable {
     var effect: PartReference?
     /// Uses up one of the item. The character only has to carry it.
     var consumesItem: Bool
+    var regains: [Gain]
+    var regainsSlots: SlotGain?
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -654,6 +730,9 @@ struct Action: Codable, Equatable, Sendable {
         roll = try container.decodeIfPresent(Formula.self, forKey: .roll)
         effect = try container.decodeIfPresent(PartReference.self, forKey: .effect)
         consumesItem = try container.decodeFlag(.consumesItem)
+        spellSlot = try container.decodeIfPresent(SlotCost.self, forKey: .spellSlot)
+        regains = try container.decodeList(.regains)
+        regainsSlots = try container.decodeIfPresent(SlotGain.self, forKey: .regainsSlots)
     }
 }
 

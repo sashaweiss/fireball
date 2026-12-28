@@ -1,6 +1,6 @@
 import { buildPage } from "./build.js";
 import { charactersPage } from "./characters.js";
-import { contentPage, editPage, newPage } from "./content.js";
+import { contentPage, editPage, newPage, tagsPage } from "./content.js";
 import { h, watchPresses } from "./dom.js";
 import { packsPage } from "./packs.js";
 import { sheetPage } from "./sheet.js";
@@ -16,6 +16,7 @@ async function page() {
   if (section === "content") {
     if (id === "new") return newPage(new URLSearchParams(location.search));
     if (id === "packs") return packsPage();
+    if (id === "tags") return tagsPage();
     // IDs can contain slashes.
     if (id === "edit") return editPage(rest.join("/"));
     return contentPage();

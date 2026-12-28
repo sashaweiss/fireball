@@ -331,8 +331,8 @@ export async function buildPage(id) {
       return { value: x.value, name: x.name, from: x.alsoFrom, note: known && describe(known), about: known?.id, text: x.text, spellLevel: known?.spellLevel };
     }));
     const isSingle = item.count === 1;
-    const choose = () => pick(item.name, isSingle ? { choices, onPick: (x) => answer(() => [x.value]) } : {
-      choices, picked: item.answer, most: item.count, onPickMany: (list) => answer(() => list.map((x) => x.value)),
+    const choose = () => pick(item.name, isSingle ? { tags: item.tags, choices, onPick: (x) => answer(() => [x.value]) } : {
+      tags: item.tags, choices, picked: item.answer, most: item.count, onPickMany: (list) => answer(() => list.map((x) => x.value)),
     });
     return h("div", { class: "row" },
       item.answer.map((value) => {
@@ -468,7 +468,7 @@ export async function buildPage(id) {
       picks.map((x, position) => h("div", {}, h("button", {
         type: "button", class: "picker", "data-key": `${key} pick ${position}`,
         onclick: () => pick(x.name, {
-          choices: catalog.choices({ source: "entries", kinds: [x.from.kind], tags: x.from.tags }),
+          tags: x.from.tags, choices: catalog.choices({ source: "entries", kinds: [x.from.kind], tags: x.from.tags }),
           onPick: ({ value }) => { line.picks[position] = value; render(); },
         }),
       }, line.picks[position] ? catalog.name(line.picks[position]) : `Choose ${x.name}…`))),

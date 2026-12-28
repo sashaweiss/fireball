@@ -73,7 +73,7 @@ struct ContentStoreTests {
             let json = """
             {"schemaVersion": 1, "id": "\(id)", "name": "\(id)", "entries": [{
               "id": "\(id)/feat", "name": "Feat", "text": "", "details": {"kind": "feat"},
-              "grants": [{"type": "entry", "entry": "\(grants)"}], "isFullyAutomated": true}]}
+              "grants": [{"type": "entry", "entry": "\(grants)"}]}]}
             """
             return try StrictJSON.read(Pack.self, data: Data(json.utf8))
         }

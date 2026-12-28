@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { improvement, learningStyles, moveLevels, progressions, spellcastingFeature, subclassChoice } from "../FireballServer/Sources/FireballCore/public/classes.js";
-import { assignIDs, blankCase, blankEntry, copyOf, entryGrants, entryType, grant, isSimilar, isUsed, kinds, partsOf, scaleIDs, templates, title, wholeEffect } from "../FireballServer/Sources/FireballCore/public/schema.js";
+import { assignIDs, blankCase, blankEntry, copyOf, entryType, grant, isSimilar, isUsed, kinds, partsOf, madeFrom, scaleIDs, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
 const content = new URL("../content/", import.meta.url);
@@ -14,9 +14,10 @@ function problems(value, type, path) {
   const fieldProblems = (fields, extra = []) => Object.entries(value).flatMap(([key, child]) => {
     if (extra.includes(key)) return [];
     const field = fields.find((x) => x.key === key);
+    if (!field && fields.some((x) => x.type.is === "when" && x.type.fields.includes(key))) return [];
     return field ? problems(child, field.type, `${path}.${key}`) : [`${path}.${key} is unknown`];
-  }).concat(fields.filter((x) => !x.optional && x.type.is !== "flag" && !Array.isArray(value[x.key]) && value[x.key] === undefined
-    && !["list", "benefits", "progression", "picks", "checks"].includes(x.type.is)).map((x) => `${path}.${x.key} is missing`));
+  }).concat(fields.filter((x) => !x.optional && x.type.is !== "when" && x.type.is !== "flag" && !Array.isArray(value[x.key]) && value[x.key] === undefined
+    && !["list", "progression", "picks", "checks"].includes(x.type.is)).map((x) => `${path}.${x.key} is missing`));
   const check = (isValid) => (isValid ? [] : [`${path} is ${JSON.stringify(value)}`]);
   switch (type.is) {
     case "object": return fieldProblems(type.fields, ["kind"].filter(() => path.endsWith(".details")));
@@ -24,7 +25,7 @@ function problems(value, type, path) {
       const known = type.cases[value[type.key]];
       return known ? fieldProblems([...known.fields, ...type.common], [type.key]) : check(false);
     }
-    case "list": case "benefits": case "progression": return value.flatMap((x, index) => problems(x, type.of(), `${path}[${index}]`));
+    case "list": case "progression": return value.flatMap((x, index) => problems(x, type.of(), `${path}[${index}]`));
     case "select": return check(type.options.some((x) => x.value === value));
     case "checks": return check(value.every((x) => type.options.some((y) => y.value === x)));
     case "picks": return check(value.every((x) => typeof x === "string"));
@@ -58,10 +59,10 @@ test("extra damage is only offered where something can be extra", () => {
   const cost = { resource: "charges", amount: "1" };
   const entry = { grants: [{ type: "effect", grants: [{ type: "action", costs: [cost], damage: [damage] }] }] };
   assert.equal(perExtra.when({ kind: "spell", entry }, damage), true);
-  assert.equal(perExtra.when({ kind: "feature", entry }, damage), false);
+  assert.equal(perExtra.when({ kind: "classFeature", entry }, damage), false);
   cost.maximumAmount = "3";
-  assert.equal(perExtra.when({ kind: "feature", entry }, damage), true);
-  assert.equal(perExtra.when({ kind: "feature", entry }, { amount: "1d6" }), false);
+  assert.equal(perExtra.when({ kind: "classFeature", entry }, damage), true);
+  assert.equal(perExtra.when({ kind: "classFeature", entry }, { amount: "1d6" }), false);
 });
 
 test("new feats can be picked", () => assert.deepEqual(blankEntry("feat", "x").tags, ["general-feat"]));
@@ -72,7 +73,6 @@ test("every template fits its form", () => {
     const wrong = problems({ ...entry, name: "x", text: "x" }, entryType(template.kind), template.id).filter((x) => !x.endsWith("is missing"));
     assert.deepEqual(wrong, []);
   }
-  assert.equal(blankEntry("gear", "x", templates[0].items[0]).details.rarity, "uncommon");
 });
 
 test("what classes start with fits the forms", () => {
@@ -80,7 +80,7 @@ test("what classes start with fits the forms", () => {
   for (const slots of Object.keys(progressions)) {
     for (const style of Object.keys(learningStyles)) {
       const { id, ...feature } = spellcastingFeature({ id: "x", slots, style, ability: "wis", tag: "cleric-spell", hasCantrips: true });
-      assert.deepEqual(problems(feature, entryType("feature"), `${slots} ${style}`), []);
+      assert.deepEqual(problems(feature, entryType("classFeature"), `${slots} ${style}`), []);
       const used = JSON.stringify(feature.grants).match(/scale\([\w-]+\)/g).map((x) => x.slice(6, -1));
       assert.deepEqual(used.filter((x) => !feature.scaling.some((y) => y.id === x)), []);
     }
@@ -115,28 +115,38 @@ test("copies say what they're copied from, nearest first", () => {
 
 test("offers similar entries to start from", () => {
   const similar = (entry) => templates.flatMap((x) => x.items).filter((x) => isSimilar(entry, x)).map((x) => x.id);
-  assert.deepEqual(similar({ kind: "variant", itemKind: "weapon", isMagic: true }), ["magic-weapon"]);
-  assert.deepEqual(similar({ kind: "armor", itemKind: "armor", isMagic: false }), ["armor"]);
-  assert.deepEqual(similar({ kind: "gear", itemKind: "gear", isMagic: true }), ["wondrous"]);
-  assert.deepEqual(similar({ kind: "feat", isMagic: false }), ["feat"]);
+  assert.deepEqual(similar({ kind: "variant", itemKind: "weapon" }), ["weapon"]);
+  assert.deepEqual(similar({ kind: "armor", itemKind: "armor" }), ["armor"]);
+  assert.deepEqual(similar({ kind: "feat" }), ["feat"]);
+});
+
+test("makes one kind of a magic weapon", () => {
+  const variant = { id: "tongue", name: "Tongue", text: "Hot.", grants: [{ type: "hitDamage" }], details: {
+    kind: "variant", bases: { kind: "weapon" }, magicBonus: 1, removedProperty: "loading", item: { rarity: "rare", requiresAttunement: true },
+  } };
+  const base = { id: "bow", name: "Bow", grants: [], details: { kind: "weapon", properties: ["loading", "heavy"], item: { weight: 3, costInCopper: 50 } } };
+  assert.deepEqual(madeFrom(variant, base, "x"), { id: "x", name: "Tongue (Bow)", text: "Hot.", grants: [{ type: "hitDamage" }], copiedFrom: ["tongue"], details: {
+    kind: "weapon", properties: ["heavy"], baseWeapon: "Bow", magicBonus: 1, item: { weight: 3, rarity: "rare", requiresAttunement: true },
+  } });
+  assert.equal(base.details.baseWeapon, undefined);
+  const robe = madeFrom(variant, { name: "Robes", details: { kind: "gear", weight: 4 } }, "x");
+  assert.deepEqual([robe.details.rarity, robe.details.weight], ["rare", 4]);
 });
 
 test("finds what's inside an entry", () => {
-  const effect = { type: "effect", id: "raging", name: "While raging", isForOthers: false, outlastsRest: true, grants: [
-    { type: "resource", id: "points", name: "Points", maximum: "scale(growing) + scale(a#b)" }, { type: "entry", entry: "x" },
+  const effect = { type: "effect", id: "raging", name: "While raging", grants: [
+    { type: "resource", id: "points", name: "Points", maximum: "scale(growing) + scale(a#b)" },
   ] };
   const feature = { id: "f", name: "F", grants: [effect], scaling: [{ id: "growing", name: "Points", values: { 1: "2", 5: "3" } }] };
-  assert.deepEqual(entryGrants(feature).map((x) => x.entry), ["x"]);
   const parts = partsOf(feature);
   assert.deepEqual([parts.resources, parts.effects, parts.scaling].map((x) => x.map((y) => y.id)), [["points"], ["raging"], ["growing"]]);
   assert.deepEqual(scaleIDs("scale(growing) + scale( a#b ) + scale(growing)"), ["growing", "a#b"]);
   assert.equal(isUsed(feature, "growing"), true);
-  assert.equal(isUsed(feature, "growing", 2), false);
-  assert.equal(wholeEffect(feature), effect);
-  // Rage has uses and an action too, and other effects end with a rest.
-  assert.equal(wholeEffect({ grants: [effect, effect.grants[0]] }), undefined);
-  assert.equal(wholeEffect({ grants: [{ ...effect, outlastsRest: false }] }), undefined);
-  assert.equal(wholeEffect({ grants: [] }), undefined);
+});
+
+test("titles say what limits a benefit", () => {
+  const value = { type: "resistance", damageType: "cold", level: 3, conditions: ["notUsingShield"], note: "while raging" };
+  assert.equal(title(value, grant, (x) => x), "Level 3: Resistance to cold (not using shield, while raging)");
 });
 
 test("moves a subclass's levels to another class's", () => {

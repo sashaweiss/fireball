@@ -45,8 +45,6 @@ struct Entry: Codable, Equatable, Sendable {
     var grants: [LeveledGrant]
     /// The lowest level at which a choice offers this, as for `LeveledGrant`.
     var minimumLevel: Int?
-    /// False if the text has rules that the grants don't cover.
-    var isFullyAutomated: Bool
     /// What this is a copy of, then what that was a copy of, and so on. For a
     /// character who has this and not those, it stands in for them: a copy of
     /// Ki is what features that spend Ki use.
@@ -57,11 +55,10 @@ struct Entry: Codable, Equatable, Sendable {
         self.id = id
         self.name = name
         text = ""
-        details = .feature
+        details = .classFeature
         tags = []
         scaling = []
         self.grants = grants
-        isFullyAutomated = true
         copiedFrom = []
     }
 
@@ -75,7 +72,6 @@ struct Entry: Codable, Equatable, Sendable {
         scaling = try container.decodeList(.scaling)
         grants = try container.decodeList(.grants)
         minimumLevel = try container.decodeIfPresent(Int.self, forKey: .minimumLevel)
-        isFullyAutomated = try container.decode(Bool.self, forKey: .isFullyAutomated)
         copiedFrom = try container.decodeList(.copiedFrom)
     }
 

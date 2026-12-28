@@ -53,8 +53,8 @@ struct ContentTests {
         (#""tags": ["fighting-style"]"#, #""tags": ["x"]"#, "entries[1].grants[0].from"),
         ("(srd:feature/defense)", "(https://example.com)", "entries[1].text"),
         (
-            #""details": { "kind": "rule" },"#,
-            #""details": { "kind": "rule" }, "grants": [{ "type": "entry", "entry": "srd:rule/versatile" }],"#,
+            #""details": { "kind": "rule" }"#,
+            #""details": { "kind": "rule" }, "grants": [{ "type": "entry", "entry": "srd:rule/versatile" }]"#,
             "entries[6].grants",
         ),
     ])

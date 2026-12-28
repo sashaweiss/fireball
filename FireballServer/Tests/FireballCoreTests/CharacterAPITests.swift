@@ -300,8 +300,8 @@ struct CharacterAPITests {
     @Test
     func keepsGrantsThatReferToDeletedContent() async throws {
         let id = UUID().uuidString
-        let feat = #"{"id": "\#(id)", "name": "Lucky", "text": "", "isFullyAutomated": true,"#
-            + #" "details": {"kind": "feature"}, "grants": []}"#
+        let feat = #"{"id": "\#(id)", "name": "Lucky", "text": "", "#
+            + #" "details": {"kind": "classFeature"}, "grants": []}"#
         #expect(await send("POST", "entries", #"{"entries": [\#(feat)]}"#).status == 200)
         let grant = #"{"type": "entry", "entry": "\#(id)"}"#
         _ = try await change("grants", #"{"grants": [\#(grant)]}"#)

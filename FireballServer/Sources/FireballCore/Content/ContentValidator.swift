@@ -169,7 +169,7 @@ struct ContentValidator {
             for (index, id) in (feat.prerequisites?.entries ?? []).enumerated() {
                 check(reference: id, kind: nil, path: "\(path).prerequisites.entries[\(index)]")
             }
-        case .feature, .gear, .rule:
+        case .classFeature, .racialTrait, .backgroundFeature, .gear, .rule:
             break
         }
         if let item = details.item {
@@ -228,6 +228,14 @@ struct ContentValidator {
         for (index, leveled) in grants.enumerated() {
             let path = "\(path)[\(index)]"
             if let level = leveled.level { check(level: level, path: "\(path).level") }
+            if leveled.note?.allSatisfy({ $0.isWhitespace }) == true {
+                report("\(path).note", "must not be empty")
+            }
+            if leveled.grant.noteUse == nil {
+                let message = "can only depend on the level"
+                if leveled.note != nil { report("\(path).note", message) }
+                if !leveled.conditions.isEmpty { report("\(path).conditions", message) }
+            }
             switch leveled.grant {
             case .proficiency, .expertise, .resistance, .immunity, .conditionImmunity,
                  .rollMode:
@@ -267,6 +275,7 @@ struct ContentValidator {
                     check(formula: formula, use: .number, entry: entry, path: "\(path).\(field)")
                 }
                 check(costs: spell.costs, entry: entry, path: path)
+                check(slot: spell.spellSlot, path: path)
             case .abilityIncrease(let increase):
                 check(id: increase.id, seen: &partIDs, path: path)
                 check(increase.amount, 1...10, path: "\(path).amount")
@@ -307,6 +316,8 @@ struct ContentValidator {
                 }
             case .entry(let id):
                 check(reference: id, kind: nil, path: "\(path).entry")
+            case .prose(let text):
+                if text.allSatisfy({ $0.isWhitespace }) { report("\(path).text", "must not be empty") }
             case .choice(let choice):
                 check(id: choice.id, seen: &partIDs, path: path)
                 check(name: choice.name, path: path)
@@ -335,6 +346,25 @@ struct ContentValidator {
         if action.consumesItem, entry.details.item == nil {
             report("\(path).consumesItem", "only works for items")
         }
+        check(slot: action.spellSlot, path: path)
+        for (index, gain) in action.regains.enumerated() {
+            let path = "\(path).regains[\(index)]"
+            check(resource: gain.resource, entry: entry, path: path)
+            check(formula: gain.amount, use: .number, entry: entry, path: "\(path).amount")
+            check(formula: gain.perExtra, use: .number, entry: entry, path: "\(path).perExtra")
+        }
+        check(
+            formula: action.regainsSlots?.maximumLevel,
+            use: .number,
+            entry: entry,
+            path: "\(path).regainsSlots.maximumLevel",
+        )
+        check(
+            formula: action.regainsSlots?.totalLevels,
+            use: .number,
+            entry: entry,
+            path: "\(path).regainsSlots.totalLevels",
+        )
         check(
             formula: action.attack?.bonus,
             use: .number,
@@ -386,9 +416,13 @@ struct ContentValidator {
             if costs[..<index].contains(where: { $0.resource == cost.resource }) {
                 report("\(path).resource", "listed twice")
             }
-            if !hasResource(cost.resource, from: entry), !isAbsent(cost.resource.entry) {
-                report("\(path).resource", "no resource '\(cost.resource.string)'")
-            }
+            check(resource: cost.resource, entry: entry, path: path)
+        }
+    }
+
+    private mutating func check(resource: PartReference, entry: Entry, path: String) {
+        if !hasResource(resource, from: entry), !isAbsent(resource.entry) {
+            report("\(path).resource", "no resource '\(resource.string)'")
         }
     }
 
@@ -450,6 +484,11 @@ struct ContentValidator {
                 )
             }
         }
+    }
+
+    private mutating func check(slot: SlotCost?, path: String) {
+        check(slot?.minimumLevel, 1...9, path: "\(path).spellSlot.minimumLevel")
+        check(slot?.maximumCounted, 1...9, path: "\(path).spellSlot.maximumCounted")
     }
 
     private func hasChoice(_ id: PartID, in entry: Entry) -> Bool {

@@ -9,7 +9,9 @@ enum Details: Codable, Equatable, Sendable {
     case subrace(Subrace)
     case background(Background)
     case feat(Feat)
-    case feature
+    case classFeature
+    case racialTrait
+    case backgroundFeature
     case weapon(Weapon)
     case armor(Armor)
     case gear(Item)
@@ -24,13 +26,24 @@ enum Details: Codable, Equatable, Sendable {
         case subrace
         case background
         case feat
-        case feature
+        case classFeature
+        case racialTrait
+        case backgroundFeature
         case weapon
         case armor
         case gear
         case variant
         case spell
         case rule
+
+        var isFeature: Bool {
+            switch self {
+            case .classFeature, .racialTrait, .backgroundFeature: true
+            case .characterClass, .subclass, .race, .subrace, .background, .feat, .weapon, .armor,
+                 .gear, .variant, .spell, .rule:
+                false
+            }
+        }
     }
 
     var kind: Kind {
@@ -41,7 +54,9 @@ enum Details: Codable, Equatable, Sendable {
         case .subrace: .subrace
         case .background: .background
         case .feat: .feat
-        case .feature: .feature
+        case .classFeature: .classFeature
+        case .racialTrait: .racialTrait
+        case .backgroundFeature: .backgroundFeature
         case .weapon: .weapon
         case .armor: .armor
         case .gear: .gear
@@ -58,8 +73,8 @@ enum Details: Codable, Equatable, Sendable {
         case .armor(let armor): armor.item
         case .gear(let item): item
         case .variant(let variant): variant.item
-        case .characterClass, .subclass, .race, .subrace, .background, .feat, .feature, .spell,
-             .rule:
+        case .characterClass, .subclass, .race, .subrace, .background, .feat, .classFeature,
+             .racialTrait, .backgroundFeature, .spell, .rule:
             nil
         }
     }
@@ -71,8 +86,8 @@ enum Details: Codable, Equatable, Sendable {
         case .armor: .armor
         case .gear: .gear
         case .variant(let variant): variant.bases.kind
-        case .characterClass, .subclass, .race, .subrace, .background, .feat, .feature, .spell,
-             .rule:
+        case .characterClass, .subclass, .race, .subrace, .background, .feat, .classFeature,
+             .racialTrait, .backgroundFeature, .spell, .rule:
             nil
         }
     }
@@ -105,7 +120,9 @@ enum Details: Codable, Equatable, Sendable {
         case .subrace: self = .subrace(try Subrace(from: decoder))
         case .background: self = .background(try Background(from: decoder))
         case .feat: self = .feat(try Feat(from: decoder))
-        case .feature: self = .feature
+        case .classFeature: self = .classFeature
+        case .racialTrait: self = .racialTrait
+        case .backgroundFeature: self = .backgroundFeature
         case .weapon: self = .weapon(try Weapon(from: decoder))
         case .armor: self = .armor(try Armor(from: decoder))
         case .gear: self = .gear(try Item(from: decoder))
@@ -130,7 +147,7 @@ enum Details: Codable, Equatable, Sendable {
         case .background(let value): try value.encode(to: encoder)
         case .spell(let value): try value.encode(to: encoder)
         case .feat(let value): try value.encode(to: encoder)
-        case .feature, .rule: break
+        case .classFeature, .racialTrait, .backgroundFeature, .rule: break
         }
     }
 }
@@ -275,7 +292,6 @@ struct Feat: Codable, Equatable, Sendable {
         var proficiencies: [Proficiency]
         /// One of these, such as a race or another feat. Empty for no limit.
         var entries: [EntryID]
-        var needsSpellcasting: Bool
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -283,7 +299,6 @@ struct Feat: Codable, Equatable, Sendable {
             minimumScore = try container.decodeIfPresent(Int.self, forKey: .minimumScore) ?? 13
             proficiencies = try container.decodeList(.proficiencies)
             entries = try container.decodeList(.entries)
-            needsSpellcasting = try container.decodeFlag(.needsSpellcasting)
         }
     }
 }
@@ -407,7 +422,7 @@ struct Variant: Codable, Equatable, Sendable {
         var property: Weapon.Property?
         /// Empty for any.
         var armorCategories: [ArmorCategory]
-        /// Only these. Empty for any.
+        /// Only these and copies of them. Empty for any.
         var items: [EntryID]
 
         init(from decoder: Decoder) throws {
@@ -420,7 +435,10 @@ struct Variant: Codable, Equatable, Sendable {
         }
 
         func matches(_ entry: Entry) -> Bool {
-            guard items.isEmpty || items.contains(entry.id), entry.details.item?.rarity == nil
+            // A weapon that started as a copy of a Longsword counts as one.
+            guard
+                items.isEmpty || !Set(items).isDisjoint(with: [entry.id] + entry.copiedFrom),
+                entry.details.item?.rarity == nil
             else { return false }
             return switch (kind, entry.details) {
             case (.weapon, .weapon(let weapon)):

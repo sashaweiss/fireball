@@ -22,14 +22,13 @@
         { "type": "proficiency", "proficiency": "weapon.martial" },
         { "type": "entry", "level": 1, "entry": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a02" },
         { "type": "entry", "level": 2, "entry": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a03" }
-      ],
-      "isFullyAutomated": true
+      ]
     },
     {
       "id": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a02",
       "name": "Tidal Reserve",
       "text": "You draw on a reserve of the tide, and your skin hardens like shell.",
-      "details": { "kind": "feature" },
+      "details": { "kind": "classFeature" },
       "grants": [
         {
           "type": "resource",
@@ -69,14 +68,13 @@
             ]
           }
         }
-      ],
-      "isFullyAutomated": true
+      ]
     },
     {
       "id": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a03",
       "name": "Riptide",
       "text": "Spend 2 Tide from your [reserve](0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a02) to drag a creature under.",
-      "details": { "kind": "feature" },
+      "details": { "kind": "classFeature" },
       "grants": [
         {
           "type": "action",
@@ -89,8 +87,7 @@
             { "amount": "scale(0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a01#surge)", "type": "cold" }
           ]
         }
-      ],
-      "isFullyAutomated": true
+      ]
     },
     {
       "id": "0b9f2c52-5a0e-4f43-8d6b-6f1d0c5b1a04",
@@ -121,8 +118,7 @@
           "costs": [{ "resource": "mend", "amount": "1" }],
           "healing": { "amount": "2d4 + 2" }
         }
-      ],
-      "isFullyAutomated": true
+      ]
     }
   ]
 }

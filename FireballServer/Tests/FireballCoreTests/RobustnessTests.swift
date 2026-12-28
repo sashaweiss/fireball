@@ -8,13 +8,12 @@ struct RobustnessTests {
 
     private func entry(
         _ id: String,
-        details: String = #"{"kind": "feature"}"#,
+        details: String = #"{"kind": "classFeature"}"#,
         text: String = "",
         rest: String = "",
     ) throws -> Entry {
         let json = """
-        {"id": "\(id)", "name": "\(id)", "text": "\(text)", "details": \(details),
-         "isFullyAutomated": true\(rest.isEmpty ? "" : ", \(rest)")}
+        {"id": "\(id)", "name": "\(id)", "text": "\(text)", "details": \(details)\(rest.isEmpty ? "" : ", \(rest)")}
         """
         return try StrictJSON.decode(Entry.self, data: Data(json.utf8))
     }

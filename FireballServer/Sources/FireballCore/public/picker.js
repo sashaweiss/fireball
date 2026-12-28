@@ -36,10 +36,6 @@ export class Catalog {
   // Entries that aren't saved yet, by ID.
   drafts = new Map();
 
-  isFeature(id) {
-    return this.drafts.has(id) || this.entries.some((x) => x.id === id && x.kind === "feature");
-  }
-
   isEntry(id) {
     return this.entryIDs.has(id);
   }
@@ -125,8 +121,9 @@ let isSortedByLevel = true;
 // `group` only shows one kind of proficiency. Choices can have a `note`, what
 // the character has it `from` already, an entry they're `about` or `text`, and a
 // `spellLevel` or `section`. They should be in order by name. `first` is
-// something to do instead of picking, and `hint` is about the choices.
-export function pick(title, { from, choices, group: only, onPick, onPickMany, picked = [], most = Infinity, first, hint }) {
+// something to do instead of picking, and `hint` is about the choices. `tags`
+// are what the choices have, and `isBrowsing` only shows them.
+export function pick(title, { from, choices, group: only, onPick, onPickMany, picked = [], most = Infinity, first, hint, tags = from?.tags, isBrowsing = false }) {
   let group = only ?? "";
   // What was picked before goes first, to be easy to find.
   const known = new Map(choices.map((x) => [x.value, x]));
@@ -154,10 +151,11 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
     let shown = [];
     let matches = [];
     const choose = (choice) => {
+      if (isBrowsing) return openEntry(choice.about);
       if (!onPickMany) {
         close();
         onPick(choice);
-        return;
+        return undefined;
       }
       if (!all.some((x) => x.value === choice.value)) all = [choice, ...all];
       if (!selected.delete(choice.value) && selected.size < most) selected.set(choice.value, choice);
@@ -166,6 +164,7 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
       render();
       results.scrollTop = scrollTop;
       if (focused) results.querySelector(`[value="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+      return undefined;
     };
     const row = (choice) => {
       const isPicked = selected.has(choice.value);
@@ -177,7 +176,7 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
         onPickMany && h("span", { class: "tick", "aria-hidden": "true" }, isPicked ? "✓" : ""),
         h("span", { class: "grow" }, choice.name, choice.from && h("span", { class: "have small" }, `You have it from ${choice.from}`)),
         choice.note && h("span", { class: "muted small" }, choice.note)),
-        (choice.about || choice.text) && h("button", {
+        !isBrowsing && (choice.about || choice.text) && h("button", {
           type: "button", class: "plain info", "aria-label": `About ${choice.name}`,
           onclick: () => (choice.about ? openEntry(choice.about) : openText(choice.name, choice.text)),
         }, "ⓘ"));
@@ -243,7 +242,7 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
     renderAdding();
     return [
       first && h("p", {}, h("button", { type: "button", class: "primary", onclick: () => { close(); first.run(); } }, first.name)),
-      hint && h("p", {}, hint), search, groups, sorting, results, adding, h("div", { class: "row" }, count, selectAll, done),
+      hint && h("p", {}, hint), tags?.length > 0 && h("p", { class: "muted small" }, `Tagged ${tags.join(" or ")}`), search, groups, sorting, results, adding, h("div", { class: "row" }, count, selectAll, done),
     ];
   });
 }

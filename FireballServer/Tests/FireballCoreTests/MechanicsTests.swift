@@ -9,7 +9,7 @@ struct MechanicsTests {
 
     init() throws {
         let entries = """
-        {"id": "mage", "name": "Mage", "text": "", "isFullyAutomated": true,
+        {"id": "mage", "name": "Mage", "text": "", 
          "details": {"kind": "class", "hitDie": 6, "primaryAbilities": ["int"],
                      "spellcasting": {"ability": "int", "slots": "full", "canCastRituals": true}},
          "grants": [
@@ -18,20 +18,20 @@ struct MechanicsTests {
            {"type": "choice", "id": "spells", "name": "Prepared Spells", "count": "2",
             "from": {"type": "entries", "kind": "spell", "tags": ["mage-spell"],
                      "maximumSpellLevel": "classLevel"}}]},
-        {"id": "witch", "name": "Witch", "text": "", "isFullyAutomated": true,
+        {"id": "witch", "name": "Witch", "text": "", 
          "details": {"kind": "class", "hitDie": 8, "primaryAbilities": ["cha"],
                      "spellcasting": {"ability": "cha", "slots": "pact"}}},
-        {"id": "runt", "name": "Runt", "text": "", "isFullyAutomated": true,
+        {"id": "runt", "name": "Runt", "text": "", 
          "details": {"kind": "race", "sizes": ["medium", "small"], "speed": 30},
          "grants": [{"type": "entry", "entry": "blast"}]},
-        {"id": "blast", "name": "Blast", "text": "", "isFullyAutomated": true, "tags": ["mage-spell"],
+        {"id": "blast", "name": "Blast", "text": "", "tags": ["mage-spell"],
          "details": {"kind": "spell", "level": 1, "school": "evocation", "castingTime": "Action",
                      "range": "60 feet", "duration": "Instantaneous", "isRitual": true},
          "grants": [{"type": "action", "id": "blast", "name": "Blast", "activation": "action",
                      "attack": {"kind": "spell", "range": "ranged"},
                      "save": {"ability": "dex", "dc": "spellDC", "isHalfOnSuccess": true},
                      "damage": [{"amount": "2d6", "type": "fire", "perExtra": "1d6"}]}]},
-        {"id": "ward", "name": "Ward", "text": "", "isFullyAutomated": true, "tags": ["mage-spell"],
+        {"id": "ward", "name": "Ward", "text": "", "tags": ["mage-spell"],
          "details": {"kind": "spell", "level": 2, "school": "abjuration", "castingTime": "Action",
                      "range": "Self", "duration": "8 hours"},
          "grants": [
@@ -39,23 +39,23 @@ struct MechanicsTests {
              {"type": "modifier", "stat": "armorClassBase", "operation": "atLeast",
               "amount": "13 + mod(dex)", "conditions": ["notWearingArmor"]}]},
            {"type": "action", "id": "cast", "name": "Ward2", "activation": "action", "effect": "ward"}]},
-        {"id": "wand", "name": "Wand", "text": "", "isFullyAutomated": true,
+        {"id": "wand", "name": "Wand", "text": "", 
          "details": {"kind": "gear"},
          "grants": [
            {"type": "resource", "id": "charges", "name": "Charges", "maximum": "7",
             "recovery": [{"on": "dawn"}]},
            {"type": "spell", "id": "blast", "spell": "blast", "castingLevel": "3", "dc": "15",
             "attackBonus": "9", "costs": [{"resource": "charges", "amount": "2"}]}]},
-        {"id": "potion", "name": "Potion", "text": "", "isFullyAutomated": true,
+        {"id": "potion", "name": "Potion", "text": "", 
          "details": {"kind": "gear"},
          "grants": [{"type": "action", "id": "drink", "name": "Drink", "activation": "bonusAction",
                      "healing": {"amount": "2d4 + 2"}, "consumesItem": true}]},
-        {"id": "flame", "name": "Flame", "text": "", "isFullyAutomated": true,
+        {"id": "flame", "name": "Flame", "text": "", 
          "details": {"kind": "variant", "item": {"rarity": "rare", "requiresAttunement": true},
                      "bases": {"kind": "weapon", "range": "melee"}, "magicBonus": 2},
          "grants": [{"type": "hitDamage", "amount": "2d6", "damageType": "fire"}]},
-        {"id": "rage", "name": "Rage", "text": "", "isFullyAutomated": true,
-         "details": {"kind": "feature"},
+        {"id": "rage", "name": "Rage", "text": "", 
+         "details": {"kind": "classFeature"},
          "grants": [
            {"type": "resource", "id": "rages", "name": "Rages", "maximum": "2",
             "recovery": [{"on": "longRest"}]},
@@ -69,8 +69,8 @@ struct MechanicsTests {
            {"type": "action", "id": "touch", "name": "Touch", "activation": "action",
             "costs": [{"resource": "pool", "amount": "1", "maximumAmount": "10"}],
             "healing": {"amount": "1", "perExtra": "1"}}]},
-        {"id": "extras", "name": "Extras", "text": "", "isFullyAutomated": true,
-         "details": {"kind": "feature"},
+        {"id": "extras", "name": "Extras", "text": "", 
+         "details": {"kind": "classFeature"},
          "grants": [
            {"type": "choice", "id": "expertise", "name": "Expertise", "count": "1",
             "from": {"type": "expertise", "proficiencies": ["skill.athletics", "skill.arcana"]}},
@@ -346,8 +346,7 @@ struct MechanicsTests {
     func unarmedActionsGoByUnarmedStrikes() throws {
         let json = """
         {"schemaVersion": 1, "id": "test", "name": "Test", "entries": [
-          {"id": "palm", "name": "Palm", "text": "", "details": {"kind": "feature"},
-           "isFullyAutomated": true,
+          {"id": "palm", "name": "Palm", "text": "", "details": {"kind": "classFeature"},
            "scaling": [{"id": "die", "name": "Die", "values": {"1": "1d4", "5": "1d8"}}],
            "grants": [
              {"type": "action", "id": "palm", "name": "Palm", "activation": "action",
@@ -386,10 +385,10 @@ struct MechanicsTests {
     func sharedUsesArePooled() throws {
         func feature(_ id: String, maximum: String, combining: String = "sum") -> String {
             """
-            {"id": "\(id)", "name": "\(id)", "text": "", "details": {"kind": "feature"}, "grants": [
+            {"id": "\(id)", "name": "\(id)", "text": "", "details": {"kind": "classFeature"}, "grants": [
               {"type": "resource", "id": "dice", "name": "Dice", "maximum": "\(maximum)",
                "recovery": [{"on": "shortRest"}], "pool": {"key": "dice", "combining": "\(combining)"}}
-            ], "isFullyAutomated": true}
+            ]}
             """
         }
         let json = """
@@ -397,13 +396,12 @@ struct MechanicsTests {
           \(feature("first", maximum: "4")), \(feature("second", maximum: "1")),
           \(feature("third", maximum: "3", combining: "highest")),
           \(feature("fourth", maximum: "2", combining: "highest")),
-          {"id": "size", "name": "Size", "text": "", "details": {"kind": "feature"}, "grants": [],
-           "scaling": [{"id": "die", "name": "Die", "values": {"1": "1d6", "2": "1d8"}}],
-           "isFullyAutomated": true},
-          {"id": "trip", "name": "Trip", "text": "", "details": {"kind": "feature"}, "grants": [
+          {"id": "size", "name": "Size", "text": "", "details": {"kind": "classFeature"}, "grants": [],
+           "scaling": [{"id": "die", "name": "Die", "values": {"1": "1d6", "2": "1d8"}}]},
+          {"id": "trip", "name": "Trip", "text": "", "details": {"kind": "classFeature"}, "grants": [
             {"type": "action", "id": "trip", "name": "Trip", "activation": "free",
              "costs": [{"resource": "first#dice", "amount": "1"}], "roll": "scale(size#die)"}
-          ], "isFullyAutomated": true}
+          ]}
         ]}
         """
         let content = Content(
@@ -418,7 +416,7 @@ struct MechanicsTests {
             }
             return Sheet.derive(character: fighter, content: content).resources.first { $0.name == "Dice" }
         }
-        let trip = CharacterChange.use(.init(action: try PartReference(string: "trip#trip"), healing: nil, amount: nil))
+        let trip = CharacterChange.use(.init(action: try PartReference(string: "trip#trip"), healing: nil, amount: nil, slot: nil, regained: nil))
         #expect(try dice()?.id == nil)
         #expect(throws: CharacterChange.Rejection.self) { try trip.apply(to: &fighter, content: content) }
         #expect(try dice("third", "fourth")?.maximum == 3)

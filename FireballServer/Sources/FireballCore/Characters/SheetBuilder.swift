@@ -16,8 +16,8 @@ struct SheetBuilder {
     private let proficiencyBonus: Int
     private let equipped: [CarriedItem]
     private let equippedArmor: [EquippedArmor]
-    private let proficiencies: Set<Proficiency>
-    private let expertise: Set<Proficiency>
+    private var proficiencies: Set<Proficiency> = []
+    private var expertise: Set<Proficiency> = []
     private var resources: [Sheet.Resource] = []
     private var spellSlots: [Sheet.SpellSlots] = []
     private var scores: [Ability: Sheet.Value] = [:]
@@ -52,17 +52,13 @@ struct SheetBuilder {
             }
         }
 
-        var proficiencies: Set<Proficiency> = []
-        var expertise: Set<Proficiency> = []
-        for (grant, _) in active.grants {
+        for grant in grants.map({ $0.grant }) {
             switch grant {
             case .proficiency(let proficiency): proficiencies.insert(proficiency)
             case .expertise(let proficiency): expertise.insert(proficiency)
             default: break
             }
         }
-        self.proficiencies = proficiencies
-        self.expertise = expertise
         for proficiency in expertise.subtracting(proficiencies).sorted(by: { $0.name < $1.name }) {
             warnings.append("Expertise in \(proficiency.name) needs proficiency in it")
         }
@@ -152,20 +148,11 @@ struct SheetBuilder {
             {
                 missing.append(needs.entries.map { content.name(id: $0) }.joined(separator: " or "))
             }
-            if needs.needsSpellcasting, casterClasses.isEmpty, !hasSpell {
-                missing.append("a spell you can cast")
-            }
             guard !missing.isEmpty else { continue }
             let warning = "\(entry.name) needs \(missing.formatted(.list(type: .and)))"
             // Some can be taken more than once.
             if !warnings.contains(warning) { warnings.append(warning) }
         }
-    }
-
-    /// Whether anything besides a class's spellcasting gives them a spell.
-    private var hasSpell: Bool {
-        active.givenSpells.contains { content.entries[$0.spell]?.details.spell != nil }
-            || active.entries.contains { $0.entry.details.spell != nil }
     }
 
     private mutating func updateAbilityModifiers() {
@@ -216,12 +203,12 @@ struct SheetBuilder {
             actions: actions(),
             effects: active.effects.map {
                 Sheet.Effect(
-                    id: PartReference(entry: $0.owner.entry.id, part: $0.effect.id),
-                    name: $0.effect.name,
+                    id: $0.id,
+                    name: $0.name,
                     source: Sheet.Reference(id: $0.owner.entry.id, name: $0.owner.entry.name),
                     isActive: $0.isActive,
                     isApplied: $0.isApplied,
-                    outlastsRest: $0.effect.outlastsRest,
+                    outlastsRest: $0.outlastsRest,
                 )
             },
             spells: spells,
@@ -229,6 +216,7 @@ struct SheetBuilder {
             spellSlots: spellSlots,
             resources: resources,
             features: features(),
+            prose: prose(),
             inventory: inventory,
             maximumAttunements: maximumAttunements,
             infusions: infusions(),
@@ -318,8 +306,13 @@ struct SheetBuilder {
         }
     }
 
+    /// Those whose conditions are true now.
+    private var grants: [ActiveGrant] {
+        active.grants.filter { $0.conditions.allSatisfy { applies($0) } }
+    }
+
     private var slowingArmor: EquippedArmor? {
-        let strength = scores[.str]?.total ?? 0
+        guard let strength = scores[.str]?.total else { return nil }
         return equippedArmor.first { strength < $0.armor.strengthRequirement ?? 0 }
     }
 
@@ -329,11 +322,12 @@ struct SheetBuilder {
         stats: [Stat],
         spellsOf spellOwner: ActiveEntry? = nil,
     ) -> [(modifier: Modifier, label: String, amount: Int)] {
-        active.grants.compactMap { grant, owner in
+        grants.compactMap { active in
+            let grant = active.grant
+            let owner = active.owner
             guard
                 case .modifier(let modifier) = grant,
                 stats.contains(modifier.stat),
-                modifier.conditions.allSatisfy({ applies($0) }),
                 spellOwner == nil || owner.characterClass == nil || owner.entry.details.item != nil
                 || owner.characterClass == spellOwner?.characterClass
             else { return nil }
@@ -392,21 +386,21 @@ struct SheetBuilder {
         func addNote(_ text: String, when note: String?, owner: ActiveEntry) {
             notes.append("\([text, note].compactMap { $0 }.joined(separator: " ")) (\(owner.entry.name))")
         }
-        for (grant, owner) in active.grants {
+        for (grant, owner, note) in grants.map({ ($0.grant, $0.owner, $0.note) }) {
             switch grant {
             case .rollMode(let rollMode) where tests.contains(rollMode.on)
                 && (rollMode.ability == nil || rollMode.ability == ability):
-                if rollMode.note == nil { modes.insert(rollMode.mode) }
-                addNote(rollMode.mode.name, when: rollMode.note, owner: owner)
+                if note == nil { modes.insert(rollMode.mode) }
+                addNote(rollMode.mode.name, when: note, owner: owner)
             case .rollBonus(let bonus) where tests.contains(bonus.on):
                 let amount = bonus.amount.evaluate(context: context(owner: owner))
-                if bonus.note == nil { total = total + amount }
-                addNote("Add \(amount.string)", when: bonus.note, owner: owner)
+                if note == nil { total = total + amount }
+                addNote("Add \(amount.string)", when: note, owner: owner)
             case .rollMinimum(let roll) where tests.contains(roll.on)
                 && (isProficient || !roll.needsProficiency):
-                if roll.note == nil { minimum = max(minimum ?? 0, roll.minimum) }
+                if note == nil { minimum = max(minimum ?? 0, roll.minimum) }
                 let text = "A d20 below \(roll.minimum) counts as \(roll.minimum)"
-                addNote(text, when: roll.note, owner: owner)
+                addNote(text, when: note, owner: owner)
             default:
                 continue
             }
@@ -558,7 +552,7 @@ struct SheetBuilder {
     }
 
     private func resistances() -> [DamageType] {
-        let types = Set(active.grants.compactMap { grant, _ -> DamageType? in
+        let types = Set(grants.map { $0.grant }.compactMap { grant -> DamageType? in
             switch grant {
             case .resistance(let type): type
             default: nil
@@ -568,7 +562,7 @@ struct SheetBuilder {
     }
 
     private func immunities() -> [DamageType] {
-        let types = Set(active.grants.compactMap { grant, _ -> DamageType? in
+        let types = Set(grants.map { $0.grant }.compactMap { grant -> DamageType? in
             switch grant {
             case .immunity(let type): type
             default: nil
@@ -578,7 +572,7 @@ struct SheetBuilder {
     }
 
     private func conditionImmunities() -> [String] {
-        let conditions = Set(active.grants.compactMap { grant, _ -> StatusCondition? in
+        let conditions = Set(grants.map { $0.grant }.compactMap { grant -> StatusCondition? in
             switch grant {
             case .conditionImmunity(let condition): condition
             default: nil
@@ -604,7 +598,7 @@ struct SheetBuilder {
     private func features() -> [Sheet.Feature] {
         active.entries.compactMap { active in
             switch active.entry.details.kind {
-            case .feature, .feat, .rule:
+            case .classFeature, .racialTrait, .backgroundFeature, .feat, .rule:
                 active.entry.id == ActiveGrants.ownID ? nil : Sheet.Feature(
                     id: active.entry.id,
                     name: active.entry.name,
@@ -613,7 +607,6 @@ struct SheetBuilder {
                     characterClass: active.characterClass,
                     level: active.gainedAt,
                     parent: parent(of: active),
-                    isFullyAutomated: active.entry.isFullyAutomated,
                 )
             case .characterClass, .subclass, .race, .subrace, .background, .weapon, .armor, .gear,
                  .variant, .spell:
@@ -622,15 +615,27 @@ struct SheetBuilder {
         }
     }
 
+    private func prose() -> [EntryID: [String]] {
+        var prose: [EntryID: [String]] = [:]
+        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
+            guard case .prose(let text) = grant else { continue }
+            // Something can come from several places.
+            if prose[owner.entry.id]?.contains(text) != true {
+                prose[owner.entry.id, default: []].append(text)
+            }
+        }
+        return prose
+    }
+
     /// The feature that had the player pick this one.
     private func parent(of entry: ActiveEntry) -> EntryID? {
         guard
-            entry.entry.details.kind == .feature,
+            entry.entry.details.kind.isFeature,
             let choice = active.choices.first(where: { $0.id == entry.choice }),
             choice.answer.contains(entry.entry.id.string)
         else { return nil }
         return switch content.entries[choice.source.id]?.details {
-        case .feature, .feat: choice.source.id
+        case .classFeature, .racialTrait, .backgroundFeature, .feat: choice.source.id
         default: nil
         }
     }
@@ -793,11 +798,10 @@ struct SheetBuilder {
         }
         var damage = damage.evaluate(context: context(owner: owner))
         let name = baseName(item: item, weapon: weapon)
-        for (grant, owner) in active.grants {
+        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
             guard
                 case .weaponAbility(let grant) = grant,
-                grant.weapons.isEmpty || grant.weapons.contains(where: { $0.matches(weapon, name: name) }),
-                grant.conditions.allSatisfy({ applies($0) })
+                grant.weapons.isEmpty || grant.weapons.contains(where: { $0.matches(weapon, name: name) })
             else { continue }
             for option in grant.abilities where modifiers[option] ?? 0 > modifiers[ability] ?? 0 {
                 ability = option
@@ -858,7 +862,7 @@ struct SheetBuilder {
     ) -> (included: Amount, separate: [Sheet.ExtraDamage]) {
         var included = Amount()
         var separate: [Sheet.ExtraDamage] = []
-        for (grant, owner) in active.grants {
+        for (grant, owner, note) in grants.map({ ($0.grant, $0.owner, $0.note) }) {
             guard
                 case .hitDamage(let damage) = grant,
                 weapon != nil || damage.includesUnarmed,
@@ -871,7 +875,7 @@ struct SheetBuilder {
             default: break
             }
             let amount = damage.amount.evaluate(context: context(owner: owner))
-            if damage.damageType == nil, damage.note == nil, amount.dice.isEmpty {
+            if damage.damageType == nil, note == nil, amount.dice.isEmpty {
                 included = included + amount
                 continue
             }
@@ -882,7 +886,7 @@ struct SheetBuilder {
                     type: damage.damageType ?? weapon?.damage.type ?? .bludgeoning,
                     perExtra: nil,
                 ),
-                note: damage.note,
+                note: note,
             ))
         }
         return (included, separate)
@@ -890,10 +894,11 @@ struct SheetBuilder {
 
     /// What makes Unarmed Strikes better right now.
     private var unarmedStrikes: [(strike: UnarmedStrike, owner: ActiveEntry)] {
-        active.grants.compactMap { grant, owner in
+        grants.compactMap { active in
+            let grant = active.grant
+            let owner = active.owner
             guard
-                case .unarmedStrike(let strike) = grant,
-                strike.conditions.allSatisfy({ applies($0) })
+                case .unarmedStrike(let strike) = grant
             else { return nil }
             return (strike, owner)
         }
@@ -955,7 +960,7 @@ struct SheetBuilder {
     private mutating func findResources() {
         var seen: Set<PartReference> = []
         var found: [(id: PartReference, resource: Resource, owner: ActiveEntry)] = []
-        for (grant, owner) in active.grants {
+        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
             guard case .resource(let resource) = grant else { continue }
             let id = PartReference(entry: owner.entry.id, part: resource.id)
             guard seen.insert(id).inserted else { continue }
@@ -1001,15 +1006,15 @@ struct SheetBuilder {
 
     /// What a cost spends. Its pool counts even if the character has it from
     /// something else.
-    private func resourceID(cost: Action.Cost, owner: ActiveEntry) -> PartReference {
-        let reference = active.resolve(cost.resource)
+    private func resourceID(resource: PartReference, owner: ActiveEntry) -> PartReference {
+        let reference = active.resolve(resource)
         let id = reference.entry ?? owner.entry.id
         let entry = id == owner.entry.id ? owner.entry : content.entries[id]
-        let resource = entry?.allGrants.lazy.compactMap { grant -> Resource? in
+        let found = entry?.allGrants.lazy.compactMap { grant -> Resource? in
             guard case .resource(let resource) = grant else { return nil }
-            return resource.id == cost.resource.part ? resource : nil
+            return resource.id == reference.part ? resource : nil
         }.first
-        return sharedID(PartReference(entry: id, part: cost.resource.part), resource: resource)
+        return sharedID(PartReference(entry: id, part: reference.part), resource: found)
     }
 
     private func costs(
@@ -1018,7 +1023,7 @@ struct SheetBuilder {
         context: FormulaContext,
     ) -> [Sheet.Action.Cost] {
         costs.map { cost in
-            let id = resourceID(cost: cost, owner: owner)
+            let id = resourceID(resource: cost.resource, owner: owner)
             let resource = resources.first { $0.id == id }
             let maximum = cost.maximumAmount.map {
                 min($0.evaluate(context: context).bonus, resource.map { $0.maximum - $0.used } ?? 0)
@@ -1042,7 +1047,9 @@ struct SheetBuilder {
 
     private func actions() -> [Sheet.Action] {
         var seen: Set<PartReference> = []
-        return active.grants.compactMap { grant, owner in
+        return grants.compactMap { active in
+            let grant = active.grant
+            let owner = active.owner
             guard case .action(let action) = grant else { return nil }
             // These are part of the spell instead.
             if case .spell = owner.entry.details { return nil }
@@ -1065,6 +1072,7 @@ struct SheetBuilder {
                 + extra * (perExtra?.evaluate(context: context) ?? Amount())
         }
         let costs = costs(action.costs, owner: owner, context: context)
+        let slots = slots(action.spellSlot)
         var damage = action.damage.map {
             Sheet.Damage(
                 amount: total($0.amount, perExtra: $0.perExtra),
@@ -1109,8 +1117,42 @@ struct SheetBuilder {
                 return PartReference(entry: reference.entry ?? owner.entry.id, part: $0.part)
             }.flatMap { content.effect($0)?.effect.isForOthers == true ? nil : $0 },
             consumesItem: action.consumesItem,
-            isAvailable: canPay(costs),
+            slots: slots,
+            regains: action.regains.compactMap { gain in
+                let id = resourceID(resource: gain.resource, owner: owner)
+                guard let resource = resources.first(where: { $0.id == id }) else { return nil }
+                return Sheet.Action.Gain(
+                    resource: id,
+                    name: resource.name,
+                    amount: gain.amount.evaluate(context: context).bonus,
+                    perExtra: gain.perExtra?.evaluate(context: context).bonus ?? 0,
+                )
+            },
+            regainsSlots: action.regainsSlots.map {
+                Sheet.Action.SlotGain(
+                    maximumLevel: $0.maximumLevel.evaluate(context: context).bonus,
+                    totalLevels: $0.totalLevels?.evaluate(context: context).bonus,
+                    isPactOnly: $0.isPactOnly,
+                )
+            },
+            isAvailable: canPay(costs) && (slots.isEmpty || slots.contains { $0.isAvailable })
+                && (action.spellSlot == nil || !slots.isEmpty),
         )
+    }
+
+    /// The spell slots that could pay a cost.
+    private func slots(_ cost: SlotCost?) -> [Sheet.Action.Slot] {
+        guard let cost else { return [] }
+        return spellSlots.filter { $0.level >= cost.minimumLevel && ($0.isPact || !cost.isPactOnly) }
+            .map { slot in
+                Sheet.Action.Slot(
+                    id: slot.id,
+                    name: slot.name,
+                    level: slot.level,
+                    extra: max(0, min(slot.level, cost.maximumCounted ?? 9) - cost.minimumLevel),
+                    isAvailable: slot.used < slot.maximum,
+                )
+            }
     }
 
     private func toHit(attack: Action.Attack, context: FormulaContext) -> Sheet.Value {
@@ -1198,12 +1240,14 @@ struct SheetBuilder {
                 castings.append(casting("free", name: "Cast", level: 0))
             } else {
                 for slot in spellSlots where slot.level >= details.level {
-                    castings.append(casting(
-                        slot.isPact ? "pact" : "slot-\(slot.level)",
-                        name: slot.isPact ? "Pact slot (level \(slot.level))" : "Level \(slot.level)",
+                    var casting = casting(
+                        slot.id,
+                        name: slot.name,
                         level: slot.level,
                         isAvailable: slot.used < slot.maximum,
-                    ))
+                    )
+                    casting.slot = slot.id
+                    castings.append(casting)
                 }
                 if details.isRitual, canCastRituals(characterClass: owner.characterClass) {
                     castings.append(casting("ritual", name: "Ritual", level: details.level))
@@ -1217,22 +1261,22 @@ struct SheetBuilder {
                 castings: castings,
             ))
         }
-        for (grant, owner) in active.grants {
+        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
             guard
                 case .spell(let spell) = grant,
                 let entry = content.entries[spell.spell],
                 case .spell(let details) = entry.details
             else { continue }
-            let casting = casting(spell: spell, entry: entry, details: details, owner: owner)
+            let castings = castings(spell: spell, entry: entry, details: details, owner: owner)
             if let index = spells.firstIndex(where: { $0.id == entry.id }) {
-                spells[index].castings.append(casting)
+                spells[index].castings += castings
             } else {
                 spells.append(Sheet.Spell(
                     id: entry.id,
                     name: entry.name,
                     source: owner.entry.name,
                     details: details,
-                    castings: [casting],
+                    castings: castings,
                 ))
             }
         }
@@ -1313,8 +1357,10 @@ struct SheetBuilder {
         id: EntryID,
         details: Spell,
         characterClass: EntryID?,
-    ) -> [(bonus: SpellBonus, owner: ActiveEntry)] {
-        active.grants.compactMap { grant, owner in
+    ) -> [(bonus: SpellBonus, owner: ActiveEntry, note: String?)] {
+        grants.compactMap { active in
+            let grant = active.grant
+            let owner = active.owner
             guard
                 case .spellBonus(let bonus) = grant,
                 bonus.spells.isEmpty || bonus.spells.contains(id),
@@ -1323,7 +1369,7 @@ struct SheetBuilder {
                 !bonus.isClassOnly
                 || characterClass != nil && characterClass == owner.characterClass
             else { return nil }
-            return (bonus, owner)
+            return (bonus, owner, active.note)
         }
     }
 
@@ -1339,7 +1385,7 @@ struct SheetBuilder {
             details: details,
             characterClass: spell.characterClass,
         )
-        for (bonus, owner) in bonuses {
+        for (bonus, owner, note) in bonuses {
             guard
                 let formula = bonus.damage,
                 let index = damage.firstIndex(where: { damage in
@@ -1349,7 +1395,7 @@ struct SheetBuilder {
             else { continue }
             let amount = formula.evaluate(context: context(owner: owner))
             let old = damage[index]
-            if bonus.note == nil, amount.dice.isEmpty {
+            if note == nil, amount.dice.isEmpty {
                 damage[index] = Sheet.Damage(
                     amount: old.amount + amount,
                     type: old.type,
@@ -1359,7 +1405,7 @@ struct SheetBuilder {
                 separate.append(Sheet.ExtraDamage(
                     name: owner.entry.name,
                     damage: Sheet.Damage(amount: amount, type: old.type, perExtra: nil),
-                    note: bonus.note,
+                    note: note,
                 ))
             }
         }
@@ -1373,12 +1419,12 @@ struct SheetBuilder {
             details: spell.details,
             characterClass: characterClass,
         )
-        for (bonus, owner) in bonuses {
+        for (bonus, owner, _) in bonuses {
             if let range = bonus.range { spell.details.range = range }
-            guard bonus.damage == nil, let note = bonus.note else { continue }
+            guard let text = bonus.text else { continue }
             spell.notes.append(Sheet.Spell.Note(
                 source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
-                text: note,
+                text: text,
             ))
         }
     }
@@ -1391,12 +1437,13 @@ struct SheetBuilder {
         return characterClass.spellcasting?.canCastRituals ?? false
     }
 
-    private func casting(
+    /// One, or one for each slot it can use.
+    private func castings(
         spell: SpellGrant,
         entry: Entry,
         details: Spell,
         owner: ActiveEntry,
-    ) -> Sheet.Spell.Casting {
+    ) -> [Sheet.Spell.Casting] {
         var caster = owner
         caster.spellcastingAbility = spell.ability ?? owner.spellcastingAbility
         let ownerContext = fullContext(owner: caster)
@@ -1417,19 +1464,26 @@ struct SheetBuilder {
         )
         var context = fullContext(owner: spellOwner)
         if let dc = spell.dc { context.spellSaveDC = dc.evaluate(context: ownerContext).bonus }
-        return Sheet.Spell.Casting(
-            id: PartReference(entry: owner.entry.id, part: spell.id).string,
-            name: owner.entry.name,
-            level: level,
-            costs: costs,
-            actions: spellActions(
-                owner: spellOwner,
-                context: context,
-                extra: level - details.level,
-                attackBonus: spell.attackBonus?.evaluate(context: ownerContext).bonus,
-            ),
-            isAvailable: canPay(costs),
-        )
+        let id = PartReference(entry: owner.entry.id, part: spell.id).string
+        func casting(level: Int, slot: Sheet.Action.Slot?) -> Sheet.Spell.Casting {
+            Sheet.Spell.Casting(
+                id: slot.map { "\(id)/\($0.id)" } ?? id,
+                name: [owner.entry.name, slot?.name].compactMap { $0 }.joined(separator: ": "),
+                level: level,
+                slot: slot?.id,
+                costs: costs,
+                actions: spellActions(
+                    owner: spellOwner,
+                    context: context,
+                    extra: level - details.level,
+                    attackBonus: spell.attackBonus?.evaluate(context: ownerContext).bonus,
+                ),
+                isAvailable: canPay(costs) && slot?.isAvailable != false,
+            )
+        }
+        guard spell.spellSlot != nil else { return [casting(level: level, slot: nil)] }
+        return slots(spell.spellSlot).filter { $0.level >= details.level }
+            .map { casting(level: $0.level, slot: $0) }
     }
 
     private func spellActions(
@@ -1503,7 +1557,7 @@ struct SheetBuilder {
 
     private func infusions() -> [Sheet.Infusion] {
         var infusions: [Sheet.Infusion] = []
-        for (grant, owner) in active.grants {
+        for (grant, owner) in grants.map({ ($0.grant, $0.owner) }) {
             guard case .infusion(let infusion) = grant else { continue }
             let items = infusion.items.compactMap { content.entries[$0] }
                 .map { Sheet.Reference(id: $0.id, name: $0.name) }

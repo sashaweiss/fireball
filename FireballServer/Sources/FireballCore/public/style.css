@@ -486,7 +486,7 @@ summary::before {
 details[open] > summary::before { transform: translateY(-3px) rotate(45deg); }
 summary:hover::before { border-color: var(--accent); }
 summary .muted { margin-left: auto; font-weight: 400; text-align: right; }
-.manual { color: var(--accent); }
+.prose { margin: 2px 0 0; }
 
 .slots li { padding: 3px 0; }
 .spells h3 { margin-top: var(--space-4); padding-bottom: var(--space-1); border-bottom: 1px solid var(--border); }
@@ -627,8 +627,9 @@ button.info { color: var(--muted); }
 .form .field p { margin: var(--space-1) 0; }
 .form .field > .row:has(.picker) { flex-wrap: nowrap; }
 .form .flag + .flag { margin-top: -8px; }
-.feature-body > * + * { margin-top: var(--space-3); }
-.counts { margin-bottom: var(--space-2); }
+.when { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-1); }
+.when > .limit { width: 100%; }
+.when input[type="number"] { width: 64px; }
 .field:has(> .growth > .nested), .field:has(> * > .growth > .nested) { grid-column: 1 / -1; }
 .growth .link { margin-top: var(--space-1); }
 .growth .nested { margin-top: 0; }

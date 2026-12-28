@@ -16,8 +16,7 @@ struct SheetRuleTests {
 
     private func entry(_ id: String, _ details: String, grants: String = "") -> String {
         """
-        {"id": "\(id)", "name": "\(id)", "text": "", "details": \(details), "grants": [\(grants)],
-         "isFullyAutomated": true}
+        {"id": "\(id)", "name": "\(id)", "text": "", "details": \(details), "grants": [\(grants)]}
         """
     }
 
@@ -48,20 +47,20 @@ struct SheetRuleTests {
     func copiesStandInForOriginals() throws {
         func points(_ id: String, _ amount: Int, copiedFrom: String = "") -> String {
             """
-            {"id": "\(id)", "name": "\(id)", "text": "", "details": {"kind": "feature"},
+            {"id": "\(id)", "name": "\(id)", "text": "", "details": {"kind": "classFeature"},
              "scaling": [{"id": "die", "name": "Die", "values": {"1": "1d\(amount)"}}],
              "grants": [
                {"type": "resource", "id": "points", "name": "Points", "maximum": "\(amount)",
                 "recovery": []},
                {"type": "effect", "id": "glow", "name": "Glow", "grants": []}],
-             "isFullyAutomated": true, "copiedFrom": [\(copiedFrom)]}
+             "copiedFrom": [\(copiedFrom)]}
             """
         }
         let content = try content(
             points("first", 4),
             points("second", 6, copiedFrom: #""first""#),
             points("third", 8, copiedFrom: #""second", "first""#),
-            entry("user", #"{"kind": "feature"}"#, grants: """
+            entry("user", #"{"kind": "classFeature"}"#, grants: """
             {"type": "action", "id": "use", "name": "Use", "activation": "action",
              "costs": [{"resource": "first#points", "amount": "1"}],
              "roll": "scale(first#die)", "effect": "first#glow"}
@@ -113,13 +112,13 @@ struct SheetRuleTests {
         let before = try strike(changed)
         #expect(before.source.id.string == "srd:feature/stunning-strike" && before.isAvailable)
         #expect(before.costs.map { $0.name } == ["Zonga Points"] && !before.costs[0].isMissing)
-        try CharacterChange.use(.init(action: before.id, healing: nil, amount: nil))
+        try CharacterChange.use(.init(action: before.id, healing: nil, amount: nil, slot: nil, regained: nil))
             .apply(to: &fighter, content: changed)
         let resources = Sheet.derive(character: fighter, content: changed).resources
         #expect(resources.map { $0.name } == ["Zonga Points"] && resources[0].used == 1)
 
         // Without the points, there's nothing to spend.
-        let removed = try content(monk, entry("zonga", #"{"kind": "feature"}"#))
+        let removed = try content(monk, entry("zonga", #"{"kind": "classFeature"}"#))
         let after = try strike(removed)
         #expect(!after.isAvailable && after.costs.map { $0.name } == ["Ki Points"])
         #expect(after.costs[0].isMissing)
@@ -140,8 +139,7 @@ struct SheetRuleTests {
            {"type": "modifier", "stat": "initiative", "operation": "add", "amount": "100",
             "level": 5},
            {"type": "modifier", "stat": "initiative", "operation": "add", "amount": "1000",
-            "level": 5, "usesCharacterLevel": true}],
-         "isFullyAutomated": true}
+            "level": 5, "usesCharacterLevel": true}]}
         """
         func initiative(kind: String) throws -> Int {
             let given = feature.replacingOccurrences(of: "%kind", with: kind)
@@ -158,7 +156,7 @@ struct SheetRuleTests {
             ]
             return Sheet.derive(character: fighter, content: content).initiative.total - 1
         }
-        #expect(try initiative(kind: "feature") == 1021)
+        #expect(try initiative(kind: "classFeature") == 1021)
         // A feat goes by the character's level, whichever class it's from.
         #expect(try initiative(kind: "feat") == 1122)
     }
@@ -172,23 +170,157 @@ struct SheetRuleTests {
             feat("strong", #""abilities": ["str"], "minimumScore": 15"#),
             feat("clever", #""abilities": ["int", "cha"]"#),
             feat("armored", #""proficiencies": ["armor.heavy"]"#),
-            feat("caster", #""needsSpellcasting": true"#),
             feat("next", #""entries": ["strong", "srd:race/elf"]"#),
-            feat("several", #""abilities": ["int"], "proficiencies": ["skill.arcana"], "needsSpellcasting": true"#),
+            feat("several", #""abilities": ["int"], "proficiencies": ["skill.arcana"]"#),
         )
-        func warnings(_ feats: String..., extra: String...) throws -> [String] {
+        func warnings(_ feats: String...) throws -> [String] {
             var fighter = try exampleFighter()
             fighter.grants = try feats.map { try grant(#"{"type": "entry", "entry": "\#($0)"}"#) }
-                + extra.map { try grant($0) }
             return Sheet.derive(character: fighter, content: content).warnings
         }
         #expect(try warnings("strong", "armored", "next").isEmpty)
         #expect(try warnings("clever") == ["clever needs 13 Intelligence or Charisma"])
         #expect(try warnings("next") == ["next needs strong or Elf"])
         #expect(try warnings("several")
-            == ["several needs 13 Intelligence, proficiency in Arcana, and a spell you can cast"])
-        let light = #"{"type": "spell", "id": "light", "spell": "srd:spell/light", "costs": []}"#
-        #expect(try warnings("caster", extra: light).isEmpty)
+            == ["several needs 13 Intelligence and proficiency in Arcana"])
+    }
+
+    @Test
+    func turnsNotesOnNumbersIntoEffects() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        fighter.grants = try [
+            #"{"type": "modifier", "stat": "initiative", "operation": "add", "amount": "5", "note": "while hidden"}"#,
+            #"{"type": "resistance", "damageType": "psychic", "note": "While hidden"}"#,
+            #"{"type": "rollMode", "on": "attack", "mode": "advantage", "note": "while hidden"}"#,
+        ].map { try grant($0) }
+        var sheet = Sheet.derive(character: fighter, content: content)
+        let initiative = sheet.initiative.total
+        // Both share one, and the roll only shows its note.
+        #expect(sheet.effects.map { $0.name } == ["While hidden"])
+        #expect(!sheet.resistances.contains(.psychic))
+        #expect(sheet.attacks[0].mode.mode == nil)
+        #expect(sheet.attacks[0].mode.notes == ["Advantage while hidden (Your adjustments)"])
+
+        try CharacterChange.setEffect(.init(effect: sheet.effects[0].id, isActive: true))
+            .apply(to: &fighter, content: content)
+        sheet = Sheet.derive(character: fighter, content: content)
+        #expect(sheet.initiative.total == initiative + 5)
+        #expect(sheet.resistances.contains(.psychic))
+    }
+
+    @Test
+    func checksArmorForAnyGrant() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        fighter.grants = try [
+            #"{"type": "resistance", "damageType": "psychic", "conditions": ["notWearingArmor"]}"#,
+            #"{"type": "resistance", "damageType": "force", "conditions": ["wearingArmor"]}"#,
+        ].map { try grant($0) }
+        func resists() -> [DamageType] {
+            Sheet.derive(character: fighter, content: content).resistances
+                .filter { $0 == .psychic || $0 == .force }
+        }
+        #expect(resists() == [.force])
+        fighter.inventory = []
+        #expect(resists() == [.psychic])
+    }
+
+    @Test
+    func showsProseByEntry() throws {
+        let content = try content(entry("rule", #"{"kind": "classFeature"}"#, grants: """
+        {"type": "prose", "text": "Early."}, {"type": "prose", "text": "Late.", "level": 20}
+        """))
+        var fighter = try exampleFighter()
+        fighter.grants = [try grant(#"{"type": "entry", "entry": "rule"}"#)]
+        let sheet = Sheet.derive(character: fighter, content: content)
+        #expect(sheet.prose == [EntryID(trusted: "rule"): ["Early."]])
+    }
+
+    @Test
+    func spendsAndRegainsSpellSlots() throws {
+        let content = try content(entry("magic", #"{"kind": "classFeature"}"#, grants: """
+        {"type": "resource", "id": "points", "name": "Points", "maximum": "9", "recovery": []},
+        {"type": "action", "id": "smite", "name": "Smite", "activation": "free",
+         "spellSlot": {"maximumCounted": 2}, "regains": [{"resource": "points", "amount": "1", "perExtra": "1"}],
+         "damage": [{"amount": "2d8", "perExtra": "1d8"}]},
+        {"type": "action", "id": "recover", "name": "Recover", "activation": "free",
+         "regainsSlots": {"maximumLevel": "2", "totalLevels": "3"}},
+        {"type": "spell", "id": "light", "spell": "srd:spell/shield", "spellSlot": {}}
+        """))
+        var wizard = try exampleFighter()
+        wizard.classes = [.init(id: EntryID(trusted: "srd:class/wizard"), level: 5)]
+        wizard.grants = [try grant(#"{"type": "entry", "entry": "magic"}"#)]
+        let points = try PartReference(string: "magic#points")
+        wizard.resourcesUsed[points] = 9
+        func use(_ action: String, slot: String? = nil, regained: [String: Int]? = nil) throws {
+            try CharacterChange.use(.init(
+                action: try PartReference(string: "magic#\(action)"),
+                healing: nil,
+                amount: nil,
+                slot: slot,
+                regained: regained,
+            )).apply(to: &wizard, content: content)
+        }
+        let smite = try #require(
+            Sheet.derive(character: wizard, content: content).actions.first { $0.name == "Smite" },
+        )
+        #expect(smite.slots.map { $0.id } == ["slot-1", "slot-2", "slot-3"])
+        #expect(smite.slots.map { $0.extra } == [0, 1, 1])
+        #expect(throws: CharacterChange.Rejection.self) { try use("smite") }
+        try use("smite", slot: "slot-1")
+        #expect(wizard.resourcesUsed[points] == 8)
+        try use("smite", slot: "slot-3")
+        #expect(wizard.resourcesUsed[points] == 6)
+        #expect(wizard.spellSlotsUsed == [1: 1, 3: 1])
+
+        wizard.spellSlotsUsed = [1: 2, 2: 1, 3: 1]
+        for regained in [["slot-3": 1], ["slot-1": 3], ["slot-1": 2, "slot-2": 1], ["slot-1": -1], [:]] {
+            var copy = wizard
+            #expect(throws: CharacterChange.Rejection.self) {
+                try CharacterChange.use(.init(
+                    action: try PartReference(string: "magic#recover"),
+                    healing: nil,
+                    amount: nil,
+                    slot: nil,
+                    regained: regained,
+                )).apply(to: &copy, content: content)
+            }
+        }
+        try use("recover", regained: ["slot-1": 1, "slot-2": 1])
+        #expect(wizard.spellSlotsUsed == [1: 1, 3: 1])
+
+        // A spell can need both.
+        let shield = EntryID(trusted: "srd:spell/shield")
+        let castings = Sheet.derive(character: wizard, content: content).spells
+            .first { $0.id == shield }?.castings ?? []
+        #expect(castings.map { $0.id }
+            == ["magic#light/slot-1", "magic#light/slot-2", "magic#light/slot-3"])
+        try CharacterChange.cast(.init(spell: shield, casting: "magic#light/slot-2", healing: nil))
+            .apply(to: &wizard, content: content)
+        #expect(wizard.spellSlotsUsed == [1: 1, 2: 1, 3: 1])
+    }
+
+    @Test
+    func copiesOfWeaponsFitTheirVariants() throws {
+        let weapon = """
+        "category": "martial", "range": "melee", "damage": {"amount": "1d8", "type": "slashing"},
+        "properties": []
+        """
+        let content = try content(
+            """
+            {"id": "saber", "name": "Saber", "text": "", "copiedFrom": ["srd:weapon/longsword"],
+             "details": {"kind": "weapon", \(weapon), "item": {}}}
+            """,
+            """
+            {"id": "relic", "name": "Relic", "text": "", "copiedFrom": ["srd:weapon/longsword"],
+             "details": {"kind": "weapon", \(weapon), "item": {"rarity": "rare"}}}
+            """,
+        )
+        let tongue = try #require(content.entries.values.first { $0.name == "Flame Tongue" })
+        guard case .variant(let variant) = tongue.details else { return }
+        #expect(variant.bases.matches(try #require(content.entries[EntryID(trusted: "saber")])))
+        #expect(!variant.bases.matches(try #require(content.entries[EntryID(trusted: "relic")])))
     }
 
     @Test
@@ -314,7 +446,7 @@ struct SheetRuleTests {
                 grants: #"{"type": "entry", "entry": "bolt"}"#,
             ),
             """
-            {"id": "bolt", "name": "Bolt", "text": "", "isFullyAutomated": true,
+            {"id": "bolt", "name": "Bolt", "text": "", 
              "details": {"kind": "spell", "level": 0, "school": "evocation", "castingTime": "", "range": "", "duration": ""},
              "scaling": [{"id": "dice", "name": "Dice", "values": {"1": "1d10", "5": "2d10"}}],
              "grants": [{"type": "action", "id": "a", "name": "Bolt", "activation": "action",
@@ -365,7 +497,7 @@ struct SheetRuleTests {
                 #"{"kind": "feat", "isRepeatable": true}"#,
                 grants: #"{"type": "modifier", "stat": "speed.walk", "operation": "add", "amount": "5"}"#,
             ),
-            entry("picks", #"{"kind": "feature"}"#, grants: ["a", "b"].map {
+            entry("picks", #"{"kind": "classFeature"}"#, grants: ["a", "b"].map {
                 #"{"type": "choice", "id": "\#($0)", "name": "\#($0)", "count": "1", "from": {"type": "entries", "kind": "feat"}}"#
             }.joined(separator: ",")),
         )
@@ -391,7 +523,7 @@ struct SheetRuleTests {
         let content = try content(
             entry("a", details, grants: shared),
             entry("b", details, grants: shared),
-            entry("shared", #"{"kind": "feature"}"#, grants: """
+            entry("shared", #"{"kind": "classFeature"}"#, grants: """
             {"type": "modifier", "stat": "speed.walk", "operation": "add", "amount": "10", "level": 3}
             """),
         )

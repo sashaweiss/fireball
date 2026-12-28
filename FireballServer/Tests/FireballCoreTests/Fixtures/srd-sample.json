@@ -37,30 +37,28 @@
         { "type": "entry", "level": 1, "entry": "srd:feature/fighting-style" },
         { "type": "entry", "level": 1, "entry": "srd:feature/second-wind" },
         { "type": "entry", "level": 1, "entry": "srd:feature/pastimes" }
-      ],
-      "isFullyAutomated": false
+      ]
     },
     {
       "id": "srd:feature/fighting-style",
       "name": "Fighting Style",
       "text": "You adopt a particular style of fighting as your specialty. Choose one of the following options, such as [Defense](srd:feature/defense). You can’t take a Fighting Style option more than once, even if you later get to choose again.",
-      "details": { "kind": "feature" },
+      "details": { "kind": "classFeature" },
       "grants": [
         {
           "type": "choice",
           "id": "style",
           "name": "Fighting Style",
           "count": "1",
-          "from": { "type": "entries", "kind": "feature", "tags": ["fighting-style"] }
+          "from": { "type": "entries", "kind": "classFeature", "tags": ["fighting-style"] }
         }
-      ],
-      "isFullyAutomated": true
+      ]
     },
     {
       "id": "srd:feature/second-wind",
       "name": "Second Wind",
       "text": "You have a limited well of stamina that you can draw on to protect yourself from harm. On your turn, you can use a bonus action to regain hit points equal to 1d10 + your fighter level.\n\nOnce you use this feature, you must finish a short or long rest before you can use it again.",
-      "details": { "kind": "feature" },
+      "details": { "kind": "classFeature" },
       "scaling": [
         { "id": "uses", "name": "Second Wind", "values": { "1": "1" } }
       ],
@@ -80,14 +78,13 @@
           "costs": [{ "resource": "second-wind", "amount": "1" }],
           "healing": { "amount": "1d10 + classLevel" }
         }
-      ],
-      "isFullyAutomated": true
+      ]
     },
     {
       "id": "srd:feature/pastimes",
       "name": "Pastimes",
       "text": "You know how to pass the time.",
-      "details": { "kind": "feature" },
+      "details": { "kind": "classFeature" },
       "scaling": [
         {
           "id": "count",
@@ -103,14 +100,13 @@
           "count": "scale(count)",
           "from": { "type": "proficiencies", "proficiencies": ["tool.Dice", "tool.Lute", "tool.Drum"] }
         }
-      ],
-      "isFullyAutomated": true
+      ]
     },
     {
       "id": "srd:feature/defense",
       "name": "Defense",
       "text": "While you are wearing armor, you gain a +1 bonus to AC.",
-      "details": { "kind": "feature" },
+      "details": { "kind": "classFeature" },
       "tags": ["fighting-style"],
       "grants": [
         {
@@ -120,8 +116,7 @@
           "amount": "1",
           "conditions": ["wearingArmor"]
         }
-      ],
-      "isFullyAutomated": true
+      ]
     },
     {
       "id": "srd:weapon/longsword",
@@ -134,15 +129,13 @@
         "range": "melee",
         "damage": { "amount": "1d8", "type": "slashing" },
         "versatileDamage": "1d10"
-      },
-      "isFullyAutomated": true
+      }
     },
     {
       "id": "srd:rule/versatile",
       "name": "Versatile",
       "text": "This weapon can be used with one or two hands. A damage value in parentheses appears with the property—the damage when the weapon is used with two hands to make a melee attack.",
-      "details": { "kind": "rule" },
-      "isFullyAutomated": false
+      "details": { "kind": "rule" }
     },
     {
       "id": "srd:spell/fireball",
@@ -169,8 +162,7 @@
           "save": { "ability": "dex", "dc": "spellDC", "isHalfOnSuccess": true },
           "damage": [{ "amount": "8d6", "type": "fire", "perExtra": "1d6" }]
         }
-      ],
-      "isFullyAutomated": true
+      ]
     }
   ]
 }

@@ -6,15 +6,15 @@ import Testing
 struct InfusionTests {
     private static let pack = """
     {"schemaVersion": 1, "id": "test", "name": "Test", "entries": [
-      {"id": "smith", "name": "Smith", "text": "", "isFullyAutomated": true,
+      {"id": "smith", "name": "Smith", "text": "", 
        "details": {"kind": "class", "hitDie": 8, "primaryAbilities": ["int"],
         "spellcasting": {"ability": "int", "slots": "half"}},
        "grants": [{"type": "entry", "entry": "runes", "level": 2}]},
-      {"id": "runes", "name": "Runes", "text": "", "isFullyAutomated": true, "details": {"kind": "feature"},
+      {"id": "runes", "name": "Runes", "text": "", "details": {"kind": "classFeature"},
        "scaling": [{"id": "most", "name": "Most", "values": {"2": "2", "6": "3"}}],
        "grants": [
         {"type": "choice", "id": "picks", "name": "Runes", "count": "5",
-         "from": {"type": "entries", "kind": "feature", "tags": ["rune"]}},
+         "from": {"type": "entries", "kind": "classFeature", "tags": ["rune"]}},
         {"type": "modifier", "stat": "infusedItems", "operation": "add", "amount": "scale(most)"}]},
       \(rune("edge-rune", items: "edge")),
       \(rune("shell-rune", items: "shell")),
@@ -22,24 +22,24 @@ struct InfusionTests {
       \(rune("orb-rune", items: "orb")),
       \(rune("bolt-rune", items: "bolt")),
       \(rune("lost-rune", items: "other:gear/lost")),
-      {"id": "edge", "name": "Edge", "text": "", "isFullyAutomated": true,
+      {"id": "edge", "name": "Edge", "text": "", 
        "details": {"kind": "variant", "item": {"rarity": "common", "requiresAttunement": true},
         "bases": {"kind": "weapon"}, "magicBonus": 1, "extraMagicBonus": "scale(more)"},
        "scaling": [{"id": "more", "name": "More", "values": {"5": "1"}}],
        "grants": [{"type": "resource", "id": "charges", "name": "Charges", "maximum": "3", "recovery": []},
         {"type": "action", "id": "flash", "name": "Flash", "activation": "reaction",
          "costs": [{"resource": "charges", "amount": "1"}], "save": {"ability": "con", "dc": "spellDC"}}]},
-      {"id": "shell", "name": "Shell", "text": "", "isFullyAutomated": true,
+      {"id": "shell", "name": "Shell", "text": "", 
        "details": {"kind": "variant", "item": {"rarity": "common"}, "bases": {"kind": "armor"},
         "magicBonus": 1, "extraMagicBonus": "scale(more)"},
        "scaling": [{"id": "more", "name": "More", "values": {"5": "1"}}]},
-      {"id": "throw", "name": "Throw", "text": "", "isFullyAutomated": true,
+      {"id": "throw", "name": "Throw", "text": "", 
        "details": {"kind": "variant", "item": {"rarity": "common"},
         "bases": {"kind": "weapon", "property": "thrown"}, "magicBonus": 1}},
-      {"id": "bolt", "name": "Bolt", "text": "", "isFullyAutomated": true,
+      {"id": "bolt", "name": "Bolt", "text": "", 
        "details": {"kind": "variant", "item": {"rarity": "common", "requiresAttunement": true},
         "bases": {"kind": "weapon", "property": "ammunition"}, "removedProperty": "loading"}},
-      {"id": "orb", "name": "Orb", "text": "", "isFullyAutomated": true,
+      {"id": "orb", "name": "Orb", "text": "", 
        "details": {"kind": "gear", "rarity": "common", "weight": 5},
        "grants": [{"type": "modifier", "stat": "armorClass", "operation": "add", "amount": "1"},
         {"type": "action", "id": "zap", "name": "Zap", "activation": "action",
@@ -49,8 +49,8 @@ struct InfusionTests {
 
     private static func rune(_ id: String, items: String) -> String {
         """
-        {"id": "\(id)", "name": "\(id)", "text": "", "details": {"kind": "feature"}, "tags": ["rune"],
-         "grants": [{"type": "infusion", "items": ["\(items)"]}], "isFullyAutomated": true}
+        {"id": "\(id)", "name": "\(id)", "text": "", "details": {"kind": "classFeature"}, "tags": ["rune"],
+         "grants": [{"type": "infusion", "items": ["\(items)"]}]}
         """
     }
 
@@ -351,7 +351,7 @@ struct InfusionTests {
             (#""nothing""#, "no entry 'nothing'"),
         ] {
             let json = """
-            {"id": "x", "name": "x", "text": "", "details": {"kind": "feature"}, "isFullyAutomated": true,
+            {"id": "x", "name": "x", "text": "", "details": {"kind": "classFeature"}, 
              "grants": [{"type": "infusion", "items": [\(items)]}]}
             """
             let entry = try StrictJSON.decode(Entry.self, data: Data(json.utf8))

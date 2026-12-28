@@ -127,6 +127,30 @@ struct Sheet: Encodable, Sendable {
             let isTemporary: Bool
         }
 
+        struct Slot: Encodable, Sendable {
+            /// `slot-3` or `pact`.
+            let id: String
+            let name: String
+            let level: Int
+            /// How many levels above the lowest it counts for.
+            let extra: Int
+            let isAvailable: Bool
+        }
+
+        struct Gain: Encodable, Sendable {
+            let resource: PartReference
+            let name: String
+            let amount: Int
+            let perExtra: Int
+        }
+
+        struct SlotGain: Encodable, Sendable {
+            let maximumLevel: Int
+            /// Nil for one slot.
+            let totalLevels: Int?
+            let isPactOnly: Bool
+        }
+
         let id: PartReference
         let name: String
         let source: Reference
@@ -143,6 +167,10 @@ struct Sheet: Encodable, Sendable {
         let roll: Amount?
         let effect: PartReference?
         let consumesItem: Bool
+        /// The spell slots to pick one from, if it spends one.
+        let slots: [Slot]
+        let regains: [Gain]
+        let regainsSlots: SlotGain?
         /// False if the character can't pay the costs.
         let isAvailable: Bool
     }
@@ -160,10 +188,12 @@ struct Sheet: Encodable, Sendable {
     struct Spell: Encodable, Sendable {
         /// One way to cast it.
         struct Casting: Encodable, Sendable {
-            /// `slot-3`, `pact`, `ritual`, `free`, or what grants it.
+            /// The slot, `ritual`, `free`, or what grants it.
             let id: String
             let name: String
             let level: Int
+            /// The slot it uses, if any: `slot-3` or `pact`.
+            var slot: String?
             /// Besides the slot.
             let costs: [Action.Cost]
             /// What it does at this level.
@@ -201,10 +231,22 @@ struct Sheet: Encodable, Sendable {
     }
 
     struct SpellSlots: Encodable, Sendable {
+        /// `slot-3` or `pact`.
+        let id: String
+        let name: String
         let level: Int
         let isPact: Bool
         let maximum: Int
         let used: Int
+
+        init(level: Int, isPact: Bool, maximum: Int, used: Int) {
+            id = isPact ? "pact" : "slot-\(level)"
+            name = isPact ? "Pact slot (level \(level))" : "Level \(level)"
+            self.level = level
+            self.isPact = isPact
+            self.maximum = maximum
+            self.used = used
+        }
     }
 
     struct Speed: Encodable, Sendable {
@@ -245,7 +287,6 @@ struct Sheet: Encodable, Sendable {
         let level: Int
         /// The feature whose choice picked it, if one did.
         let parent: EntryID?
-        let isFullyAutomated: Bool
     }
 
     /// One the character knows, whether or not it's in an item.
@@ -315,6 +356,8 @@ struct Sheet: Encodable, Sendable {
         let affectsAbilityScores: Bool
         /// For where a race's ability score increase goes.
         let increase: Increase?
+        /// What entries need one of to be offered.
+        var tags: [String] = []
 
         struct Increase: Encodable, Sendable {
             let amount: Int
@@ -362,6 +405,8 @@ struct Sheet: Encodable, Sendable {
     let spellSlots: [SpellSlots]
     let resources: [Resource]
     let features: [Feature]
+    /// Rules to show with whatever comes from each entry, such as its actions.
+    let prose: [EntryID: [String]]
     let inventory: [Item]
     let maximumAttunements: Int
     let infusions: [Infusion]
