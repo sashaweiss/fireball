@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Rework pickers with tags
+- Show "all tags" from Content
+- Improved clickable references from "features that affect another feature or action"
+- Attempt to simplify builders
+
 ## 0.4.1
 
 ### Windows
