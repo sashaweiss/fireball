@@ -471,7 +471,7 @@ export async function sheetPage(id) {
 
   function askForRegained(action, onDone) {
     const { maximumLevel, totalLevels, isPactOnly } = action.regainsSlots;
-    const slots = sheet.spellSlots.filter((x) => x.used > 0 && x.level <= maximumLevel && (x.isPact || !isPactOnly));
+    const slots = sheet.spellSlots.filter((x) => x.used > 0 && x.level <= Math.min(maximumLevel, totalLevels ?? maximumLevel) && (x.isPact || !isPactOnly));
     if (!slots.length) return toast("No spell slots to regain");
     const regained = {};
     return showDialog(action.name, (close) => h("form", { onsubmit: (event) => { event.preventDefault(); close(); onDone(regained); } },
@@ -500,8 +500,11 @@ export async function sheetPage(id) {
     });
   }
 
-  // Rules that come with an entry, for the player to remember.
-  const prose = (id) => sheet.prose[id]?.map((x) => h("p", { class: "prose small" }, x));
+  // Rules that come with an entry, for the player to remember. Shown once: with
+  // its first action, or its resource, or in Features.
+  const prose = (id) => sheet.prose[id]?.map((x) => h("p", { class: "reminder" }, x));
+  const actionWithProse = (id) => sheet.actions.find((x) => x.source.id === id);
+  const hasResource = (id) => sheet.resources.some((x) => x.sources.some((y) => y.id === id));
 
   // Adds an amount's extra for each use spent beyond the first.
   function scale({ amount, perExtra }, extra) {
@@ -640,9 +643,9 @@ export async function sheetPage(id) {
           ...action.costs.map((cost) => `Costs ${cost.amount}${cost.maximumAmount ? " or more" : ""} ${cost.name}${cost.isMissing ? ", which you don't have" : ""}`),
           action.slots.length > 0 && "Costs a spell slot",
           ...action.regains.map((x) => `Regain ${x.amount}${x.perExtra ? " or more" : ""} ${x.name}`),
-          action.regainsSlots && "Regain spell slots",
+          action.regainsSlots && (typeof action.regainsSlots.totalLevels === "number" ? "Regain spell slots" : "Regain a spell slot"),
           action.consumesItem && "Uses it up",
-        ].filter(Boolean).join(" · ")), prose(action.source.id))))));
+        ].filter(Boolean).join(" · ")), actionWithProse(action.source.id) === action && prose(action.source.id))))));
   }
 
   // What's left of something, with buttons to spend and regain it.
@@ -676,7 +679,7 @@ export async function sheetPage(id) {
             recovery(resource) && `Regain ${recovery(resource)}`,
             resource.sources.length > 1 && `From ${resource.sources.map((x) => x.name).join(", ")}`,
           ].filter(Boolean).join(" · ")),
-          resource.sources.filter((x) => !sheet.actions.some((y) => y.source.id === x.id)).map((x) => prose(x.id)));
+          resource.sources.filter((x) => !actionWithProse(x.id)).map((x) => prose(x.id)));
       }), dice));
   }
 
@@ -869,7 +872,8 @@ export async function sheetPage(id) {
     const picks = feature.children.length > 3 ? `${feature.children.length} picked` : feature.children.map((x) => x.name).join(", ");
     const note = [isNested ? item && "In use" : feature.source, picks].filter(Boolean).join(" · ");
     return h("details", { "data-key": feature.key },
-      h("summary", {}, feature.name, note && h("span", { class: "muted small" }, ` ${note}`), prose(feature.id)),
+      h("summary", {}, feature.name, note && h("span", { class: "muted small" }, ` ${note}`),
+        !actionWithProse(feature.id) && !hasResource(feature.id) && prose(feature.id)),
       feature.children.length > 0 && h("div", { class: "nested" }, feature.children.map((x) => featureRow(x, true))),
       renderMarkdown(feature.text, openEntry),
       infusion && h("div", { class: "row" },

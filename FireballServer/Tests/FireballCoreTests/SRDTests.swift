@@ -181,7 +181,7 @@ struct SRDTests {
         var paladin = try character([("paladin", 11)])
         paladin.inventory = [carried("weapon/mace"), carried("weapon/longbow")]
         #expect(sheet(paladin).attacks.map { $0.extraDamage.map { $0.damage.amount.string } }
-            == [["2d8", "1d8"], [], []])
+            == [["1d8"], [], []])
     }
 
     @Test

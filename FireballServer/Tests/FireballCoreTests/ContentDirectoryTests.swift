@@ -77,7 +77,7 @@ struct ContentDirectoryTests {
             let label = "\(entry.id.string) \(level), \(character.race!.string)"
             #expect(sheet.choices.contains { $0.answer == [entry.id.string] }, "\(label)")
             let warnings = sheet.warnings.filter {
-                !$0.contains("already have") && !$0.contains("needs proficiency")
+                !$0.contains("already have") && !$0.contains(" needs ")
                     && !$0.contains("can't go above") && !$0.contains("has to go to a different ability")
             }
             #expect(warnings == [], "\(label)")

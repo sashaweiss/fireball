@@ -234,7 +234,7 @@ struct SheetRuleTests {
         var fighter = try exampleFighter()
         fighter.grants = [try grant(#"{"type": "entry", "entry": "rule"}"#)]
         let sheet = Sheet.derive(character: fighter, content: content)
-        #expect(sheet.prose == [EntryID(trusted: "rule"): ["Early."]])
+        #expect(sheet.prose[EntryID(trusted: "rule")] == ["Early."])
     }
 
     @Test

@@ -20,8 +20,7 @@ The packs are small: a few thousand entries in a few megabytes of JSON. `jq` rea
   "text": "A bright streak flashes from your pointing finger ...",
   "details": { "kind": "spell", "level": 3, "school": "evocation", ... },
   "tags": ["sorcerer-spell", "wizard-spell"],
-  "grants": [{ "type": "action", "id": "cast", "damage": [...], ... }],
-  "isFullyAutomated": true
+  "grants": [{ "type": "action", "id": "cast", "damage": [...], ... }]
 }
 ```
 
@@ -94,5 +93,5 @@ For anything longer, such as joining entries or comparing numbers in text with t
 - **Refer by ID, not by name.** Names repeat (each class has its own Spellcasting), and an ID's prefix says which book it's from.
 - **An entry isn't always where you expect.** Fighting styles, invocations, maneuvers, conditions, and actions are entries of their own, usually found by tag. A class's features are separate entries that its `entry` grants refer to.
 - **The grants might be on another entry.** `mpmm:feature/fire-resistance` has only text: the resistance is on the subrace that grants it. Before reporting a gap, look at what refers to the entry, and at what it refers to.
-- **`isFullyAutomated: false` is a hint, not a to-do list.** It also covers rules that a sheet can't do. The text says which.
+- **A `prose` grant marks a rule that the sheet only reminds the player of.** Look for those first when deciding what to automate.
 - **Be suspicious of no results.** Before saying that something isn't there, run the same query for something you know is.
