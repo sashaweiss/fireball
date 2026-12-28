@@ -1068,14 +1068,25 @@ struct SheetBuilder {
             let grant = active.grant
             let owner = active.owner
             guard case .action(let action) = grant else { return nil }
-            // These are part of the spell instead.
-            if case .spell = owner.entry.details { return nil }
+            if isPartOfCasting(action, owner: owner) { return nil }
             let id = PartReference(entry: owner.entry.id, part: action.id)
             guard seen.insert(id).inserted else { return nil }
             return self.action(action, owner: owner, context: fullContext(owner: owner))
         }
         return Action.Activation.allCases.flatMap { activation in
             actions.filter { $0.activation == activation }
+        }
+    }
+
+    /// A spell's own actions are shown with its castings. The ones in its
+    /// effects are for afterward.
+    private func isPartOfCasting(_ action: Action, owner: ActiveEntry) -> Bool {
+        guard case .spell = owner.entry.details else { return false }
+        return owner.entry.grants.contains { leveled in
+            switch leveled.grant {
+            case .action(let own): own.id == action.id
+            default: false
+            }
         }
     }
 

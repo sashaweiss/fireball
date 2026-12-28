@@ -37,7 +37,9 @@ struct MechanicsTests {
          "grants": [
            {"type": "effect", "id": "ward", "name": "Ward", "grants": [
              {"type": "modifier", "stat": "armorClassBase", "operation": "atLeast",
-              "amount": "13 + mod(dex)", "conditions": ["notWearingArmor"]}]},
+              "amount": "13 + mod(dex)", "conditions": ["notWearingArmor"]},
+             {"type": "action", "id": "push", "name": "Push", "activation": "bonusAction",
+              "save": {"ability": "str", "dc": "spellDC", "isHalfOnSuccess": false}}]},
            {"type": "action", "id": "cast", "name": "Ward2", "activation": "action", "effect": "ward"}]},
         {"id": "wand", "name": "Wand", "text": "", 
          "details": {"kind": "gear"},
@@ -174,6 +176,21 @@ struct MechanicsTests {
         #expect(self.sheet(mage).spellSlots[1].used == 1)
         try apply("rest", #"{"kind": "long"}"#, to: &mage)
         #expect(self.sheet(mage).spellSlots.allSatisfy { $0.used == 0 })
+    }
+
+    @Test
+    func spellEffectsGiveActions() throws {
+        var mage = try mage(level: 3)
+        // The spell still goes by the class that has it.
+        mage.classes.insert(.init(id: id("witch"), level: 1), at: 0)
+        #expect(sheet(mage).actions.isEmpty)
+        try apply("cast", #"{"spell": "ward", "casting": "slot-2"}"#, to: &mage)
+        let sheet = sheet(mage)
+        #expect(sheet.actions.map { $0.name } == ["Push"] && sheet.actions[0].save?.dc == 13)
+        #expect(sheet.spells[1].castings[0].actions.map { $0.name } == ["Ward2"])
+        try apply("use", #"{"action": "ward#push"}"#, to: &mage)
+        try apply("effect", #"{"effect": "ward#ward", "isActive": false}"#, to: &mage)
+        #expect(self.sheet(mage).actions.isEmpty)
     }
 
     @Test
