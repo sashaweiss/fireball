@@ -317,8 +317,10 @@ struct MechanicsTests {
         fighter.damageTaken = 9
         try apply("add-item", #"{"item": "potion", "quantity": 2}"#, to: &fighter)
         #expect(sheet(fighter).actions.first { $0.name == "Drink" }?.healing?.amount.string == "2d4 + 2")
+        fighter.inventory[3].note = "Smells odd"
         try apply("use", #"{"action": "potion#drink", "healing": 5}"#, to: &fighter)
         #expect(fighter.damageTaken == 4 && fighter.inventory[3].quantity == 1)
+        #expect(fighter.inventory[3].note == "Smells odd")
         try apply("use", #"{"action": "potion#drink", "healing": 5}"#, to: &fighter)
         #expect(fighter.inventory.count == 3)
         #expect(!sheet(fighter).actions.contains { $0.name == "Drink" })

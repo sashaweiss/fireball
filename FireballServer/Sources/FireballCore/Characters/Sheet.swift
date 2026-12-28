@@ -324,6 +324,7 @@ struct Sheet: Encodable, Sendable {
         let canEquip: Bool
         /// Nil if it doesn't have one of the character's.
         let infusion: Infusion?
+        let note: String?
     }
 
     struct Choice: Encodable, Sendable {

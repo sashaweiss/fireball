@@ -1581,6 +1581,7 @@ struct SheetBuilder {
                         isCarriedByOther: $0.isCarriedByOther,
                     )
                 },
+                note: item.note,
             )
         }
     }

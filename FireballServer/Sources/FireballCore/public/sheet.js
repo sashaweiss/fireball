@@ -717,12 +717,13 @@ export async function sheetPage(id) {
 
   function itemRow(item) {
     const manage = item.infusion ? { "aria-label": `Manage ${item.name}`, onclick: () => manageInfused(item) }
-      : { "aria-label": `Change quantity of ${item.name}`, onclick: () => changeQuantity(item) };
+      : { "aria-label": `Edit ${item.name}`, onclick: () => editItem(item) };
     const isHere = !item.infusion?.isCarriedByOther;
     return h("li", { class: "row" },
       h("span", { class: "grow" },
         entryLink(item.entry, item.name),
-        item.quantity > 1 && ` × ${item.quantity}`, prose(item.entry)),
+        item.quantity > 1 && ` × ${item.quantity}`,
+        item.note && h("p", { class: "item-note muted small" }, item.note), prose(item.entry)),
       h("button", { type: "button", class: "plain", "data-key": `manage-${item.id}`, "data-next": "infuse", ...manage }, "⋯"),
       isHere && item.requiresAttunement && h("label", { class: "attuned" }, h("input", {
         type: "checkbox", checked: item.isAttuned, "data-key": `attune-${item.id}`, "aria-label": `Attune ${item.name}`,
@@ -810,16 +811,20 @@ export async function sheetPage(id) {
   function manageInfused(item) {
     const { feature, returns, isCarriedByOther } = item.infusion;
     showDialog(item.name, (close) => {
-      const send = (name, body) => () => { close(); change(name, { item: item.id, ...body }); };
+      const note = noteInput(item);
+      const saveNote = () => note.value === note.defaultValue || change("item", { item: item.id, note: note.value });
+      const send = (name, body) => async () => { if (await saveNote() && await change(name, { item: item.id, ...body })) close(); };
       return [
         h("p", {}, "This has your infusion ", entryLink(feature.id, feature.name), "."),
         h("p", {}, isCarriedByOther ? "Someone else has it, so it does nothing for you. It still counts toward your limit."
           : "If someone else carries it, it does nothing for you, but still counts toward your limit."),
         h("p", {}, returns ? `If you end the infusion, you get your ordinary ${returns.name} back.` : "If you end the infusion, this leaves your inventory."),
         h("div", { class: "row" },
-          h("button", { type: "button", class: "primary", onclick: send("lend-infused", { isCarriedByOther: !isCarriedByOther }) },
+          h("button", { type: "button", onclick: send("lend-infused", { isCarriedByOther: !isCarriedByOther }) },
             isCarriedByOther ? "Take it" : "Give it to someone else"),
           h("button", { type: "button", onclick: send("end-infusion") }, "End infusion")),
+        h("label", { class: "field" }, "Note", note),
+        h("button", { type: "button", class: "primary", onclick: async () => { if (await saveNote()) close(); } }, "Save"),
       ];
     });
   }
@@ -844,14 +849,19 @@ export async function sheetPage(id) {
     }
   }
 
-  function changeQuantity(item) {
+  const noteInput = (item) => h("textarea", { rows: 3, value: item.note ?? "" });
+
+  function editItem(item) {
     showDialog(item.name, (close) => {
       const quantity = h("input", { type: "number", min: 0, value: String(item.quantity), "aria-label": "Quantity" });
-      const save = async (count) => { if (await change("quantity", { item: item.id, quantity: count })) close(); };
-      return h("form", { class: "row", onsubmit: (event) => { event.preventDefault(); save(Number(quantity.value)); } },
+      const note = noteInput(item);
+      const save = async (body) => { if (await change("item", { item: item.id, ...body })) close(); };
+      return h("form", { onsubmit: (event) => { event.preventDefault(); save({ quantity: Number(quantity.value), note: note.value }); } },
         h("label", { class: "field" }, "Quantity", quantity),
-        h("button", { type: "submit", class: "primary" }, "Save"),
-        h("button", { type: "button", onclick: () => save(0) }, "Remove it"));
+        h("label", { class: "field" }, "Note", note),
+        h("div", { class: "row" },
+          h("button", { type: "submit", class: "primary" }, "Save"),
+          h("button", { type: "button", onclick: () => save({ quantity: 0 }) }, "Remove it")));
     });
   }
 

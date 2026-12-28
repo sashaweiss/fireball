@@ -113,10 +113,13 @@ enum CharacterChange: Sendable {
         let source: EntryID?
     }
 
-    struct SetQuantity: Codable, Sendable {
+    /// Replaces the fields that are present.
+    struct UpdateItem: Codable, Sendable {
         let item: UUID
         /// Zero removes the item.
-        let quantity: Int
+        let quantity: Int?
+        /// Empty removes the note.
+        let note: String?
     }
 
     struct Answer: Codable, Sendable {
@@ -158,7 +161,7 @@ enum CharacterChange: Sendable {
     case infuse(Infuse)
     case endInfusion(EndInfusion)
     case lendInfused(LendInfused)
-    case setQuantity(SetQuantity)
+    case updateItem(UpdateItem)
     case answer(Answer)
     case setGrants(SetGrants)
     case setLayout(SetLayout)
@@ -185,7 +188,7 @@ enum CharacterChange: Sendable {
             self = .endInfusion(try StrictJSON.decode(EndInfusion.self, data: data))
         case "lend-infused":
             self = .lendInfused(try StrictJSON.decode(LendInfused.self, data: data))
-        case "quantity": self = .setQuantity(try StrictJSON.decode(SetQuantity.self, data: data))
+        case "item": self = .updateItem(try StrictJSON.decode(UpdateItem.self, data: data))
         case "answer": self = .answer(try StrictJSON.decode(Answer.self, data: data))
         case "grants": self = .setGrants(try StrictJSON.decode(SetGrants.self, data: data))
         case "layout": self = .setLayout(try StrictJSON.decode(SetLayout.self, data: data))
@@ -304,17 +307,8 @@ enum CharacterChange: Sendable {
                 character.inventory[index].isEquipped = false
                 character.inventory[index].isAttuned = false
             }
-        case .setQuantity(let change):
-            try Self.check(change.quantity)
-            let index = try Self.index(item: change.item, character: character)
-            guard change.quantity <= 1 || character.inventory[index].infusion == nil else {
-                throw Rejection("an infusion is only in one item")
-            }
-            if change.quantity == 0 {
-                character.inventory.remove(at: index)
-            } else {
-                character.inventory[index].quantity = change.quantity
-            }
+        case .updateItem(let change):
+            try Self.update(item: change, character: &character)
         case .answer(let change):
             character.answers[change.choice] = change.answer.isEmpty ? nil : change.answer
         case .setGrants(let change):
@@ -351,6 +345,27 @@ enum CharacterChange: Sendable {
             throw Rejection("no such item")
         }
         return index
+    }
+
+    private static func update(item change: UpdateItem, character: inout PlayerCharacter) throws {
+        let index = try index(item: change.item, character: character)
+        var item = character.inventory[index]
+        if let note = change.note {
+            let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            item.note = trimmed.isEmpty ? nil : trimmed
+        }
+        if let quantity = change.quantity {
+            try check(quantity)
+            guard quantity <= 1 || item.infusion == nil else {
+                throw Rejection("an infusion is only in one item")
+            }
+            item.quantity = quantity
+        }
+        if item.quantity == 0 {
+            character.inventory.remove(at: index)
+        } else {
+            character.inventory[index] = item
+        }
     }
 
     private static func equip(
@@ -452,9 +467,16 @@ enum CharacterChange: Sendable {
             let index = try index(item: infused.id, character: character)
             target = endInfusion(index: index, character: &character)
         }
+        // One from a stack has the stack's note too.
+        var note = target?.note
         if let index = character.inventory.firstIndex(where: {
             $0.infusion?.feature == change.infusion
-        }) { endInfusion(index: index, character: &character) }
+        }) {
+            let last = character.inventory[index]
+            // An infusion that makes its own item makes the same one again.
+            if base == nil, last.item == change.item { note = last.note }
+            endInfusion(index: index, character: &character)
+        }
         while
             character.inventory.count(where: { $0.infusion != nil }) >= sheet.maximumInfusedItems.total,
             let oldest = character.inventory.firstIndex(where: { $0.infusion != nil })
@@ -484,6 +506,7 @@ enum CharacterChange: Sendable {
                 isOwnItem: target != nil,
                 isCarriedByOther: isSomeoneElses,
             ),
+            note: note,
         ))
     }
 
@@ -502,6 +525,7 @@ enum CharacterChange: Sendable {
         guard item.infusion?.isOwnItem == true, let base = item.base else { return nil }
         if let stack = character.inventory.firstIndex(where: {
             $0.item == base && $0.infusion == nil && $0.isEquipped == item.isEquipped
+                && $0.note == item.note
         }) {
             character.inventory[stack].quantity += 1
             return character.inventory[stack]
@@ -512,6 +536,7 @@ enum CharacterChange: Sendable {
             quantity: 1,
             isEquipped: item.isEquipped,
             isAttuned: false,
+            note: item.note,
         )
         character.inventory.insert(ordinary, at: index)
         return ordinary

@@ -459,6 +459,7 @@ dd + dt { margin-top: var(--space-2); }
 .infused { margin: var(--space-2) 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
 .inventory .plain { min-width: 28px; min-height: 24px; border-radius: var(--radius); }
 .inventory .plain:hover { background: var(--soft); }
+.item-note { margin: 2px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
 .inventory > .row, .effects > ul + button { margin-top: var(--space-3); }
 .inventory > .row .grow { min-width: 200px; }
 
@@ -791,7 +792,7 @@ dialog > header button.plain:hover { background: var(--soft); }
 @media (max-width: 560px) { .level { grid-template-columns: 1fr; gap: 6px; } }
 
 .dialog-body label.field { display: block; }
-.dialog-body label.field > :is(input, select) { display: block; width: 100%; margin-top: var(--space-1); }
+.dialog-body label.field > :is(input, select, textarea) { display: block; width: 100%; margin-top: var(--space-1); }
 
 /* Dice */
 

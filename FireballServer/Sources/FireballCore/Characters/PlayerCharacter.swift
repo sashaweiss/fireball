@@ -20,6 +20,8 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         var isAttuned: Bool
         /// For an item that has one of the character's infusions.
         var infusion: ActiveInfusion?
+        /// The player's own. Nil instead of empty.
+        var note: String?
 
         /// Whether it does nothing for the character, since someone else has it.
         var isElsewhere: Bool { infusion?.isCarriedByOther == true }

@@ -172,6 +172,73 @@ struct InfusionTests {
         #expect(items(character) == ["srd:weapon/dagger 3"])
     }
 
+    private func note(_ character: inout PlayerCharacter, _ index: Int, _ note: String) throws {
+        let id = character.inventory[index].id
+        try CharacterChange.updateItem(.init(item: id, quantity: nil, note: note))
+            .apply(to: &character, content: content)
+    }
+
+    private func notes(_ character: PlayerCharacter) -> [String] {
+        character.inventory.map { "\($0.item.string) \($0.quantity) \($0.note ?? "-")" }
+    }
+
+    @Test
+    func aNoteStaysWithAnInfusedItem() throws {
+        var character = try smith(carrying: ("srd:weapon/longsword", 1))
+        try note(&character, 0, "Dad's")
+        try infuse(&character, "edge-rune", "edge", target: 0)
+        #expect(notes(character) == ["edge 1 Dad's"])
+        try note(&character, 0, "Dad's, glowing")
+        // Another infusion in the same sword.
+        try infuse(&character, "edge-rune", "edge", target: 0)
+        #expect(notes(character) == ["edge 1 Dad's, glowing"])
+        let id = character.inventory[0].id
+        try CharacterChange.lendInfused(.init(item: id, isCarriedByOther: true))
+            .apply(to: &character, content: content)
+        try note(&character, 0, "Bo has it")
+        #expect(sheet(character).inventory[0].note == "Bo has it")
+        try end(&character, "edge")
+        #expect(notes(character) == ["srd:weapon/longsword 1 Bo has it"])
+    }
+
+    @Test
+    func stacksOnlyMergeWithTheSameNote() throws {
+        var character = try smith(carrying: ("srd:weapon/dagger", 3))
+        try note(&character, 0, "Silvered")
+        try infuse(&character, "throw-rune", "throw", target: 0)
+        #expect(notes(character) == ["srd:weapon/dagger 2 Silvered", "throw 1 Silvered"])
+        var same = character
+        try end(&same, "throw")
+        #expect(notes(same) == ["srd:weapon/dagger 3 Silvered"])
+
+        for (changed, returned) in [("Lucky", "Lucky"), ("", "-")] {
+            var different = character
+            try note(&different, 1, changed)
+            try end(&different, "throw")
+            #expect(notes(different) == [
+                "srd:weapon/dagger 2 Silvered",
+                "srd:weapon/dagger 1 \(returned)",
+            ])
+        }
+        try note(&character, 0, "")
+        try end(&character, "throw")
+        #expect(notes(character) == ["srd:weapon/dagger 2 -", "srd:weapon/dagger 1 Silvered"])
+    }
+
+    @Test
+    func anItemMadeAgainKeepsItsNote() throws {
+        var character = try smith()
+        try infuse(&character, "orb-rune", "orb")
+        try note(&character, 0, "Blue")
+        try infuse(&character, "orb-rune", "orb")
+        #expect(notes(character) == ["orb 1 Blue"])
+        // Someone else's is a different item each time.
+        try infuse(&character, "edge-rune", "edge", base: "srd:weapon/mace")
+        try note(&character, 1, "Bo's")
+        try infuse(&character, "edge-rune", "edge", base: "srd:weapon/mace")
+        #expect(notes(character) == ["orb 1 Blue", "edge 1 -"])
+    }
+
     @Test
     func oneTooManyEndsTheOldest() throws {
         var character = try smith(carrying: ("srd:weapon/longsword", 1), ("srd:weapon/dagger", 1))
@@ -210,7 +277,7 @@ struct InfusionTests {
         try infuse(&character, "edge-rune", "edge", target: 0)
         let id = character.inventory[0].id
         #expect(throws: CharacterChange.Rejection.self) {
-            try CharacterChange.setQuantity(.init(item: id, quantity: 2))
+            try CharacterChange.updateItem(.init(item: id, quantity: 2, note: nil))
                 .apply(to: &character, content: content)
         }
     }

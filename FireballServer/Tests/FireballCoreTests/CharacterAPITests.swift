@@ -103,6 +103,28 @@ struct CharacterAPITests {
     // MARK: - Equipment
 
     @Test
+    func keepsNotesOnItems() async throws {
+        let store = CharacterStore(directory: directory.url)
+        func update(_ fields: String) async throws -> [String?] {
+            let sheet = try await change("item", #"{"item": "\#(item(0))", \#(fields)}"#)
+            let first = (sheet["inventory"] as? [[String: Any]])?.first
+            let saved = try await store.character(id: fighter.id).inventory[0]
+            #expect(first?["note"] as? String == saved.note)
+            return [first?["note"] as? String, (first?["quantity"] as? Int).map { "\($0)" }]
+        }
+        #expect(fighter.inventory.allSatisfy { $0.note == nil })
+        #expect(try await update(#""note": " <b>Dented</b>\n\nBy a giant \n""#)
+            == ["<b>Dented</b>\n\nBy a giant", "1"])
+        #expect(try await update(#""quantity": 2"#) == ["<b>Dented</b>\n\nBy a giant", "2"])
+        #expect(try await update(#""quantity": 3, "note": "Old""#) == ["Old", "3"])
+        // Neither changes if one can't.
+        #expect(await rejects("item", #"{"item": "\#(item(0))", "quantity": -1, "note": "New"}"#))
+        #expect(await rejects("item", #"{"item": "\#(UUID())", "note": "New"}"#))
+        #expect(try await update(#""note": " \n", "quantity": 1"#) == [nil, "1"])
+        #expect(try await store.character(id: fighter.id) == fighter)
+    }
+
+    @Test
     func equips() async throws {
         let bare = try await change("equip", #"{"item": "\#(item(1))", "isEquipped": false}"#)
         #expect(total(bare, "armorClass") == 17)
@@ -136,11 +158,11 @@ struct CharacterAPITests {
 
     @Test
     func changesQuantities() async throws {
-        let more = try await change("quantity", #"{"item": "\#(item(2))", "quantity": 3}"#)
+        let more = try await change("item", #"{"item": "\#(item(2))", "quantity": 3}"#)
         #expect((more["inventory"] as? [[String: Any]])?[2]["quantity"] as? Int == 3)
-        let gone = try await change("quantity", #"{"item": "\#(item(2))", "quantity": 0}"#)
+        let gone = try await change("item", #"{"item": "\#(item(2))", "quantity": 0}"#)
         #expect((gone["inventory"] as? [Any])?.count == 2)
-        #expect(await rejects("quantity", #"{"item": "\#(item(0))", "quantity": -1}"#))
+        #expect(await rejects("item", #"{"item": "\#(item(0))", "quantity": -1}"#))
         #expect(await rejects("add-item", #"{"item": "srd:feature/defense", "quantity": 1}"#))
         #expect(await rejects("add-item", #"{"item": "srd:armor/shield", "quantity": 0}"#))
     }
