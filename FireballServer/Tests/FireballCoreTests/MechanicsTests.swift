@@ -331,9 +331,9 @@ struct MechanicsTests {
         #expect(sheet.spells[0].castings[0].actions[0].save?.dc == 14)
         let unarmed = try #require(sheet.attacks.last)
         #expect(unarmed.damage.amount.string == "1d6 + 4" && unarmed.toHit.total == 6)
-        #expect(sheet.attacks[0].extraDamage.map { $0.source.name } == ["Extras"])
+        #expect(sheet.attacks[0].extraDamage.map { $0.isSituational } == [true])
         #expect(sheet.attacks[0].criticalFrom == 19 && sheet.attacksPerAction == 2)
-        #expect(sheet.abilities[4].saveMode.notes.contains("Advantage: Extras"))
+        #expect(sheet.abilities[4].saveMode.notes.contains("Maybe: Advantage (Extras)"))
         #expect(sheet.abilities[4].save.total == 2)
         // Chain Mail cancels the Advantage.
         #expect(sheet.skills.first { $0.id == .stealth }?.mode.mode == nil)

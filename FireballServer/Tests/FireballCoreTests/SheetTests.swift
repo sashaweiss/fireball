@@ -373,7 +373,7 @@ struct SheetTests {
         let action = blast.castings[0].actions[0]
         #expect(action.damage[0].amount.string == "1d10 + 3" && action.attackCount == 2)
         #expect(blast.details.range == "300 feet")
-        #expect(blast.alsoAffectedBy.map { $0.name } == ["Repelling Blast"])
+        #expect(blast.alsoAffectedBy.map { $0.source.name } == ["Repelling Blast"])
         let touch = try #require(sheet.spells.first { $0.name == "Chill Touch" })
         #expect(!touch.castings[0].actions[0].damage[0].amount.string.contains("+"))
         #expect(touch.alsoAffectedBy.isEmpty)

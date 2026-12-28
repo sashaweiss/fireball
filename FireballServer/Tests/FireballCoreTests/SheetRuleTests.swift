@@ -200,7 +200,7 @@ struct SheetRuleTests {
         #expect(sheet.effects.map { $0.name } == ["Your adjustments"])
         #expect(!sheet.resistances.contains(.psychic))
         #expect(sheet.attacks[0].mode.mode == nil)
-        #expect(sheet.attacks[0].mode.notes == ["Advantage: Your adjustments"])
+        #expect(sheet.attacks[0].mode.notes == ["Maybe: Advantage (Your adjustments)"])
 
         try CharacterChange.setEffect(.init(effect: sheet.effects[0].id, isActive: true))
             .apply(to: &fighter, content: content)
@@ -359,7 +359,7 @@ struct SheetRuleTests {
         ].map { try grant($0) }
         let spell = Sheet.derive(character: fighter, content: content).spells.first
         #expect(spell?.details.range == "120 feet")
-        #expect(spell?.alsoAffectedBy.map { $0.name } == ["Your adjustments", "Your adjustments"])
+        #expect(spell?.alsoAffectedBy.map { $0.isSituational } == [true, false])
     }
 
     /// Classes and the like only have a place on the sheet if they have some.

@@ -386,7 +386,7 @@ struct SheetBuilder {
         var minimum: Int?
         func addNote(_ text: String, active: ActiveGrant) {
             let name = active.owner.entry.name
-            notes.append(active.isSituational ? "\(text): \(name)" : "\(text) (\(name))")
+            notes.append("\(active.isSituational ? "Maybe: " : "")\(text) (\(name))")
         }
         for active in grants {
             let grant = active.grant
@@ -900,6 +900,7 @@ struct SheetBuilder {
                     type: damage.damageType ?? weapon?.damage.type ?? .bludgeoning,
                     perExtra: nil,
                 ),
+                isSituational: active.isSituational,
             ))
         }
         return (included, separate)
@@ -1426,6 +1427,7 @@ struct SheetBuilder {
                 separate.append(Sheet.ExtraDamage(
                     source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
                     damage: Sheet.Damage(amount: amount, type: old.type, perExtra: nil),
+                    isSituational: isSituational,
                 ))
             }
         }
@@ -1444,7 +1446,10 @@ struct SheetBuilder {
                 spell.details.range = range
             } else if bonus.range != nil || bonus.damage == nil {
                 let source = Sheet.Reference(id: owner.entry.id, name: owner.entry.name)
-                spell.alsoAffectedBy.append(source)
+                spell.alsoAffectedBy.append(Sheet.Spell.Influence(
+                    source: source,
+                    isSituational: isSituational,
+                ))
             }
         }
     }

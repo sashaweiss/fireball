@@ -86,6 +86,8 @@ struct Sheet: Encodable, Sendable {
     struct ExtraDamage: Encodable, Sendable {
         let source: Reference
         let damage: Damage
+        /// Whether it only applies sometimes, which the player decides.
+        let isSituational: Bool
     }
 
     /// An attack with an equipped weapon, or an Unarmed Strike.
@@ -200,12 +202,18 @@ struct Sheet: Encodable, Sendable {
             let isAvailable: Bool
         }
 
+        struct Influence: Encodable, Sendable {
+            let source: Reference
+            /// Whether it only applies sometimes, which the player decides.
+            let isSituational: Bool
+        }
+
         let id: EntryID
         let name: String
         let source: String
         var details: FireballCore.Spell
         /// What else affects it, in ways that only its own text explains.
-        var alsoAffectedBy: [Reference] = []
+        var alsoAffectedBy: [Influence] = []
         var castings: [Casting]
     }
 

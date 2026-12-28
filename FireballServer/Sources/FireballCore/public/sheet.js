@@ -411,8 +411,11 @@ export async function sheetPage(id) {
     ];
   };
 
+  // For what might only apply sometimes.
+  const maybeLink = ({ source, isSituational }) => [isSituational && "Maybe: ", entryLink(source.id, source.name)];
+
   const extraDamage = (extra) => h("div", { class: "row small" },
-    h("span", { class: "grow muted" }, entryLink(extra.source.id, extra.source.name)),
+    h("span", { class: "grow muted" }, maybeLink(extra)),
     damageButtons(extra.source.name, extra.damage, true));
 
   function attacks() {
@@ -610,7 +613,7 @@ export async function sheetPage(id) {
           type: "button", class: "rollable", onclick: () => rollAmount(spell.name, action.healing.amount),
         }, healingText(action.healing)))),
       picked?.actions.flatMap((action) => action.extraDamage).map((extra) => extraDamage(extra)),
-      spell.alsoAffectedBy.map((x) => h("div", { class: "small muted" }, entryLink(x.id, x.name))),
+      spell.alsoAffectedBy.map((x) => h("div", { class: "small muted" }, maybeLink(x))),
       h("div", { class: "muted small" }, facts), prose(spell.id));
   }
 
@@ -622,33 +625,41 @@ export async function sheetPage(id) {
     || (action.activation === "free" && !action.save && !action.healing && damage.amount.includes("d"));
 
   function actions() {
-    return sheet.actions.length > 0 && section("Actions", "actions", scrolling("Actions", h("ul", {}, sheet.actions.map((action) =>
-      h("li", { class: "stacked" },
-        h("div", { class: "row" },
-          h("span", { class: "grow" }, entryLink(action.source.id, action.name)),
-          action.toHit && value(action.toHit, {
-            label: `${action.name} to hit`, text: signed(action.toHit.total),
-            rollMode: action.mode,
-            onclick: () => rollTest(action.name, action.toHit.total, { rollMode: action.mode, criticalFrom: 20 }),
-          }),
-          action.damage.map((damage) => damageButtons(action.name, damage, canBeCritical(action, damage))),
-          action.roll && h("button", {
-            type: "button", class: "rollable", onclick: () => rollAmount(action.name, action.roll),
-          }, action.roll),
-          (action.costs.length > 0 || action.slots.length > 0 || action.regainsSlots || action.regains.length > 0 || action.healing || action.effect || action.consumesItem) && h("button", {
-            type: "button", disabled: !action.isAvailable, "data-key": `use-${action.id}`,
-            "aria-label": `Use ${action.name}`, onclick: () => use(action),
-          }, "Use")),
-        h("div", { class: "muted small" }, [
-          activationNames[action.activation],
-          action.save && saveText(action.save),
-          action.healing && healingText(action.healing),
-          ...action.costs.map((cost) => `Costs ${cost.amount}${cost.maximumAmount ? " or more" : ""} ${cost.name}${cost.isMissing ? ", which you don't have" : ""}`),
-          action.slots.length > 0 && "Costs a spell slot",
-          ...action.regains.map((x) => `Regain ${x.amount}${x.perExtra ? " or more" : ""} ${x.name}`),
-          action.regainsSlots && (typeof action.regainsSlots.totalLevels === "number" ? "Regain spell slots" : "Regain a spell slot"),
-          action.consumesItem && "Uses it up",
-        ].filter(Boolean).join(" · ")), actionWithProse(action.source.id) === action && prose(action.source.id))))));
+    const activations = [...new Set(sheet.actions.map((action) => action.activation))];
+    return activations.length > 0 && section("Actions", "actions", scrolling("Actions", activations.map((activation) => [
+      h("h3", {}, activationNames[activation]),
+      h("ul", {}, sheet.actions.filter((action) => action.activation === activation).map(actionRow)),
+    ])));
+  }
+
+  function actionRow(action) {
+    const facts = [
+      action.save && saveText(action.save),
+      action.healing && healingText(action.healing),
+      ...action.costs.map((cost) => `Costs ${cost.amount}${cost.maximumAmount ? " or more" : ""} ${cost.name}${cost.isMissing ? ", which you don't have" : ""}`),
+      action.slots.length > 0 && "Costs a spell slot",
+      ...action.regains.map((x) => `Regain ${x.amount}${x.perExtra ? " or more" : ""} ${x.name}`),
+      action.regainsSlots && (typeof action.regainsSlots.totalLevels === "number" ? "Regain spell slots" : "Regain a spell slot"),
+      action.consumesItem && "Uses it up",
+    ].filter(Boolean);
+    return h("li", { class: "stacked" },
+      h("div", { class: "row" },
+        h("span", { class: "grow" }, entryLink(action.source.id, action.name)),
+        action.toHit && value(action.toHit, {
+          label: `${action.name} to hit`, text: signed(action.toHit.total),
+          rollMode: action.mode,
+          onclick: () => rollTest(action.name, action.toHit.total, { rollMode: action.mode, criticalFrom: 20 }),
+        }),
+        action.damage.map((damage) => damageButtons(action.name, damage, canBeCritical(action, damage))),
+        action.roll && h("button", {
+          type: "button", class: "rollable", onclick: () => rollAmount(action.name, action.roll),
+        }, action.roll),
+        (action.costs.length > 0 || action.slots.length > 0 || action.regainsSlots || action.regains.length > 0 || action.healing || action.effect || action.consumesItem) && h("button", {
+          type: "button", disabled: !action.isAvailable, "data-key": `use-${action.id}`,
+          "aria-label": `Use ${action.name}`, onclick: () => use(action),
+        }, "Use")),
+      facts.length > 0 && h("div", { class: "muted small" }, facts.join(" · ")),
+      actionWithProse(action.source.id) === action && prose(action.source.id));
   }
 
   // What's left of something, with buttons to spend and regain it.
