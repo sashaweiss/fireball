@@ -6,7 +6,7 @@ import { Form } from "./form.js";
 import { newPack } from "./packs.js";
 import { Catalog, describe, find, kindName, pick } from "./picker.js";
 import { askForSpellcasting, improvement, improvementLevels, moveLevels, progressions, spellcastingFeature, subclassChoice, subclassLevel, usualSubclassLevels } from "./classes.js";
-import { assignIDs, blankEntry, copyOf, entryType, isSimilar, kinds, madeFrom, templates } from "./schema.js";
+import { assignIDs, blankEntry, copyOf, dropUnfinished, entryType, isSimilar, kinds, madeFrom, templates } from "./schema.js";
 
 const limit = 200;
 
@@ -239,7 +239,10 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
     try {
       const isUsed = (x) => entry.grants.some((y) => y.entry === x.id);
       const entries = [entry, ...[...drafts.values()].filter((x) => isUsed(x))];
-      for (const x of entries) assignIDs(x);
+      for (const x of entries) {
+        dropUnfinished(x);
+        assignIDs(x);
+      }
       await post("entries", { pack: target.value || undefined, entries });
       if (target.value) localStorage.setItem("pack", target.value);
       leave(`/content/edit/${entry.id}?saved`);

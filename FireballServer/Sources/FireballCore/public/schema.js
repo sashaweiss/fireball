@@ -589,6 +589,14 @@ export const scaleIDs = (formula) => [...new Set([...formula.matchAll(anyScale)]
 // this many times.
 export const isUsed = ({ scaling, ...entry }, id, times = 1) => JSON.stringify(entry).split(`scale(${id})`).length > times;
 
+// Drops numbers that grow with level but never got a value, if what they were
+// for is gone. The form doesn't show them, so nobody could fix them.
+export function dropUnfinished(entry) {
+  const { scaling = [] } = entry;
+  const kept = scaling.filter((x) => Object.keys(x.values).length || isUsed(entry, x.id));
+  scaling.splice(0, Infinity, ...kept);
+}
+
 // What a new field starts as.
 export function blank(type) {
   switch (type.is) {

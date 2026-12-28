@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { improvement, learningStyles, moveLevels, progressions, spellcastingFeature, subclassChoice } from "../FireballServer/Sources/FireballCore/public/classes.js";
-import { assignIDs, blankCase, blankEntry, copyOf, entryType, grant, isSimilar, isUsed, kinds, partsOf, madeFrom, scaleIDs, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
+import { assignIDs, blankCase, blankEntry, copyOf, dropUnfinished, entryType, grant, isSimilar, isUsed, kinds, partsOf, madeFrom, scaleIDs, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
 const content = new URL("../content/", import.meta.url);
@@ -104,6 +104,17 @@ test("parts get unique IDs from their names, once", () => {
   assignIDs(entry);
   assert.equal(entry.grants[3].id, "part");
   assert.equal(entry.id, "");
+});
+
+test("drops numbers with no values that nothing uses", () => {
+  const entry = { ...blankEntry("spell", "x"), grants: [{ type: "action", id: "cast", damage: [{ amount: "scale(b)" }] }] };
+  entry.scaling = [
+    { id: "a", name: "A", values: {} }, { id: "b", name: "B", values: {} }, { id: "c", name: "C", values: { 1: "1d6" } },
+  ];
+  const { scaling } = entry;
+  dropUnfinished(entry);
+  assert.equal(entry.scaling, scaling);
+  assert.deepEqual(scaling.map((x) => x.id), ["b", "c"]);
 });
 
 test("copies say what they're copied from, nearest first", () => {
