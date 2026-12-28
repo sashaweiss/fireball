@@ -242,7 +242,7 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
     renderAdding();
     return [
       first && h("p", {}, h("button", { type: "button", class: "primary", onclick: () => { close(); first.run(); } }, first.name)),
-      hint && h("p", {}, hint), tags?.length > 0 && h("p", { class: "muted small" }, `Tagged ${tags.join(" or ")}`), search, groups, sorting, results, adding, h("div", { class: "row" }, count, selectAll, done),
+      hint && h("p", {}, hint), tags?.length > 0 && h("p", { class: "muted small" }, `Tags: ${tags.join(", ")}`), search, groups, sorting, results, adding, h("div", { class: "row" }, count, selectAll, done),
     ];
   });
 }
