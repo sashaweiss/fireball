@@ -2,14 +2,14 @@ import Foundation
 import Testing
 @testable import FireballCore
 
-/// Checks the other books in `content/`, which aren't in the repo, if they're
+/// Checks the other books in `packs/`, which aren't in the repo, if they're
 /// there.
 struct ContentDirectoryTests {
     private static let files: [URL] = {
         let directory = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("content")
+            .appendingPathComponent("packs")
         let files = (try? FileManager.default.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: nil,

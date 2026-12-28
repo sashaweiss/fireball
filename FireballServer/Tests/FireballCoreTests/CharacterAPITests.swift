@@ -13,7 +13,7 @@ struct CharacterAPITests {
         router = Router(version: "9.9.9", directory: directory.url)
         fighter = try exampleFighter()
         try await CharacterStore(directory: directory.url).add(fighter)
-        try directory.write(fixture("homebrew"), path: "packs/tides.json")
+        try directory.write(fixture("homebrew"), path: "packs/homebrew/tides.json")
     }
 
     private func send(_ method: String, _ uri: String, _ body: String = "") async -> Response {

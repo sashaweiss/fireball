@@ -52,7 +52,8 @@ struct ContentAPITests {
 
     private func names(_ directory: String) -> [String] {
         let url = self.directory.url.appendingPathComponent(directory)
-        return (try? FileManager.default.contentsOfDirectory(atPath: url.path))?.sorted() ?? []
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
+        return names.filter { $0.hasSuffix(".json") }.sorted()
     }
 
     @Test
@@ -67,7 +68,7 @@ struct ContentAPITests {
         // A second one goes in the same pack.
         let user = feature(grants: [["type": "entry", "entry": id]])
         #expect(try await save(user).status == 200)
-        #expect(names("packs") == ["homebrew.json"])
+        #expect(names("packs/homebrew") == ["homebrew.json"])
 
         let refused = try await send("DELETE", "entries/\(id)")
         #expect(refused.status == 400 && refused.body["error"] as? String == "Test still uses this")
@@ -82,7 +83,7 @@ struct ContentAPITests {
         let first = try #require(try await send("POST", "packs", ["name": "Tides"]).body["id"] as? String)
         let second = try #require(try await send("POST", "packs", ["name": "Tides"]).body["id"] as? String)
         #expect(try await send("POST", "packs", ["name": " "]).status == 400)
-        #expect(names("packs") == ["tides-2.json", "tides.json"])
+        #expect(names("packs/homebrew") == ["tides-2.json", "tides.json"])
         let id = UUID().uuidString
         let user = feature(grants: [["type": "entry", "entry": id]])
         // They refer to each other, so neither could be saved alone.
@@ -100,13 +101,13 @@ struct ContentAPITests {
         #expect(file["name"] as? String == "Reefs" && file["author"] as? String == "Ana")
         #expect((file["entries"] as? [Any])?.count == 1)
         #expect(try await send("DELETE", "packs/\(first)").status == 200)
-        #expect(names("removed") == ["tides.json"] && names("packs") == ["tides-2.json"])
+        #expect(names("removed") == ["tides.json"] && names("packs/homebrew") == ["tides-2.json"])
         #expect(try await send("POST", "packs/import", file).body["isAdded"] as? Bool == true)
-        #expect(names("packs") == ["reefs.json", "tides-2.json"])
+        #expect(names("packs/homebrew") == ["reefs.json", "tides-2.json"])
         let again = try await send("POST", "packs/import", file).body
         #expect(again["isAdded"] as? Bool == false && again["existing"] as? String == "Reefs")
         #expect(try await send("POST", "packs/replace", file).body["isAdded"] as? Bool == true)
-        #expect(names("packs").count == 2 && names("removed").count == 2)
+        #expect(names("packs/homebrew").count == 2 && names("removed").count == 2)
     }
 
     @Test
@@ -221,7 +222,7 @@ struct ContentAPITests {
             "entries": [feature(id: "tides:feature/a", grants: [])],
         ]
         #expect(try await send("POST", "packs/import", book).status == 200)
-        #expect(names("books") == ["tides.json"])
+        #expect(names("packs") == ["tides.json"])
         var changed = feature(id: "tides:feature/a", grants: [])
         changed["name"] = "Changed"
         let refused = try await save(changed)
@@ -237,7 +238,7 @@ struct ContentAPITests {
         broken["id"] = "srd"
         #expect(try await send("POST", "packs/import", broken).status == 400)
         #expect(try await send("DELETE", "packs/srd").status == 400)
-        #expect(names("books") == ["tides.json"])
+        #expect(names("packs") == ["tides.json"])
     }
 
     @Test
@@ -249,7 +250,7 @@ struct ContentAPITests {
         let issues = try #require(result.body["issues"] as? [[String: String]])
         #expect(result.status == 400)
         #expect(issues == [["path": "grants[0].amount", "message": "can't contain dice"]])
-        #expect(names("packs").isEmpty)
+        #expect(names("packs/homebrew").isEmpty)
         #expect(try await save(feature(id: "srd:x", grants: [])).status == 400)
     }
 
@@ -332,9 +333,9 @@ struct ContentAPITests {
 
     @Test
     func neverReplacesUnreadableFiles() async throws {
-        try directory.write(Data("{".utf8), path: "packs/homebrew.json")
+        try directory.write(Data("{".utf8), path: "packs/homebrew/homebrew.json")
         #expect(try await save(feature(grants: [])).status == 400)
-        let file = directory.url.appendingPathComponent("packs/homebrew.json")
+        let file = directory.url.appendingPathComponent("packs/homebrew/homebrew.json")
         #expect(try Data(contentsOf: file) == Data("{".utf8))
         let problems = try await send("GET", "content").body["problems"] as? [Any]
         #expect(problems?.count == 1)
@@ -351,9 +352,9 @@ struct ContentAPITests {
         ]
         try directory.write(
             JSONSerialization.data(withJSONObject: pack),
-            path: "packs/homebrew.json",
+            path: "packs/homebrew/homebrew.json",
         )
-        let file = directory.url.appendingPathComponent("packs/homebrew.json")
+        let file = directory.url.appendingPathComponent("packs/homebrew/homebrew.json")
         let before = try Data(contentsOf: file)
         #expect(try await save(feature(grants: [])).status == 400)
         #expect(try Data(contentsOf: file) == before)
@@ -386,7 +387,7 @@ struct ContentAPITests {
         let missing: [[String: Any]] = [["type": "entry", "entry": "gone"]]
         let ids = (0..<3).map { _ in UUID().uuidString }
         for id in ids { _ = try await save(feature(id: id, grants: [])) }
-        try change("packs/homebrew.json") { pack in
+        try change("packs/homebrew/homebrew.json") { pack in
             pack["entries"] = ids.enumerated().map { index, id in
                 feature(id: id, grants: index < 2 ? missing : [])
             }
@@ -406,7 +407,7 @@ struct ContentAPITests {
     @Test
     func savesThroughLinks() async throws {
         _ = try await save(feature(grants: []))
-        let file = directory.url.appendingPathComponent("packs/homebrew.json")
+        let file = directory.url.appendingPathComponent("packs/homebrew/homebrew.json")
         let target = directory.url.appendingPathComponent("elsewhere.json")
         try FileManager.default.moveItem(at: file, to: target)
         try FileManager.default.createSymbolicLink(at: file, withDestinationURL: target)

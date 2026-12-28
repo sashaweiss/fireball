@@ -7,7 +7,7 @@ struct EmbedText: BuildToolPlugin {
     func createBuildCommands(context: PluginContext, target: Target) throws -> [Command] {
         let tool = try context.tool(named: "embed-text")
         let file = context.package.directoryURL.deletingLastPathComponent()
-            .appending(path: "content/srd.json")
+            .appending(path: "packs/srd.json")
         let output = context.pluginWorkDirectoryURL.appending(path: "srd.swift")
         return [.buildCommand(
             displayName: "Embedding \(file.lastPathComponent)",

@@ -8,8 +8,8 @@ struct RejectedEntry: Sendable {
     let issues: [ContentIssue]
 }
 
-/// Loads and saves rules content: the bundled SRD, other books in `books/`, and
-/// homebrew in `packs/`.
+/// Loads and saves rules content: the bundled SRD, other books in `packs/`, and
+/// homebrew in `packs/homebrew/`.
 actor ContentStore {
     static let srd: Pack = {
         do {
@@ -58,8 +58,8 @@ actor ContentStore {
         self.directory = directory
     }
 
-    private var booksDirectory: URL { directory.appendingPathComponent("books") }
-    private var packsDirectory: URL { directory.appendingPathComponent("packs") }
+    private var booksDirectory: URL { directory.appendingPathComponent("packs") }
+    private var homebrewDirectory: URL { booksDirectory.appendingPathComponent("homebrew") }
     private var settingsFile: URL { directory.appendingPathComponent("settings.json") }
 
     /// The current content. Reads the files again if any have changed.
@@ -87,7 +87,7 @@ actor ContentStore {
 
     private func load() -> Snapshot {
         let bookFiles = files(directory: booksDirectory)
-        let packFiles = files(directory: packsDirectory)
+        let packFiles = files(directory: homebrewDirectory)
         let settingsFiles = files(directory: directory).filter { $0.key == settingsFile }
         let files = packFiles.merging(bookFiles) { first, _ in first }
             .merging(settingsFiles) { first, _ in first }
@@ -185,7 +185,7 @@ actor ContentStore {
                 target = index
             } else {
                 let file = loaded.files.keys.first { isDefaultPack($0) }
-                    ?? packsDirectory.appendingPathComponent("homebrew.json")
+                    ?? homebrewDirectory.appendingPathComponent("homebrew.json")
                 packs.append((file, Pack(id: UUID().uuidString, name: "Homebrew")))
                 target = packs.count - 1
             }
@@ -218,7 +218,7 @@ actor ContentStore {
 
     // Some disks ignore case.
     private func isDefaultPack(_ file: URL) -> Bool {
-        file.deletingLastPathComponent().lastPathComponent == "packs"
+        file.deletingLastPathComponent().lastPathComponent == "homebrew"
             && file.lastPathComponent.lowercased() == "homebrew.json"
     }
 
@@ -291,7 +291,7 @@ actor ContentStore {
     func addPack(name: String) throws -> String {
         let loaded = load()
         let pack = Pack(id: UUID().uuidString, name: try Self.packName(name))
-        let file = unusedFile(name: pack.name, directory: packsDirectory)
+        let file = unusedFile(name: pack.name, directory: homebrewDirectory)
         try write(pack, file: file, loaded: loaded)
         return pack.id
     }
@@ -340,7 +340,7 @@ actor ContentStore {
             let list = (problems.prefix(5).map { "\($0)" } + more).joined(separator: "; ")
             throw ContentError("This pack can't be used: \(list)")
         }
-        let folder = isBook ? booksDirectory : packsDirectory
+        let folder = isBook ? booksDirectory : homebrewDirectory
         let file = existing?.file ?? unusedFile(name: isBook ? pack.id : pack.name, directory: folder)
         if let existing { try keepRemoved(file: existing.file) }
         try write(pack, file: file, loaded: loaded)

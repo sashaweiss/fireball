@@ -1,6 +1,6 @@
 ---
 name: search-content
-description: Search the Fireball content packs in content/ for entries, rules text, or mechanics. Use when asked what the content has, which entries do something, what refers to an entry, or whether an entry's grants match its text, and before changing the format or automating a rule.
+description: Search the Fireball content packs in packs/ for entries, rules text, or mechanics. Use when asked what the content has, which entries do something, what refers to an entry, or whether an entry's grants match its text, and before changing the format or automating a rule.
 ---
 
 # Searching content
@@ -8,8 +8,8 @@ description: Search the Fireball content packs in content/ for entries, rules te
 The packs are small: a few thousand entries in a few megabytes of JSON. `jq` reads all of them in well under a second, so there's no index. Query them whole each time, and print only the fields you need.
 
 - Don't read a pack from top to bottom, or `grep` one for rules text. An entry's text is a single line, up to about 10,000 characters long, and doesn't say which entry it's from.
-- Search `content/*.json`, not only `srd.json`. The other packs aren't in git, so they may be missing, and tools that follow `.gitignore` (such as `rg`) skip them.
-- A player's own packs and edits are in the config directory, `~/.config/fireball` by default, under `packs/` and `edits/`. An edit file has the `original` entry and the `entry` that replaces it.
+- Search `packs/*.json`, not only `srd.json`. The other packs aren't in git, so they may be missing, and tools that follow `.gitignore` (such as `rg`) skip them.
+- A player's own packs are in the config directory, `~/.config/fireball` by default, under `packs/homebrew/`.
 
 ## The shape of an entry
 
@@ -35,51 +35,51 @@ Run these from the root of the repo.
 Find an entry by name, then print it:
 
 ```sh
-jq -r '.entries[] | select(.name | test("eldritch"; "i")) | "\(.id)\t\(.name)"' content/*.json
-jq '.entries[] | select(.id == "srd:feature/agonizing-blast")' content/*.json
+jq -r '.entries[] | select(.name | test("eldritch"; "i")) | "\(.id)\t\(.name)"' packs/*.json
+jq '.entries[] | select(.id == "srd:feature/agonizing-blast")' packs/*.json
 ```
 
 Search the text, with some context:
 
 ```sh
-jq -r '.entries[] | .id as $id | .text | match(".{0,60}reroll.{0,60}"; "gi") | "\($id)\t\(.string)"' content/*.json
+jq -r '.entries[] | .id as $id | .text | match(".{0,60}reroll.{0,60}"; "gi") | "\($id)\t\(.string)"' packs/*.json
 ```
 
 Filter by kind, details, and tags:
 
 ```sh
-jq -r '.entries[] | select(.details.kind == "spell" and .details.level == 1) | select(.tags // [] | index("warlock-spell")) | .id' content/*.json
+jq -r '.entries[] | select(.details.kind == "spell" and .details.level == 1) | select(.tags // [] | index("warlock-spell")) | .id' packs/*.json
 ```
 
 Find a type of grant, at any depth (effects and options contain more grants):
 
 ```sh
-jq -c '.entries[] | .id as $id | .grants[]? | .. | objects | select(.type == "rollMinimum") | [$id, .]' content/*.json
+jq -c '.entries[] | .id as $id | .grants[]? | .. | objects | select(.type == "rollMinimum") | [$id, .]' packs/*.json
 ```
 
 Find everything that refers to an entry, in its text or its mechanics:
 
 ```sh
-jq -r --arg id srd:spell/eldritch-blast '.entries[] | select(.id != $id) | select(any(.. | strings; test($id + "(?![a-z0-9-])"))) | .id' content/*.json
+jq -r --arg id srd:spell/eldritch-blast '.entries[] | select(.id != $id) | select(any(.. | strings; test($id + "(?![a-z0-9-])"))) | .id' packs/*.json
 ```
 
 List what a class or subclass gives, by level:
 
 ```sh
-jq -r '.entries[] | select(.id == "srd:class/rogue") | .grants[] | select(.type == "entry") | "\(.level // 1)\t\(.entry)"' content/*.json
+jq -r '.entries[] | select(.id == "srd:class/rogue") | .grants[] | select(.type == "entry") | "\(.level // 1)\t\(.entry)"' packs/*.json
 ```
 
 See which values are in use, before filtering by one or adding another:
 
 ```sh
-jq -r '.entries[].grants[]?.type' content/*.json | sort | uniq -c | sort -rn
-jq -r '.entries[].tags[]?' content/*.json | sort | uniq -c | sort -rn
+jq -r '.entries[].grants[]?.type' packs/*.json | sort | uniq -c | sort -rn
+jq -r '.entries[].tags[]?' packs/*.json | sort | uniq -c | sort -rn
 ```
 
 Find rules that might not be automated: the text says something, and no grant does it. Read each result, since some are about another creature or have a condition that a sheet can't check:
 
 ```sh
-jq -r '.entries[] | select(.text | test("you have resistance to"; "i")) | select(any(.grants[]? | .. | objects; .type == "resistance") | not) | .id' content/*.json
+jq -r '.entries[] | select(.text | test("you have resistance to"; "i")) | select(any(.grants[]? | .. | objects; .type == "resistance") | not) | .id' packs/*.json
 ```
 
 For anything longer, such as joining entries or comparing numbers in text with the ones in grants, write a short Python script outside the repo. Start by loading every pack into one dictionary, keyed by ID.

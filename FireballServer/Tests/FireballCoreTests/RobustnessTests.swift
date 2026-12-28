@@ -193,9 +193,9 @@ struct RobustnessTests {
         let directory = try TemporaryDirectory()
         let store = ContentStore(directory: directory.url)
         try directory.write(StrictJSON.write(pack("One", try entry("x"))), path: "real.json")
-        try directory.write(Data(), path: "packs/empty.txt")
+        try directory.write(Data(), path: "packs/homebrew/empty.txt")
         try FileManager.default.createSymbolicLink(
-            at: directory.url.appendingPathComponent("packs/link.json"),
+            at: directory.url.appendingPathComponent("packs/homebrew/link.json"),
             withDestinationURL: directory.url.appendingPathComponent("real.json"),
         )
         #expect(await store.content().packs.last?.name == "One")

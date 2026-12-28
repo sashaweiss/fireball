@@ -88,6 +88,7 @@ public enum App {
         }
         let system = ProcessInfo.processInfo.operatingSystemVersionString
         Logger.debug("starting \(version) on port \(port), \(system)")
+        try await migrate(port: port)
         do {
             return try await Server(
                 handler: Router(version: version, directory: directory),
@@ -99,6 +100,20 @@ public enum App {
                 throw ExitError("error: fireball \(running) is already running on port \(port)")
             }
             throw ExitError("error: cannot bind port \(port): \(error)")
+        }
+    }
+
+    private static func migrate(port: Int) async throws {
+        let migration = Migration(directory: directory)
+        // An older server that's still running needs its files where they are.
+        guard migration.isNeeded, await probe(port: port) == nil else { return }
+        do {
+            try migration.run()
+            Logger.debug("moved packs to where this version keeps them")
+        } catch {
+            Logger.error("cannot move packs: \(error)")
+            throw ExitError("error: cannot move your packs to where this version keeps them: "
+                + "\(error.localizedDescription)")
         }
     }
 

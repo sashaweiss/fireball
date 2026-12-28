@@ -53,13 +53,13 @@ struct ContentStoreTests {
     @Test
     func loadsHomebrewAndSkipsInvalidPacks() async throws {
         let directory = try TemporaryDirectory()
-        try directory.write(fixture("homebrew"), path: "packs/tides.json")
-        try directory.write(Data("{".utf8), path: "packs/broken.json")
-        try directory.write(Data("ignored".utf8), path: "packs/notes.txt")
+        try directory.write(fixture("homebrew"), path: "packs/homebrew/tides.json")
+        try directory.write(Data("{".utf8), path: "packs/homebrew/broken.json")
+        try directory.write(Data("ignored".utf8), path: "packs/homebrew/notes.txt")
         // Reuses the SRD's IDs, so it can't replace SRD entries.
         let impostor = String(decoding: try fixture("srd-sample"), as: UTF8.self)
             .replacingOccurrences(of: #""id": "srd","#, with: #""id": "impostor","#)
-        try directory.write(Data(impostor.utf8), path: "packs/impostor.json")
+        try directory.write(Data(impostor.utf8), path: "packs/homebrew/impostor.json")
 
         let content = await ContentStore(directory: directory.url).content()
         #expect(content.packs.map { $0.name } == [ContentStore.srd.name, "Tides and Coral"])

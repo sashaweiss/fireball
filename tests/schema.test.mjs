@@ -5,7 +5,7 @@ import { improvement, learningStyles, moveLevels, progressions, spellcastingFeat
 import { assignIDs, blankCase, blankEntry, copyOf, dropUnfinished, entryType, grant, isSimilar, isUsed, kinds, partsOf, madeFrom, scaleIDs, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
-const content = new URL("../content/", import.meta.url);
+const content = new URL("../packs/", import.meta.url);
 const packs = readdirSync(content).filter((x) => x.endsWith(".json"))
   .map((x) => JSON.parse(readFileSync(new URL(x, content))));
 
