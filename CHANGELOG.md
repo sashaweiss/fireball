@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+### macOS app
+
+- Fireball.app now includes built-in web views.
+
 ## 0.5.0
 
 - Rework pickers with tags
