@@ -227,7 +227,7 @@ export async function buildPage(id) {
     const left = (items) => items.filter((x) => x.choice && !isDone(x.choice)).length;
     const status = (items) => (left(items) ? h("span", { class: "left" }, `${left(items)} left`)
       : items.some((x) => x.choice) && h("span", { class: "muted" }, "✓ All made"));
-    return h("section", { class: "panel", id: "choices", "aria-label": "Features and choices" }, h("h2", {}, "Features and choices"),
+    return h("section", { class: "panel", "aria-label": "Features and choices" }, h("h2", {}, "Features and choices"),
       !groups.length && h("p", { class: "muted" }, "None yet. Choose a class, race, and background first."),
       unplaced && h("p", {}, "There are increases to pick too, in ", h("a", { href: "#scores" }, "Ability scores"), "."),
       groups.map(({ id: key, name, items, levels }) => h("details", {
@@ -512,7 +512,5 @@ export async function buildPage(id) {
   }
 
   render();
-  // The page wasn't there yet when the browser looked for it.
-  if (location.hash) requestAnimationFrame(() => page.querySelector(location.hash)?.scrollIntoView());
   return page;
 }

@@ -108,11 +108,11 @@ export async function sheetPage(id) {
       h("div", { class: "row" },
         h("div", { class: "grow title" }, h("h1", {}, sheet.name),
           h("button", { type: "button", class: "plain", "data-key": "rename", "aria-label": "Rename", title: "Rename", onclick: rename }, "✎")),
-        open > 0 && h("a", { href: `/characters/${id}/build#choices` }, `${open} ${open === 1 ? "choice" : "choices"} to make`),
         !isRearranging && h("button", {
-          type: "button", class: "link", "data-key": "rearrange", "data-next": "rearrange-done", onclick: () => rearrange(true),
+          type: "button", "data-key": "rearrange", "data-next": "rearrange-done", onclick: () => rearrange(true),
         }, "Rearrange"),
-        h("a", { href: `/characters/${id}/build` }, "Edit character")),
+        h("a", { class: "button", href: `/characters/${id}/build` },
+          "Edit character", open > 0 && ` (${open} ${open === 1 ? "choice" : "choices"} to make)`)),
       h("p", { class: "muted" }, parts.flatMap((part, index) => (index ? [" · ", part] : [part]))),
       sheet.notices.map((x) => h("p", { class: "muted small" }, x)));
   }
