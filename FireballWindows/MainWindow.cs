@@ -2,12 +2,13 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 /// Shows the site, or a button to open it in the browser if Windows can't show
-/// it here. Closing it stops the server.
+/// it here.
 sealed class MainWindow : Form
 {
     readonly Label message = new Label
@@ -16,20 +17,40 @@ sealed class MainWindow : Form
         TextAlign = ContentAlignment.MiddleCenter,
         Text = "Starting…",
     };
-    Server server;
+    readonly string url;
     /// Null until it's ready. Not typed as a `SiteView`, so that this window
     /// works even if WebView2's DLLs don't load.
     Control site;
 
-    public MainWindow()
+    public MainWindow(string url)
     {
+        this.url = url;
         Text = "Fireball";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font = SystemFonts.MessageBoxFont;
-        StartPosition = FormStartPosition.CenterScreen;
-        var screen = Screen.PrimaryScreen.WorkingArea.Size;
+        var other = ActiveForm ?? Application.OpenForms.Cast<Form>().LastOrDefault();
+        var screen = (other == null ? Screen.PrimaryScreen : Screen.FromControl(other)).WorkingArea;
         Size = new Size(Math.Min(Scaled(1280), screen.Width), Math.Min(Scaled(900), screen.Height));
+        if (other == null)
+        {
+            StartPosition = FormStartPosition.CenterScreen;
+        }
+        else
+        {
+            StartPosition = FormStartPosition.Manual;
+            Location = Beside(other, screen);
+        }
         Controls.Add(message);
+    }
+
+    /// Down and to the right, or in the corner if it wouldn't fit there.
+    Point Beside(Form other, Rectangle screen)
+    {
+        var isNormal = other.WindowState == FormWindowState.Normal;
+        var bounds = isNormal ? other.Bounds : other.RestoreBounds;
+        var step = SystemInformation.CaptionHeight;
+        var location = new Point(bounds.X + step, bounds.Y + step);
+        return screen.Contains(new Rectangle(location, Size)) ? location : screen.Location;
     }
 
     protected override async void OnLoad(EventArgs e)
@@ -37,7 +58,7 @@ sealed class MainWindow : Form
         base.OnLoad(e);
         try
         {
-            server = await Server.Start();
+            await App.StartServer();
         }
         catch (Exception error)
         {
@@ -45,11 +66,7 @@ sealed class MainWindow : Form
             return;
         }
         // The window was closed in the meantime.
-        if (IsDisposed)
-        {
-            server.Dispose();
-            return;
-        }
+        if (IsDisposed) { return; }
         try
         {
             await ShowSite();
@@ -66,6 +83,7 @@ sealed class MainWindow : Form
     {
         var view = new SiteView { Dock = DockStyle.Fill };
         view.TitleChanged += title => Text = title;
+        view.WindowRequested += page => new MainWindow(page).Show();
         view.Closed += () =>
         {
             site = null;
@@ -80,7 +98,7 @@ sealed class MainWindow : Form
         Controls.Add(view);
         try
         {
-            await view.Open(Server.Url);
+            await view.Open(url);
         }
         catch
         {
@@ -96,7 +114,7 @@ sealed class MainWindow : Form
     {
         Text = "Fireball";
         ClientSize = new Size(Scaled(360), Scaled(160));
-        message.Text = "Fireball is running.\nClosing this window stops it.";
+        message.Text = "Fireball is running.\nKeep this window open while you use it.";
         message.Show();
         var button = new Button
         {
@@ -104,10 +122,10 @@ sealed class MainWindow : Form
             Height = Scaled(48),
             Text = "Open in browser",
         };
-        button.Click += (sender, e) => OpenInBrowser(Server.Url);
+        button.Click += (sender, e) => OpenInBrowser(url);
         Controls.Add(button);
         AcceptButton = button;
-        OpenInBrowser(Server.Url);
+        OpenInBrowser(url);
     }
 
     static void Log(Exception error)
@@ -151,11 +169,5 @@ sealed class MainWindow : Form
     void CloseSite()
     {
         ((SiteView)site).RequestClose();
-    }
-
-    protected override void OnFormClosed(FormClosedEventArgs e)
-    {
-        base.OnFormClosed(e);
-        server?.Dispose();
     }
 }
