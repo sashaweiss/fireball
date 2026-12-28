@@ -342,7 +342,7 @@ export class Form {
           value.conditions = current.filter((y) => y !== x);
           if (!value.conditions.length) delete value.conditions;
         })),
-        value.isSituational && limit("isSituational", "Only sometimes", undefined, () => { delete value.isSituational; }),
+        value.isSituational && limit("isSituational", "Other: see description", undefined, () => { delete value.isSituational; }),
       ].filter(Boolean);
       const options = [
         ...(hasLevels(this.context) && value.level === undefined ? [
@@ -350,7 +350,7 @@ export class Form {
         ] : []),
         ...(canBeLimited(value) ? [
           ...conditions.filter((x) => !current.includes(x.value)).map((x) => ({ label: x.name, run: () => { value.conditions = [...current, x.value]; } })),
-          !value.isSituational && { label: "Only sometimes", run: () => { value.isSituational = true; } },
+          !value.isSituational && { label: "Other: see description", run: () => { value.isSituational = true; } },
         ] : []),
       ].filter(Boolean);
       element.replaceChildren(...limits, options.length > 0 && h("select", { "aria-label": limits.length ? "Add another limit" : "When", onchange: ({ target }) => {

@@ -684,7 +684,7 @@ export function title(value, type, names, numbers = (x) => x) {
     }
   };
   const label = type.is === "union" ? type.cases[value[type.key]].label : "New";
-  const limits = [...conditions.filter((x) => value.conditions?.includes(x.value)).map((x) => x.name.toLowerCase()), value.isSituational && "sometimes"].filter(Boolean);
+  const limits = [...conditions.filter((x) => value.conditions?.includes(x.value)).map((x) => x.name.toLowerCase()), value.isSituational && "see description"].filter(Boolean);
   return join(value.level && `Level ${value.level}:`, summary() || label, type.is === "union" && limits.length > 0 && `(${limits.join(", ")})`,
     value.classUse && (value.classUse === "first" ? "(first class)" : "(multiclassing)"));
 }

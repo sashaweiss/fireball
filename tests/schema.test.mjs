@@ -146,7 +146,7 @@ test("finds what's inside an entry", () => {
 
 test("titles say what limits a benefit", () => {
   const value = { type: "resistance", damageType: "cold", level: 3, conditions: ["notUsingShield"], isSituational: true };
-  assert.equal(title(value, grant, (x) => x), "Level 3: Resistance to cold (not using shield, sometimes)");
+  assert.equal(title(value, grant, (x) => x), "Level 3: Resistance to cold (not using shield, see description)");
 });
 
 test("moves a subclass's levels to another class's", () => {
