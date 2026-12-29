@@ -168,14 +168,21 @@ export async function packsPage() {
     });
   }
 
-  function confirmRemove(pack) {
-    showDialog(`Remove ${pack.name}?`, (close) => [
-      h("p", {}, "Characters that use it keep their choices, but those won't do anything until it's back."),
-      h("p", {}, "The file isn't deleted. It moves to the “removed” folder, and you can import it again from there."),
-      h("button", { type: "button", class: "primary danger", onclick: async () => {
-        if (await change(() => remove(`packs/${encodeURIComponent(pack.id)}`))) close();
-      } }, "Remove"),
-    ]);
+  // Asks twice, since its file is deleted for good.
+  async function confirmDelete(pack) {
+    const file = `/api/packs/${encodeURIComponent(pack.id)}/file`;
+    if (!await ask(`Delete ${pack.name}?`, (answer) => [
+      h("p", {}, "Characters that reference this pack will keep their choices, but may not work correctly without it."),
+      h("p", {}, "This is permanent. Consider exporting a version first."),
+      h("div", { class: "row" },
+        h("button", { type: "button", class: "primary danger", onclick: () => answer(true) }, "Delete"),
+        h("a", { class: "button", href: file, download: "" }, "Export")),
+    ])) return;
+    if (!await ask(`Delete ${pack.name} for good?`, (answer) => [
+      h("p", {}, "This can't be undone."),
+      h("button", { type: "button", class: "primary danger", onclick: () => answer(true) }, "Delete for good"),
+    ])) return;
+    await change(() => remove(`packs/${encodeURIComponent(pack.id)}`));
   }
 
   const setEnabled = (packs, isEnabled) => change(() => post("packs/enabled", { packs: packs.map((x) => x.id), isEnabled }));
@@ -197,7 +204,7 @@ export async function packsPage() {
           pack.kind === "homebrew" && h("button", { type: "button", "aria-label": `Rename ${pack.name}`, onclick: () => edit(pack) }, "Rename"),
           pack.kind !== "srd" && h("button", { type: "button", "aria-label": `Make a copy of ${pack.name}`, onclick: () => copy(pack) }, "Make a copy"),
           h("a", { class: "button", href: `/api/packs/${encodeURIComponent(pack.id)}/file`, download: "", "aria-label": `Export ${pack.name}` }, "Export"),
-          pack.kind !== "srd" && h("button", { type: "button", "aria-label": `Remove ${pack.name}`, onclick: () => confirmRemove(pack) }, "Remove"))),
+          pack.kind !== "srd" && h("button", { type: "button", class: "danger", "aria-label": `Delete ${pack.name}`, onclick: () => confirmDelete(pack) }, "Delete"))),
       h("div", { class: "muted small" }, facts),
       pack.isEnabled && !pack.isInUse && h("p", { class: "issue" }, "Not in use, because of the problems above."));
   }

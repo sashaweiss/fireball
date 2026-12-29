@@ -152,11 +152,11 @@ struct ContentAPITests {
         #expect(file["name"] as? String == "Reefs" && file["author"] as? String == "Ana")
         #expect((file["entries"] as? [Any])?.count == 1)
         #expect(try await send("DELETE", "packs/\(first)").status == 200)
-        #expect(names("removed") == ["tides.json"] && names("packs/homebrew") == ["tides-2.json"])
+        #expect(names("removed").isEmpty && names("packs/homebrew") == ["tides-2.json"])
         #expect(try await send("POST", "packs/import/homebrew", file).status == 201)
         #expect(names("packs/homebrew") == ["reefs.json", "tides-2.json"])
         #expect(try await send("POST", "packs/replace", file).status == 200)
-        #expect(names("packs/homebrew").count == 2 && names("removed").count == 2)
+        #expect(names("packs/homebrew").count == 2 && names("removed").isEmpty)
     }
 
     @Test
@@ -335,14 +335,14 @@ struct ContentAPITests {
         let isHomebrew = try await send("GET", "entries/\(used)").body["isHomebrew"] as? Bool
         #expect(isHomebrew == (kind == "homebrew"))
 
-        // Replacing it keeps its kind and its file, and keeps the old one.
+        // Replacing it keeps its kind and its file.
         let newer = pack(id: id, name: "Reefs 2", entries: [feature(id: used, grants: [])])
         let existing = try await send("POST", "packs/check", newer).body["existing"]
         #expect((existing as? [String: Any])?["name"] as? String == "Reefs")
         #expect((existing as? [String: Any])?["isHomebrew"] as? Bool == (kind == "homebrew"))
         let before = names(folder)
         #expect(try await send("POST", "packs/replace", newer).status == 200)
-        #expect(names(folder) == before && names("removed").count == 1)
+        #expect(names(folder) == before && names("removed").isEmpty)
         #expect(try await listed(id)?["kind"] as? String == kind)
         #expect(try await listed(id)?["name"] as? String == "Reefs 2")
         #expect(try await entry(used)["name"] as? String == "Test")

@@ -366,7 +366,6 @@ actor ContentStore {
         let loaded = load()
         let (pack, existing) = try readImport(data: data, isNewHomebrew: true, loaded: loaded)
         guard let existing else { throw Self.noSuchPack }
-        try keepRemoved(file: existing.file)
         try write(pack, file: existing.file, loaded: loaded)
     }
 
@@ -444,8 +443,7 @@ actor ContentStore {
         return PackCopy(id: copy.id, name: copy.name)
     }
 
-    /// Stops using a pack. Its file goes in `removed/`, in case it's the only
-    /// copy.
+    /// Deletes a pack's file for good.
     func removePack(id: String) throws {
         let loaded = load()
         guard let (file, _) = (loaded.books + loaded.packs).first(where: { $0.pack.id == id }) else {
@@ -460,16 +458,8 @@ actor ContentStore {
             // Or it would be off if it's imported again.
             try setPacks(ids: [id], isEnabled: true)
         }
-        try keepRemoved(file: file)
         try FileManager.default.removeItem(at: file)
         snapshot = nil
-    }
-
-    private func keepRemoved(file: URL) throws {
-        let folder = directory.appendingPathComponent("removed")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = file.deletingPathExtension().lastPathComponent
-        try Data(contentsOf: file).write(to: unusedFile(name: name, directory: folder))
     }
 
     private static func packName(_ name: String) throws -> String {
