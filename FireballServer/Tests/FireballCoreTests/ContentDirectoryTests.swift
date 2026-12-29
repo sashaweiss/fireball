@@ -18,6 +18,7 @@ struct ContentDirectoryTests {
             .filter { $0.pathExtension == "json" && $0.lastPathComponent != "srd.json" }
     }()
 
+    /// Empty if they aren't there.
     static let books = files.compactMap {
         try? StrictJSON.read(Pack.self, data: Data(contentsOf: $0))
     }
@@ -70,8 +71,8 @@ struct ContentDirectoryTests {
     }
 
     /// Every subclass, with races, backgrounds, and choices that vary.
-    @Test(arguments: [3, 11, 20])
-    func everySubclassWorks(level: Int) {
+    @Test(arguments: [3, 11, 20], 0..<4)
+    func everySubclassWorks(level: Int, part: Int) {
         let entries = content.entries.values.sorted { $0.id.string < $1.id.string }
         let races = entries.filter { if case .race = $0.details { true } else { false } }
         let backgrounds = entries.filter { if case .background = $0.details { true } else { false } }
@@ -79,6 +80,8 @@ struct ContentDirectoryTests {
         for entry in entries {
             guard case .subclass(let subclass) = entry.details else { continue }
             index += 1
+            // The parts run at once.
+            guard index % 4 == part else { continue }
             var character = PlayerCharacter(name: "Test")
             character.classes = [.init(id: subclass.characterClass, level: level)]
             character.race = races[index % races.count].id

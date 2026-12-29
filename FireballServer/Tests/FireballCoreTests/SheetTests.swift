@@ -235,25 +235,25 @@ struct SheetTests {
     func keepsPicksOfMissingContent() throws {
         let key = try ChoiceKey(string: "srd:feature/wizard-spellcasting#spellbook")
         let saved = [
-            "xge:spell/wall-of-light",
+            "tides:spell/undertow",
             "srd:spell/shield",
             // Doesn't fit, but maybe because of what's missing.
             "srd:spell/cure-wounds",
         ]
         let wizard = try sheet {
             $0.classes = [.init(id: id("srd:class/wizard"), level: 3)]
-            $0.race = id("mpmm:race/bugbear")
+            $0.race = id("reefs:race/crab-folk")
             $0.answers = [key: saved]
         }
         let choice = try #require(wizard.choices.first { $0.id == key })
         #expect(choice.answer == Array(saved.prefix(2)))
         #expect(choice.unusedPicks == ["srd:spell/cure-wounds"])
         #expect(choice.options.contains {
-            $0 == .init(value: saved[0], name: "Wall of Light (missing)")
+            $0 == .init(value: saved[0], name: "Undertow (missing)")
         })
-        #expect(wizard.race?.name == "Bugbear")
+        #expect(wizard.race?.name == "Crab Folk")
         #expect(wizard.warnings.count { $0.contains("content that isn't here") } == 1)
-        #expect(wizard.warnings[0].contains("Bugbear (MPMM), Wall of Light (XGE)."))
+        #expect(wizard.warnings[0].contains("Crab Folk (REEFS), Undertow (TIDES)."))
         #expect(!wizard.warnings.contains { $0.contains("isn't an option") })
     }
 
