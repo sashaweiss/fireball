@@ -9,6 +9,9 @@ enum Schema {
     /// To change the format, add one at the end.
     static let steps: [Step] = [
         { try listHitDamageAttacks(&$0) },
+        // Version 3: modifiers can have `spellClasses`, and choices of spells a
+        // `castingLevel`. Nothing older has them.
+        { _ in },
     ]
 
     static let currentVersion = steps.count + 1

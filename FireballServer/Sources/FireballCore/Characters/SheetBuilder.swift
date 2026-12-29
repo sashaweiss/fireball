@@ -287,10 +287,10 @@ struct SheetBuilder {
         return modified(dc, stats: [.spellSaveDC], spellsOf: owner)
     }
 
-    private func spellAttack(spellModifier: Int) -> Sheet.Value {
+    private func spellAttack(owner: ActiveEntry, spellModifier: Int) -> Sheet.Value {
         var value = Sheet.Value("Spellcasting", spellModifier)
         value.add("Proficiency", proficiencyBonus)
-        return modified(value, stat: .spellAttack)
+        return modified(value, stats: [.spellAttack], spellsOf: owner)
     }
 
     /// The ability for the class the entry came from, or else the first class
@@ -344,8 +344,14 @@ struct SheetBuilder {
         return equippedArmor.first { strength < $0.armor.strengthRequirement ?? 0 }
     }
 
+    /// Whether it's one of these classes, or a copy of one.
+    private func isClass(_ id: EntryID?, anyOf classes: [EntryID]) -> Bool {
+        guard let id else { return false }
+        return !Set(classes).isDisjoint(with: [id] + (content.entries[id]?.copiedFrom ?? []))
+    }
+
     /// The modifiers to any of these stats that apply now. With `spellsOf`,
-    /// leaves out those from classes other than that entry's.
+    /// leaves out those that aren't for spells from that entry's class.
     private func modifiers(
         stats: [Stat],
         spellsOf spellOwner: ActiveEntry? = nil,
@@ -354,7 +360,9 @@ struct SheetBuilder {
             guard
                 stats.contains(modifier.stat),
                 spellOwner == nil || owner.characterClass == nil || owner.entry.details.item != nil
-                || owner.characterClass == spellOwner?.characterClass
+                || owner.characterClass == spellOwner?.characterClass,
+                modifier.spellClasses.isEmpty
+                || isClass(spellOwner?.characterClass, anyOf: modifier.spellClasses)
             else { return nil }
             let amount = modifier.amount.evaluate(context: context(owner: owner)).bonus
             return (modifier, owner.entry.name, amount)
@@ -1056,6 +1064,8 @@ struct SheetBuilder {
             default: break
             }
             let amount = damage.amount.evaluate(context: context(owner: owner))
+            // It can scale with a feature that the character doesn't have.
+            guard amount != Amount() else { continue }
             if damage.damageType == nil, !active.isSituational, amount.dice.isEmpty {
                 included = included + amount
                 continue
@@ -1307,7 +1317,7 @@ struct SheetBuilder {
             costs: costs,
             toHit: action.attack.map {
                 if let spellAttackBonus { return Sheet.Value(owner.entry.name, spellAttackBonus) }
-                return toHit(attack: $0, context: context)
+                return toHit(attack: $0, owner: owner, context: context)
             },
             attackRange: action.attack.map { $0.kind == .unarmed ? .melee : $0.range },
             mode: action.attack.map { mode(attack: $0) } ?? Sheet.RollMode(),
@@ -1374,13 +1384,17 @@ struct SheetBuilder {
             }
     }
 
-    private func toHit(attack: Action.Attack, context: FormulaContext) -> Sheet.Value {
+    private func toHit(
+        attack: Action.Attack,
+        owner: ActiveEntry,
+        context: FormulaContext,
+    ) -> Sheet.Value {
         if let bonus = attack.bonus {
             return Sheet.Value("Fixed", bonus.evaluate(context: context).bonus)
         }
         switch attack.kind {
         case .spell:
-            return spellAttack(spellModifier: context.spellModifier)
+            return spellAttack(owner: owner, spellModifier: context.spellModifier)
         case .weapon:
             let usual: Ability = switch attack.range {
             case .melee: .str
@@ -1416,7 +1430,7 @@ struct SheetBuilder {
             return Sheet.Spellcasting(
                 characterClass: Sheet.Reference(id: caster.id, name: content.name(id: caster.id)),
                 ability: caster.spellcasting.ability,
-                attack: spellAttack(spellModifier: spellModifier),
+                attack: spellAttack(owner: owner, spellModifier: spellModifier),
                 attackMode: rollMode([.attack]),
                 saveDC: spellSaveDC(owner: owner, spellModifier: spellModifier),
             )

@@ -159,6 +159,18 @@ enum Stat: StringCodable {
     case weaponAttack(AttackRange)
     case weaponDamage(AttackRange)
 
+    /// Whether it's a number that spells use, so it can be for some classes' only.
+    var isForSpells: Bool {
+        switch self {
+        case .spellAttack, .spellSaveDC: true
+        case .armorClass, .armorClassBase, .hitPointMaximum, .initiative, .untrainedChecks,
+             .attacksPerAction, .criticalRange, .unarmedAttack, .unarmedDamage, .attunements,
+             .infusedItems, .speed, .sense, .abilityScore, .savingThrow, .abilityCheck, .skill,
+             .weaponAttack, .weaponDamage:
+            false
+        }
+    }
+
     private static let simple: [Stat] = [
         .armorClass,
         .armorClassBase,

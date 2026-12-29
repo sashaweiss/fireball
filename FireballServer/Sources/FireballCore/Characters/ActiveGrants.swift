@@ -752,7 +752,8 @@ struct ActiveGrants {
                     continue
                 }
                 if let costs = filter.castingCosts {
-                    let spell = SpellGrant(id: choice.id, spell: id, costs: costs)
+                    var spell = SpellGrant(id: choice.id, spell: id, costs: costs)
+                    spell.castingLevel = filter.castingLevel
                     grants.append(ActiveGrant(grant: .spell(spell), owner: owner))
                 }
                 follow(

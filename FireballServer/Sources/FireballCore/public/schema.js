@@ -206,6 +206,7 @@ const choiceSource = union("type", {
       optional("minimumSpellLevel", "Lowest spell level", formula, { when: (_, value) => isSpellFilter(value) }),
       optional("maximumSpellLevel", "Highest spell level", formula, { when: (_, value) => isSpellFilter(value) }),
       optional("castingCosts", "Can be cast without a spell slot", costs, { when: (_, value) => isSpellFilter(value) }),
+      optional("castingLevel", "Cast at level", formula, { when: (_, value) => isSpellFilter(value) && value.castingCosts, hint: "Leave empty for the spell's own" }),
       field("schools", "Schools", checks(schools), { when: (_, value) => isSpellFilter(value), hint: "Leave empty for all" }),
       field("isRitualOnly", "Only as Rituals, like a spellbook", flag, { when: (_, value) => isSpellFilter(value) }),
       field("pickedFor", "Only what's picked for", { is: "picks", from: { source: "parts", kind: "choices" } }, { hint: "Leave empty for no limit" }),
@@ -261,6 +262,9 @@ export const grant = union("type", {
       }),
       field("amount", "Amount", formula, { hint: formulaHint }),
       optional("maximum", "Up to", integer, {}),
+      field("spellClasses", "Only for spells from", entries("class"), {
+        when: (_, value) => ["spellAttack", "spellSaveDC"].includes(value.stat), hint: "Leave empty for all spells",
+      }),
     ],
   },
   abilityIncrease: {
@@ -729,7 +733,8 @@ export function title(value, type, names, numbers = (x) => x) {
       case "modifier": {
         const sign = /^[-−]/.test(value.amount ?? "") ? "" : "+";
         const change = { atLeast: "at least", set: "set to" }[value.operation] ?? sign;
-        return value.stat && `${names(value.stat)} ${change}${change.length > 1 ? " " : ""}${numbers(value.amount) ?? ""}`;
+        const classes = value.spellClasses?.map((x) => names(x)).join(" and ");
+        return value.stat && join(`${names(value.stat)} ${change}${change.length > 1 ? " " : ""}${numbers(value.amount) ?? ""}`, classes && `(${classes} spells)`);
       }
       case "abilityIncrease": return value.id && `+${value.amount} ${value.ability ? abilities.find((x) => x.value === value.ability).name : "to any ability"}`;
       case "spellList": return value.tag && `${value.spells?.length ?? 0} more ${value.tag}s`;

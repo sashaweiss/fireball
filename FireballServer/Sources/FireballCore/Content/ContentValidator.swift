@@ -301,6 +301,12 @@ struct ContentValidator {
                 }
             case .modifier(let modifier):
                 check(formula: modifier.amount, use: .number, entry: entry, path: "\(path).amount")
+                for (index, id) in modifier.spellClasses.enumerated() {
+                    check(reference: id, kind: .characterClass, path: "\(path).spellClasses[\(index)]")
+                }
+                if !modifier.spellClasses.isEmpty, !modifier.stat.isForSpells {
+                    report("\(path).spellClasses", "only for spell attack rolls and save DCs")
+                }
             case .resource(let resource):
                 check(id: resource.id, seen: &partIDs, path: path)
                 check(name: resource.name, path: path)
@@ -475,6 +481,15 @@ struct ContentValidator {
             check(costs: filter.castingCosts ?? [], entry: entry, path: "\(path).castingCosts")
             if filter.castingCosts != nil, filter.kind != .spell {
                 report("\(path).castingCosts", "only works for spells")
+            }
+            check(
+                formula: filter.castingLevel,
+                use: .number,
+                entry: entry,
+                path: "\(path).castingLevel",
+            )
+            if filter.castingLevel != nil, filter.castingCosts == nil {
+                report("\(path).castingLevel", "needs a way to cast it without a spell slot")
             }
             for (index, id) in filter.pickedFor.enumerated() {
                 if id == choice {

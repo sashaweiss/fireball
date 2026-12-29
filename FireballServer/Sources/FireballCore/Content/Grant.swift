@@ -313,6 +313,9 @@ struct Modifier: Codable, Equatable, Sendable {
     var amount: Formula
     /// Adding stops at this total, such as 25 for an ability score.
     var maximum: Int?
+    /// For spell attacks and save DCs, the classes whose spells it's for. Empty
+    /// for all spells.
+    var spellClasses: [EntryID]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -320,6 +323,7 @@ struct Modifier: Codable, Equatable, Sendable {
         operation = try container.decode(Operation.self, forKey: .operation)
         amount = try container.decode(Formula.self, forKey: .amount)
         maximum = try container.decodeIfPresent(Int.self, forKey: .maximum)
+        spellClasses = try container.decodeList(.spellClasses)
     }
 }
 
@@ -794,6 +798,9 @@ enum ChoiceSource: Codable, Equatable, Sendable {
         /// For spells, lets the character cast the picked ones for this
         /// instead of a spell slot. Free if empty.
         var castingCosts: [Action.Cost]?
+        /// The level that `castingCosts` casts them at, if it's higher than the
+        /// spell's own.
+        var castingLevel: Formula?
         /// Only what's picked for these other choices in the same entry, as
         /// for preparing spells from a spellbook. Empty for no limit.
         var pickedFor: [PartID]
@@ -815,6 +822,7 @@ enum ChoiceSource: Codable, Equatable, Sendable {
             )
             schools = try container.decodeList(.schools)
             castingCosts = try container.decodeIfPresent([Action.Cost].self, forKey: .castingCosts)
+            castingLevel = try container.decodeIfPresent(Formula.self, forKey: .castingLevel)
             pickedFor = try container.decodeList(.pickedFor)
             isRitualOnly = try container.decodeFlag(.isRitualOnly)
         }

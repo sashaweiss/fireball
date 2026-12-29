@@ -848,6 +848,118 @@ struct SheetRuleTests {
         #expect(sheet.spellcasting.map { $0.saveDC.total } == [11, 10])
     }
 
+    /// An item can be for some classes' spells, and those of copies of them.
+    @Test
+    func modifiersCanBeForSomeClassesSpells() throws {
+        let caster = #"{"kind": "class", "hitDie": 6, "primaryAbilities": [], "spellcasting": {"ability": "cha", "slots": "full"}}"#
+        let spells = #"{"type": "entry", "entry": "srd:spell/acid-splash"}, {"type": "entry", "entry": "srd:spell/fire-bolt"}"#
+        let content = try content(
+            entry("a", caster, grants: spells),
+            entry("b", caster, grants: #"{"type": "entry", "entry": "srd:spell/ray-of-frost"}"#),
+            #"{"id": "c", "name": "C", "text": "", "copiedFrom": ["a"], "details": \#(caster), "grants": [\#(spells)]}"#,
+            entry("race", #"{"kind": "race", "sizes": ["medium"], "speed": 30}"#, grants: #"{"type": "entry", "entry": "srd:spell/sacred-flame"}"#),
+            entry("rod", #"{"kind": "gear"}"#, grants: """
+            {"type": "modifier", "stat": "spellAttack", "operation": "add", "amount": "2", "spellClasses": ["a"]},
+            {"type": "modifier", "stat": "spellSaveDC", "operation": "add", "amount": "2", "spellClasses": ["a"]}
+            """),
+        )
+        func sheet(_ classes: [String]) -> Sheet {
+            var character = PlayerCharacter(name: "Test")
+            character.classes = classes.map { .init(id: EntryID(trusted: $0), level: 1) }
+            character.race = EntryID(trusted: "race")
+            character.inventory = [item("rod")]
+            return Sheet.derive(character: character, content: content)
+        }
+        func numbers(_ sheet: Sheet) -> [String: Int] {
+            Dictionary(uniqueKeysWithValues: sheet.spells.compactMap { spell in
+                let action = spell.castings.first?.actions.first
+                return (action?.toHit?.total ?? action?.save?.dc).map { (spell.name, $0) }
+            })
+        }
+        let both = sheet(["b", "a"])
+        #expect(both.spellcasting.map { $0.attack.total } == [2, 4])
+        #expect(both.spellcasting.map { $0.saveDC.total } == [10, 12])
+        #expect(numbers(both) == [
+            "Acid Splash": 12,
+            "Fire Bolt": 4,
+            "Ray of Frost": 2,
+            "Sacred Flame": 10,
+        ])
+        #expect(sheet(["c"]).spellcasting.map { $0.attack.total } == [4])
+        #expect(sheet(["b"]).spellcasting.map { $0.attack.total } == [2])
+    }
+
+    @Test
+    func extraDamageOfNothingIsLeftOut() throws {
+        let content = try content(
+            entry("a", #"{"kind": "feat"}"#, grants: """
+            {"type": "hitDamage", "amount": "scale(b#die)", "damageType": "fire", "range": "melee", "includesUnarmed": true}
+            """),
+            """
+            {"id": "b", "name": "B", "text": "", "details": {"kind": "classFeature"},
+             "scaling": [{"id": "die", "name": "Die", "values": {"3": "1d4"}}]}
+            """,
+        )
+        func damage(_ entries: String...) throws -> [String]? {
+            var character = PlayerCharacter(name: "Test")
+            character.classes = [.init(id: EntryID(trusted: "srd:class/fighter"), level: 3)]
+            character.grants = try entries.map { try grant(#"{"type": "entry", "entry": "\#($0)"}"#) }
+            let sheet = Sheet.derive(character: character, content: content)
+            let unarmed = sheet.attacks.first { $0.name == "Unarmed Strike" }
+            return unarmed?.extraDamage.map { $0.damage.amount.string }
+        }
+        #expect(try damage("a") == [])
+        #expect(try damage("a", "b") == ["1d4"])
+    }
+
+    /// Pact Magic casts every spell at its slots' level.
+    @Test
+    func choicesOfSpellsCanSetTheirLevel() throws {
+        func choice(_ level: String) -> String {
+            """
+            {"type": "choice", "id": "known", "name": "Known", "count": "2", "from": {"type": "entries",
+             "kind": "spell", "tags": [], "castingCosts": []\(level)}}
+            """
+        }
+        func levels(_ level: String) throws -> [Int] {
+            let content = try content(entry("a", #"{"kind": "feat"}"#, grants: choice(level)))
+            var character = PlayerCharacter(name: "Test")
+            character.grants = [try grant(#"{"type": "entry", "entry": "a"}"#)]
+            character.answers[ChoiceKey(
+                parent: nil,
+                entry: EntryID(trusted: "a"),
+                choice: PartID(trusted: "known"),
+            )] = ["srd:spell/burning-hands", "srd:spell/fireball"]
+            let sheet = Sheet.derive(character: character, content: content)
+            return sheet.spells.compactMap { $0.castings.first?.level }
+        }
+        #expect(try levels("") == [1, 3])
+        #expect(try levels(#", "castingLevel": "2""#) == [2, 3])
+        #expect(try levels(#", "castingLevel": "5""#) == [5, 5])
+    }
+
+    @Test
+    func spellClassesAreOnlyForSpells() {
+        let srd = Dictionary(uniqueKeysWithValues: ContentStore.srd.entries.map { ($0.id, $0) })
+        func issues(_ stat: String, _ id: String) -> [String] {
+            let json = #"""
+            {"schemaVersion": 3, "id": "test", "name": "Test", "entries": [
+             {"id": "rod", "name": "Rod", "text": "", "details": {"kind": "gear"}, "grants": [
+              {"type": "modifier", "stat": "\#(stat)", "operation": "add", "amount": "1",
+               "spellClasses": ["\#(id)"]}]}]}
+            """#
+            do {
+                _ = try Pack.read(data: Data(json.utf8), otherEntries: srd)
+                return []
+            } catch {
+                return (error as? ContentError)?.issues.map { $0.message } ?? ["\(error)"]
+            }
+        }
+        #expect(issues("spellAttack", "srd:class/warlock") == [])
+        #expect(issues("armorClass", "srd:class/warlock") == ["only for spell attack rolls and save DCs"])
+        #expect(issues("spellSaveDC", "srd:spell/shield") == ["'srd:spell/shield' is not a class"])
+    }
+
     @Test
     func featsCountOnce() throws {
         let content = try content(

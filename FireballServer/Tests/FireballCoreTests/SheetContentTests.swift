@@ -51,7 +51,12 @@ struct SheetContentTests {
         _ character: PlayerCharacter,
         _ sheet: Sheet,
     ) -> [String] {
-        var problems = ExpectedGrants(entry: entry, character: character, sheet: sheet).missing
+        var problems = ExpectedGrants(
+            entry: entry,
+            character: character,
+            sheet: sheet,
+            content: content,
+        ).missing
 
         var spent = character
         for resource in sheet.resources { spent.resourcesUsed[resource.id] = resource.maximum }
@@ -164,7 +169,7 @@ struct SheetContentTests {
     ) throws -> (character: PlayerCharacter, sheet: Sheet)? {
         var character = PlayerCharacter(name: "Test")
         let host = needsPactMagic(entry) ? "pact-host" : "host"
-        let characterClass = picks?.classWithList(Self.entries) ?? EntryID(trusted: host)
+        let characterClass = picks?.classToTry(Self.entries) ?? EntryID(trusted: host)
         character.classes = [.init(id: characterClass, level: level)]
         for ability in Ability.allCases { character.baseAbilities[ability] = 14 }
         var subclass: EntryID?
@@ -354,8 +359,10 @@ private struct DependentGrant {
         return Content(srd: pack)
     }
 
-    /// For more spells on a list, someone who picks from it.
-    func classWithList(_ entries: [Entry]) -> EntryID? {
+    /// For more spells on a list, someone who picks from it. For a bonus to some
+    /// classes' spells, one of those.
+    func classToTry(_ entries: [Entry]) -> EntryID? {
+        if case .modifier(let modifier) = leveled.grant { return modifier.spellClasses.first }
         guard case .spellList(let list) = leveled.grant else { return nil }
         let features = entries.filter { entry in
             entry.allGrants.contains { grant in
@@ -416,6 +423,7 @@ private struct ExpectedGrants {
     let entry: Entry
     let character: PlayerCharacter
     let sheet: Sheet
+    let content: Content
 
     var missing: [String] {
         entry.grants.flatMap { missing($0) }
@@ -483,7 +491,8 @@ private struct ExpectedGrants {
             }
         case .infusion: return sheet.infusions.contains { $0.id == entry.id }
         case .entry(let id):
-            return sheet.features.contains { $0.id == id } || sheet.spells.contains { $0.id == id }
+            return sheet.features.contains { $0.id == id || content.entries[$0.id]?.replaces.contains(id) == true }
+                || sheet.spells.contains { $0.id == id }
         case .choice(let choice):
             // There's nothing to pick from one ability.
             let isPicked = switch choice.from {
