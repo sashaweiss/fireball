@@ -137,7 +137,7 @@ struct SheetBuilder {
 
     private mutating func checkPrerequisites() {
         for entry in active.entries.map({ $0.entry }) {
-            guard case .feat(let feat) = entry.details, let needs = feat.prerequisites else { continue }
+            guard let needs = entry.details.prerequisites else { continue }
             var missing: [String] = []
             if
                 !needs.abilities.isEmpty,

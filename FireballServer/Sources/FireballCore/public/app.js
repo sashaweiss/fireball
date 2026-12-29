@@ -5,6 +5,7 @@ import { charactersPage } from "./characters.js";
 import { contentPage, editPage, newPage, tagsPage } from "./content.js";
 import { h, showDialog, toast, watchPresses } from "./dom.js";
 import { packsPage } from "./packs.js";
+import { issueTexts } from "./schema.js";
 import { sheetPage } from "./sheet.js";
 import { createTray } from "./tray.js";
 
@@ -53,7 +54,7 @@ async function start() {
       history.replaceState(null, "");
     }
   } catch (error) {
-    placeholder.replaceChildren(h("h1", {}, "Something went wrong"), h("p", {}, error.message));
+    placeholder.replaceChildren(h("h1", {}, "Something went wrong"), h("p", {}, error.issues ? issueTexts(error.issues).join("; ") : error.message));
   }
 }
 

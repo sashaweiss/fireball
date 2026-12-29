@@ -186,6 +186,23 @@ struct SheetRuleTests {
     }
 
     @Test
+    func warnsAboutFeaturesPrerequisites() throws {
+        let content = try content(
+            entry("base", #"{"kind": "classFeature"}"#),
+            entry("trick", #"{"kind": "classFeature", "prerequisites": {"entries": ["base", "srd:race/elf"]}}"#),
+        )
+        func warnings(_ features: String...) throws -> [String] {
+            var fighter = try exampleFighter()
+            fighter.grants = try features.map {
+                try grant(#"{"type": "entry", "entry": "\#($0)"}"#)
+            }
+            return Sheet.derive(character: fighter, content: content).warnings
+        }
+        #expect(try warnings("trick") == ["trick needs base or Elf"])
+        #expect(try warnings("base", "trick").isEmpty)
+    }
+
+    @Test
     func turnsSituationalNumbersIntoAnEffect() throws {
         let content = try content()
         var fighter = try exampleFighter()

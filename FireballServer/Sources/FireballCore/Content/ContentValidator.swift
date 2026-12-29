@@ -166,12 +166,13 @@ struct ContentValidator {
             check(armor.magicBonus, bonuses, path: "\(path).magicBonus")
         case .spell(let spell):
             check(spell.level, 0...9, path: "\(path).level")
-        case .feat(let feat):
-            check(feat.prerequisites?.minimumScore, 1...30, path: "\(path).prerequisites.minimumScore")
-            for (index, id) in (feat.prerequisites?.entries ?? []).enumerated() {
+        case .feat, .classFeature:
+            let prerequisites = details.prerequisites
+            check(prerequisites?.minimumScore, 1...30, path: "\(path).prerequisites.minimumScore")
+            for (index, id) in (prerequisites?.entries ?? []).enumerated() {
                 check(reference: id, kind: nil, path: "\(path).prerequisites.entries[\(index)]")
             }
-        case .classFeature, .racialTrait, .backgroundFeature, .gear, .rule:
+        case .racialTrait, .backgroundFeature, .gear, .rule:
             break
         }
         if let item = details.item {

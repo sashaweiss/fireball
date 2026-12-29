@@ -89,7 +89,7 @@ struct SRDTests {
             // Filling choices blindly wastes some picks.
             let warnings = sheet.warnings.filter {
                 !$0.contains("needs proficiency") && !$0.contains("can't go above")
-                    && !$0.contains("already have Grappler") && $0 != "Grappler needs 13 Strength"
+                    && !$0.contains("already have Grappler") && !$0.contains(" needs ")
             }
             #expect(warnings == [], "level \(level)")
             for choice in sheet.choices where !choice.isOptional {
@@ -355,6 +355,24 @@ struct SRDTests {
         #expect(rod.damage.map { $0.amount.string } == ["1d6 + 4"])
         let acid = try #require(actions.first { $0.name == "Acid (vial)" })
         #expect(acid.damage.map { $0.amount.string } == ["2d6"])
+    }
+
+    /// They can still be picked, as feats can.
+    @Test
+    func invocationsHavePrerequisites() throws {
+        func warnings(_ invocations: [String], pact: String, cantrip: String) throws -> [String] {
+            try sheet(character([("warlock", 5)], answers: [
+                "feature/pact-boon#picks": ["srd:feature/pact-of-the-\(pact)"],
+                "feature/pact-magic#cantrips": ["srd:spell/\(cantrip)"],
+                "feature/eldritch-invocations#picks": invocations.map { "srd:feature/\($0)" },
+            ])).warnings.filter { $0.contains(" needs ") }
+        }
+        let picks = ["thirsting-blade", "agonizing-blast", "beast-speech"]
+        #expect(try warnings(picks, pact: "blade", cantrip: "eldritch-blast") == [])
+        #expect(try warnings(picks, pact: "tome", cantrip: "chill-touch") == [
+            "Thirsting Blade needs Pact of the Blade",
+            "Agonizing Blast needs Eldritch Blast",
+        ])
     }
 
     // MARK: - Growth

@@ -55,7 +55,7 @@ struct Entry: Codable, Equatable, Sendable {
         self.id = id
         self.name = name
         text = ""
-        details = .classFeature
+        details = .classFeature(ClassFeature())
         tags = []
         scaling = []
         self.grants = grants

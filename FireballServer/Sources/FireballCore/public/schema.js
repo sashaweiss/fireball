@@ -483,6 +483,13 @@ const startingEquipment = field("startingEquipment", "Starting equipment", list(
   field("options", "Options", list(() => equipmentOption, "option")),
 ), "line"));
 
+const prerequisites = optional("prerequisites", "Prerequisites", object(
+  field("abilities", "Ability score", checks(abilities), { hint: "Leave empty for any scores" }),
+  optional("minimumScore", "At least", integer, { hint: "Leave empty for 13" }),
+  field("proficiencies", "Proficiency in", proficiencies),
+  field("entries", "Any of these", entries("race", "subrace", "class", "subclass", "feat", "spell", ...featureKinds)),
+));
+
 const details = {
   weapon: [
     field("category", "Category", select(weaponCategories), { initial: "simple" }),
@@ -547,15 +554,10 @@ const details = {
   subrace: [field("race", "Race", entry("race"))],
   background: [startingEquipment],
   feat: [
-    optional("prerequisites", "Prerequisites", object(
-      field("abilities", "Ability score", checks(abilities), { hint: "Leave empty for any scores" }),
-      field("minimumScore", "At least", integer, { initial: 13 }),
-      field("proficiencies", "Proficiency in", proficiencies),
-      field("entries", "Any of these", entries("race", "subrace", "class", "subclass", "feat", ...featureKinds)),
-    )),
+    prerequisites,
     field("isRepeatable", "Can be taken more than once", flag),
   ],
-  classFeature: [], racialTrait: [], backgroundFeature: [],
+  classFeature: [prerequisites], racialTrait: [], backgroundFeature: [],
   rule: [],
 };
 
