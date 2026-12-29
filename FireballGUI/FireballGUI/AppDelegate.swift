@@ -38,6 +38,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if tabs.isEmpty { NSApplication.shared.terminate(nil) }
     }
 
+    /// The Window menu's items for ⌃Tab and ⌃⇧Tab don't work on their own: a
+    /// focused web view takes the keys first, and moves focus out of the page.
+    private func switchTabsWithControlTab() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.specialKey == .tab || event.specialKey == .backTab else { return event }
+            switch event.modifierFlags.intersection([.control, .shift, .option, .command]) {
+            case .control: event.window?.selectNextTab(nil)
+            case [.control, .shift]: event.window?.selectPreviousTab(nil)
+            default: return event
+            }
+            return nil
+        }
+    }
+
     // MARK: - Server
 
     /// Starts the server in this process, unless one is already running (e.g.,
@@ -64,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.mainMenu = MainMenu.make()
+        switchTabsWithControlTab()
         Task {
             await startServer()
             openTab(url: Self.home, neighbor: nil, isSelected: true)
