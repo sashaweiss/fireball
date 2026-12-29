@@ -759,7 +759,9 @@ export async function sheetPage(id) {
 
   function inventory() {
     const attuned = sheet.inventory.filter((x) => x.isAttuned).length;
-    const items = sheet.inventory.filter((x) => !x.infusion);
+    const others = sheet.inventory.filter((x) => !x.infusion);
+    const isInUse = (x) => x.isEquipped || x.isAttuned;
+    const items = [...others.filter((x) => isInUse(x)), ...others.filter((x) => !isInUse(x))];
     return section("Inventory", "inventory",
       sheet.inventory.some((x) => x.requiresAttunement) && h("p", { class: attuned > sheet.maximumAttunements ? "small over" : "muted small" },
         `Attuned to ${attuned} of ${sheet.maximumAttunements} items`),
