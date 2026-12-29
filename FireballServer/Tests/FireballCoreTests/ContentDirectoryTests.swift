@@ -152,13 +152,26 @@ struct ContentDirectoryTests {
                     continue
                 }
                 let taken = Set(character.answers.values.joined())
-                let free = options.filter { !taken.contains($0) }
-                let pool = choice.maximumEach > 1 || free.count < choice.count ? options : free
+                let allowed = options.filter { isAllowed(option: $0, source: choice.source.id) }
+                let free = allowed.filter { !taken.contains($0) }
+                let pool = choice.maximumEach > 1 || free.count < choice.count ? allowed : free
                 character.answers[choice.id] = (0..<min(choice.count, pool.count)).map {
                     pool[(seed * 7 + $0) % pool.count]
                 }
             }
         }
         return character
+    }
+
+    /// Feats that give another class's feature, such as an Eldritch Invocation,
+    /// only allow the ones without prerequisites.
+    private func isAllowed(option: String, source: EntryID) -> Bool {
+        guard
+            let source = content.entries[source],
+            case .feat = source.details,
+            let entry = content.entries.values.first(where: { $0.id.string == option }),
+            case .classFeature = entry.details
+        else { return true }
+        return entry.minimumLevel == nil && entry.details.prerequisites == nil
     }
 }
