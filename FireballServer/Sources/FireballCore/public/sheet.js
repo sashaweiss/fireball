@@ -959,6 +959,7 @@ export async function sheetPage(id) {
       return h("form", { onsubmit: save },
         h("p", { class: "muted small" }, "Move an item from its ⋯ menu. If you remove a tab, you carry its items again."),
         list,
+        h("p", { class: "no-tabs" }, "No tabs. You'll carry everything."),
         h("button", { type: "button", onclick: () => add().querySelector("input").focus() }, "Add a tab"),
         h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Save")));
     });

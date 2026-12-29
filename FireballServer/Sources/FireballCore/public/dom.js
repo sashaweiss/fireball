@@ -106,7 +106,12 @@ export function redraw(page, children) {
     if (list) list.scrollTop = top;
   }
   const moved = anchorKeys.map((key) => find(key)).find(Boolean);
-  if (moved) window.scrollBy(0, moved.getBoundingClientRect().top - anchorTop);
+  if (moved) {
+    const room = document.documentElement.scrollHeight - innerHeight - scrollY;
+    // WebKit puts dialogs and clicks in the wrong place if it's asked to scroll
+    // past the end.
+    window.scrollBy(0, Math.min(moved.getBoundingClientRect().top - anchorTop, room));
+  }
   // Forms are moved instead of being replaced.
   if (page.contains(active)) {
     active.focus({ preventScroll: true });
