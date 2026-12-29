@@ -30,11 +30,13 @@ const ask = (title, build) => new Promise((resolve) => {
   showDialog(title, (close) => build((x) => { answer = x; close(); })).addEventListener("close", () => resolve(answer));
 });
 
-const askKind = (name) => ask(`Add ${name}?`, (answer) => {
+const askKind = (names) => ask(names.length === 1 ? `Add ${names[0]}?` : `Add ${names.length} packs?`, (answer) => {
+  const isOne = names.length === 1;
   const option = (kind, label, hint, isDefault) => h("p", {},
     h("button", { type: "button", class: isDefault && "primary", onclick: () => answer(kind) }, label), " ", h("span", { class: "muted small" }, hint));
   return [
-    option("book", "Add as a book", "Read-only, but you can edit a copy.", true),
+    !isOne && h("ul", {}, names.map((x) => h("li", {}, x))),
+    option("book", isOne ? "Add as a book" : "Add as books", isOne ? "Read-only, but you can edit a copy." : "Read-only, but you can edit copies.", true),
     option("homebrew", "Add to my homebrew", "Editable."),
   ];
 });
@@ -69,22 +71,67 @@ export async function packsPage() {
     }
   };
 
-  const file = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: () => { if (file.files[0]) importFile(file.files[0]); } });
+  const file = h("input", { type: "file", accept: ".json,application/json", multiple: true, hidden: true, onchange: () => { if (file.files.length) importFiles([...file.files]); } });
 
-  async function importFile(x) {
-    // Picking the same file again counts as a change.
+  async function importFiles(files) {
+    // Picking the same files again counts as a change.
     file.value = "";
-    try {
-      const pack = JSON.parse(await x.text());
-      const { name, version, existing } = await post("packs/check", pack);
-      const kind = existing ? undefined : await askKind(name);
-      if (existing ? !await askReplace(existing, x.name, version) : !kind) return;
-      await post(existing ? "packs/replace" : `packs/import/${kind}`, pack);
-      await refresh();
-      toast(`Added ${name}`);
-    } catch (error) {
-      showDialog(`Couldn't import ${x.name}`, () => h("p", {}, error instanceof SyntaxError ? "It isn't a Fireball pack." : error.message));
+    const added = [];
+    let left = files.map((x) => ({ file: x }));
+    let before;
+    // One can need what's in another, so those that fail get another try after
+    // the rest.
+    do {
+      before = added.length;
+      left = await importOnce(left, added);
+    } while (left.length && added.length > before);
+
+    if (added.length) await change(() => {});
+    const summary = added.length === 1 ? `Added ${added[0]}` : `Added ${added.length} packs`;
+    if (!left.length) {
+      if (added.length) toast(summary);
+      return;
     }
+    const reason = ({ error }) => (error instanceof SyntaxError ? "It isn't a Fireball pack." : error.message);
+    showDialog(left.length === 1 ? `Couldn't import ${left[0].file.name}` : `Couldn't import ${left.length} packs`, () => [
+      left.length === 1 ? h("p", {}, reason(left[0]))
+        : h("ul", {}, left.map((x) => h("li", {}, h("strong", {}, x.file.name), ": ", reason(x)))),
+      added.length > 0 && h("p", {}, `${summary}.`),
+    ]);
+  }
+
+  // Adds the names of the ones it imports to `added`, and returns those that
+  // failed. Leaves out what the player decides not to import.
+  async function importOnce(items, added) {
+    const failed = [];
+    const attempt = async (item, run) => {
+      try {
+        await run();
+        return true;
+      } catch (error) {
+        item.error = error;
+        failed.push(item);
+        return false;
+      }
+    };
+
+    const ready = [];
+    for (const item of items) {
+      if (await attempt(item, async () => {
+        item.pack ??= JSON.parse(await item.file.text());
+        item.check = await post("packs/check", item.pack);
+      })) ready.push(item);
+    }
+    const asking = ready.filter((x) => !x.check.existing && !x.kind);
+    const kind = asking.length ? await askKind(asking.map((x) => x.check.name)) : undefined;
+    for (const item of asking) item.kind = kind;
+    for (const item of ready) {
+      const { name, version, existing } = item.check;
+      if (existing) item.isReplacing ??= await askReplace(existing, item.file.name, version);
+      if (existing ? !item.isReplacing : !item.kind) continue;
+      if (await attempt(item, () => post(existing ? "packs/replace" : `packs/import/${item.kind}`, item.pack))) added.push(name);
+    }
+    return failed;
   }
 
   async function copy(pack) {
@@ -168,7 +215,7 @@ export async function packsPage() {
   function render() {
     redraw(page, [
       h("div", { class: "row" }, h("h1", { class: "grow" }, "Packs"),
-        h("button", { type: "button", class: "primary", "data-key": "import", onclick: () => file.click() }, "Import a pack…"), file),
+        h("button", { type: "button", class: "primary", "data-key": "import", onclick: () => file.click() }, "Import packs…"), file),
       h("p", {}, "All content comes in packs. To share one, export it: that saves a file that someone else can import here."),
       h("p", {}, "Clear a pack's checkbox to turn it off for every character. They keep what they picked from it, for when it's back on."),
       list.problems.length > 0 && h("div", { class: "warnings", role: "alert" }, h("strong", {}, "Some content couldn't be used"),
