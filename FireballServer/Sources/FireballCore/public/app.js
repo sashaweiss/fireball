@@ -3,7 +3,7 @@ import { backBar, trackCharacter } from "./back.js";
 import { buildPage } from "./build.js";
 import { charactersPage } from "./characters.js";
 import { contentPage, editPage, newPage, tagsPage } from "./content.js";
-import { h, showDialog, toast, watchPresses } from "./dom.js";
+import { h, showDialog, toast, watchPopovers, watchPresses } from "./dom.js";
 import { packsPage } from "./packs.js";
 import { issueTexts } from "./schema.js";
 import { sheetPage } from "./sheet.js";
@@ -92,5 +92,6 @@ window.addEventListener("pageshow", (event) => {
 });
 
 watchPresses();
+watchPopovers();
 markSection();
 start().then(() => showNotice()).catch(() => {});

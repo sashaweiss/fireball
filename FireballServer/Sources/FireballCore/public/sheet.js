@@ -99,7 +99,7 @@ export async function sheetPage(id) {
   const content = () => [
     header(),
     isRearranging ? rearranger() : [
-      warnings(), vitals(),
+      vitals(),
       h("div", { class: "columns" }, pageColumns(sheet.layout, singleColumn.matches).map((names) =>
         h("div", { class: "column" }, names.map((name) => blocks[name]())))),
     ],
@@ -122,6 +122,7 @@ export async function sheetPage(id) {
       h("div", { class: "row" },
         h("div", { class: "grow title" }, h("h1", {}, sheet.name),
           h("button", { type: "button", class: "plain", "data-key": "rename", "aria-label": "Rename", title: "Rename", onclick: rename }, "✎")),
+        !isRearranging && warnings(),
         !isRearranging && h("button", {
           type: "button", "data-key": "rearrange", "data-next": "rearrange-done", onclick: () => rearrange(true),
         }, "Rearrange"),
@@ -146,8 +147,10 @@ export async function sheetPage(id) {
   }
 
   function warnings() {
-    return sheet.warnings.length > 0 && h("ul", { class: "warnings", "aria-label": "Warnings" },
-      sheet.warnings.map((warning) => h("li", {}, warning)));
+    const count = sheet.warnings.length;
+    return count > 0 && h("details", { class: "popover", "data-key": "problems", "data-next": "rearrange" },
+      h("summary", { "data-key": "problems-button", "data-next": "rearrange" }, `${count} ${count === 1 ? "problem" : "problems"}`),
+      h("ul", { class: "warnings" }, sheet.warnings.map((warning) => h("li", {}, warning))));
   }
 
   // MARK: Rearranging

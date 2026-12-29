@@ -64,6 +64,21 @@ export function watchPresses() {
   }
 }
 
+// Closes a `details.popover` with a press anywhere else, or Escape.
+export function watchPopovers() {
+  const close = (isOutside) => {
+    for (const popover of document.querySelectorAll("details.popover[open]")) {
+      if (!isOutside(popover)) continue;
+      popover.open = false;
+      if (popover.contains(document.activeElement)) popover.querySelector("summary").focus();
+    }
+  };
+  document.addEventListener("pointerdown", ({ target }) => close((x) => !x.contains(target)));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !document.querySelector("dialog[open]")) close(() => true);
+  });
+}
+
 // Draws a page again, keeping the keyboard's place and what's open. Elements
 // say which they are with `data-key`, and what's next if they go away with
 // `data-next`. Lists that scroll have a `data-scroll`.

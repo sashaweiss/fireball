@@ -310,7 +310,20 @@ html:has(.pinned) { scroll-padding-top: 72px; }
 
 .sheet-header .row { align-items: baseline; gap: var(--space-1) var(--space-4); }
 .sheet-header p { margin-top: var(--space-1); }
-.sheet > .warnings { margin-top: var(--space-4); }
+.sheet-header > .row { position: relative; }
+.sheet-header .title { min-width: min(100%, 220px); }
+.popover > summary {
+  align-items: center;
+  min-height: var(--control);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--caution-border);
+  border-radius: var(--radius);
+  background: var(--caution);
+  font-weight: inherit;
+}
+.popover > summary::before { display: none; }
+.popover > summary:hover { border-color: var(--accent); }
+.popover > :not(summary) { position: absolute; z-index: 6; top: calc(100% + var(--space-2)); right: 0; width: min(440px, 100%); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
 
 .vitals {
   display: grid;
