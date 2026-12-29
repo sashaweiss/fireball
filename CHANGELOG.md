@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+**Note:** This version updates your characters and packs to a new format the first time you open it. Older versions of Fireball can't read them afterward.
+
+- Bonuses to spell attack rolls and save DCs can be for only some classes' spells.
+- Homebrew that lets you pick spells to cast without a spell slot can set the level they're cast at.
+- Extra damage that comes to 0 is left off the sheet.
+
 ## 0.6.0
 
 **Note:** The first time you open this version, it updates your characters and packs to a new format. Older versions of Fireball can't read them afterward.
