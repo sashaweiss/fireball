@@ -24,25 +24,17 @@ struct ContentError: Error, CustomStringConvertible {
 
 /// A file that says which version of its format it uses.
 protocol VersionedFile: Codable {
-    static var currentSchemaVersion: Int { get }
+    /// Always `Schema.currentVersion`, since reading an older file updates it.
     var schemaVersion: Int { get }
 }
 
 /// Reads JSON without ignoring any fields, so that a typo is an error and saving
 /// a file again never loses data. Throws `ContentError`s.
 enum StrictJSON {
-    private struct Version: Decodable {
-        let schemaVersion: Int
-    }
-
+    /// Reads files in older formats too. Throws a `NewerVersionError` if it's from
+    /// a newer version of Fireball.
     static func read<T: VersionedFile>(_ type: T.Type, data: Data) throws -> T {
-        let version = try decodeLeniently(Version.self, data: data).schemaVersion
-        guard version == T.currentSchemaVersion else {
-            throw ContentError(issues: [
-                ContentIssue(path: "schemaVersion", message: "unsupported version \(version)"),
-            ])
-        }
-        return try decode(type, data: data)
+        try decode(type, data: Schema.migrate(data: data)?.data ?? data)
     }
 
     /// How files are written: readable, and in a stable order.
@@ -60,7 +52,7 @@ enum StrictJSON {
         return value
     }
 
-    private static func decodeLeniently<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
+    static func decodeLeniently<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch let error as DecodingError {

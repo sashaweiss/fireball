@@ -3,8 +3,6 @@ import Foundation
 /// A character's choices and current state. Everything else on the sheet is
 /// derived from this and the rules content.
 struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
-    static let currentSchemaVersion = 1
-
     struct ClassLevel: Codable, Equatable, Sendable {
         let id: EntryID
         var level: Int
@@ -80,7 +78,7 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     }
 
     init(name: String) {
-        schemaVersion = Self.currentSchemaVersion
+        schemaVersion = Schema.currentVersion
         id = UUID()
         self.name = name
         classes = []

@@ -10,6 +10,7 @@ extension Pack {
         )
         var pack = Pack(id: UUID().uuidString, name: name)
         pack.author = author
+        pack.version = version
         pack.license = license
         pack.attribution = attribution
         pack.entries = zip(entries, try Entry.replacing(ids, in: entries)).map { original, copy in

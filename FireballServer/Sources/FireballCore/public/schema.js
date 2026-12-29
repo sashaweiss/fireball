@@ -2,8 +2,8 @@
 // has a `key` in the JSON, a `label`, and a type. A field is hidden if `when`
 // says so, unless it already has a value. False and empty lists don't count.
 // `isUnused` hides it even then. `isLive` checks `when` after every change.
-// `isCollapsed` puts it away while it's empty. A label or hint can depend on
-// the same things as `when`.
+// `isCollapsed` puts it away while it's empty. `empty` names a menu's blank
+// row. A label or hint can depend on the same things as `when`.
 
 export const capitalize = (text) => text && text[0].toUpperCase() + text.slice(1);
 // "bonusAction" to "Bonus action".
@@ -320,9 +320,8 @@ export const grant = union("type", {
     fields: [
       field("amount", "Amount", formula, { hint: formulaHint }),
       optional("damageType", "Type", select(damageTypes), { hint: "Leave empty for the weapon's own" }),
-      optional("range", "Only for", select(ranges)),
-      optional("ability", "Only attacks with", select(abilities)),
-      field("includesUnarmed", "Unarmed Strikes too", flag),
+      field("attacks", "Attacks", checks(named({ melee: "Melee weapons", ranged: "Ranged weapons", unarmed: "Unarmed Strikes" })), { initial: ["melee", "ranged"] }),
+      optional("ability", "Only attacks with", select(abilities), { empty: "Any ability score" }),
     ],
   },
   unarmedStrike: {

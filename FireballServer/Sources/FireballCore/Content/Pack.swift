@@ -2,21 +2,21 @@ import Foundation
 
 /// A set of rules content: the SRD, another book, or homebrew.
 struct Pack: VersionedFile, Equatable, Sendable {
-    static let currentSchemaVersion = 1
-
     let schemaVersion: Int
     /// A UUID for what's made here. Books usually have a short name that their
     /// entries' IDs start with, such as `srd`.
     let id: String
     var name: String
     var author: String?
+    /// The author's own, such as `1.2`. Only shown.
+    var version: String?
     var license: String?
     /// Credit the license requires, shown as written.
     var attribution: String?
     var entries: [Entry]
 
     init(id: String, name: String, entries: [Entry] = []) {
-        schemaVersion = Self.currentSchemaVersion
+        schemaVersion = Schema.currentVersion
         self.id = id
         self.name = name
         self.entries = entries

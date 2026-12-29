@@ -1,8 +1,9 @@
+import { get, post } from "./api.js";
 import { backBar, trackCharacter } from "./back.js";
 import { buildPage } from "./build.js";
 import { charactersPage } from "./characters.js";
 import { contentPage, editPage, newPage, tagsPage } from "./content.js";
-import { h, watchPresses } from "./dom.js";
+import { h, showDialog, toast, watchPresses } from "./dom.js";
 import { packsPage } from "./packs.js";
 import { sheetPage } from "./sheet.js";
 import { createTray } from "./tray.js";
@@ -56,6 +57,20 @@ async function start() {
   }
 }
 
+// Says which packs were changed to work with this version, until the player
+// closes it.
+async function showNotice() {
+  const { updatedPacks } = await get("notice");
+  if (!updatedPacks.length) return;
+  const dismiss = () => post("notice/dismiss", { updatedPacks }).catch((error) => toast(error.message));
+  showDialog(updatedPacks.length === 1 ? "Pack updated" : "Packs updated", (close) => [
+    updatedPacks.length === 1
+      ? h("p", {}, `Your ${updatedPacks[0]} pack was updated to work with this version of Fireball.`)
+      : [h("p", {}, "These packs were updated to work with this version of Fireball:"), h("ul", {}, updatedPacks.map((x) => h("li", {}, x)))],
+    h("button", { type: "button", class: "primary", onclick: close }, "OK"),
+  ]).addEventListener("close", dismiss);
+}
+
 // How far down the page was when the player left it.
 let leftAt;
 window.addEventListener("pagehide", () => { leftAt = scrollY; });
@@ -77,4 +92,4 @@ window.addEventListener("pageshow", (event) => {
 
 watchPresses();
 markSection();
-start();
+start().then(() => showNotice()).catch(() => {});

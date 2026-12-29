@@ -15,25 +15,42 @@ enum CharacterError: Error, CustomStringConvertible {
 /// Keeps each character in its own file, `characters/<name>-<id>.json`. Only the
 /// ID matters for finding it. Older files are named `<id>.json`.
 actor CharacterStore {
+    private let userFiles: UserFiles
     private let directory: URL
 
     init(directory: URL) {
+        userFiles = UserFiles(directory: directory)
         self.directory = directory.appendingPathComponent("characters")
     }
 
-    /// All readable characters, by name. Logs and skips the rest.
-    func all() -> [PlayerCharacter] {
-        Dictionary(grouping: files()) { id(file: $0) }
-            .compactMap { id, files in
+    /// All readable characters, by name, and what's wrong with the rest.
+    func all() -> (characters: [PlayerCharacter], problems: [ContentProblem]) {
+        var problems: [ContentProblem] = []
+        let characters = Dictionary(grouping: files()) { id(file: $0) }
+            .compactMap { id, files -> PlayerCharacter? in
                 guard let id else {
                     for file in files {
                         Logger.warn("\(file.lastPathComponent): the name doesn't end with an ID")
                     }
                     return nil
                 }
-                return try? newest(id: id, files: files).character
+                do {
+                    return try newest(id: id, files: files).character
+                } catch {
+                    problems.append(ContentProblem(
+                        source: files.map { $0.lastPathComponent }.joined(separator: ", "),
+                        issues: (error as? ContentError)?.issues
+                            ?? [ContentIssue(path: "", message: Self.message(error: error))],
+                    ))
+                    return nil
+                }
             }
             .sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
+        return (characters, problems.sorted { $0.source < $1.source })
+    }
+
+    private static func message(error: any Error) -> String {
+        error is CocoaError ? error.localizedDescription : "\(error)"
     }
 
     func character(id: UUID) throws -> PlayerCharacter {
@@ -70,7 +87,9 @@ actor CharacterStore {
             includingPropertiesForKeys: nil,
             options: .skipsHiddenFiles,
         )
+        // Built from `directory`, for `UserFiles` to tell where they are in it.
         return (files ?? []).filter { $0.pathExtension == "json" }
+            .map { directory.appendingPathComponent($0.lastPathComponent) }
     }
 
     private func files(id: UUID) -> [URL] {
@@ -108,6 +127,9 @@ actor CharacterStore {
                     throw ParseError("the ID inside doesn't match the file's name")
                 }
                 return (file, character)
+            } catch let error as NewerVersionError {
+                // An older copy would be missing what was saved since.
+                throw error
             } catch {
                 Logger.warn("\(file.lastPathComponent): \(error)")
                 problem = error
@@ -120,7 +142,7 @@ actor CharacterStore {
     /// can't be renamed, such as when there's a copy with that name, it's still
     /// saved, and found by its ID.
     private func write(_ character: PlayerCharacter, file: URL) throws {
-        try StrictJSON.write(character).write(to: file, options: .atomic)
+        try userFiles.write(StrictJSON.write(character), file: file)
         let name = "\(character.fileName)-\(character.id.uuidString.lowercased()).json"
         guard file.lastPathComponent != name else { return }
         let renamed = file.deletingLastPathComponent().appendingPathComponent(name)

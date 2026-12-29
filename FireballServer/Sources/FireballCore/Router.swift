@@ -45,6 +45,12 @@ struct CharacterSummary: Encodable {
     let description: String
 }
 
+struct CharacterList: Encodable {
+    let characters: [CharacterSummary]
+    /// Files that can't be used.
+    let problems: [ContentProblem]
+}
+
 struct CharacterImport: Encodable {
     let id: UUID
     let name: String
@@ -63,6 +69,13 @@ struct SavedEntries: Codable {
 struct PackProfile: Codable {
     let name: String
     let author: String?
+    let version: String?
+}
+
+struct Notice: Codable {
+    /// The names of packs that were changed to work with this version, until
+    /// the player dismisses this.
+    let updatedPacks: [String]
 }
 
 struct PacksEnabled: Codable {
@@ -91,12 +104,14 @@ public struct Router: Sendable {
     private let version: String
     private let characters: CharacterStore
     private let content: ContentStore
+    private let notice: UpdateNotice
 
     /// Keeps characters and homebrew in `directory`.
     public init(version: String, directory: URL) {
         self.version = version
         characters = CharacterStore(directory: directory)
         content = ContentStore(directory: directory)
+        notice = UpdateNotice(directory: directory)
     }
 
     func handle(_ request: Request) async -> Response {
@@ -122,6 +137,8 @@ public struct Router: Sendable {
                 IssuesResponse(error: error.description, issues: error.issues),
                 status: 400,
             )
+        } catch let error as NewerVersionError {
+            return .error(error.description, status: 400)
         } catch {
             return .error("\(error)", status: 500)
         }
@@ -150,9 +167,19 @@ public struct Router: Sendable {
         switch (request.method, path.first, path.count) {
         case ("GET", "hello", 1):
             return .json(Hello(fireball: version))
+        case ("GET", "notice", 1):
+            return .json(Notice(updatedPacks: notice.packs))
+        case ("POST", "notice", 2) where path[1] == "dismiss":
+            let shown = try StrictJSON.decode(Notice.self, data: request.body)
+            try notice.dismiss(packs: shown.updatedPacks)
+            return .json(["ok": true])
         case ("GET", "characters", 1):
             let content = await content.content()
-            return .json(await characters.all().map { summary(character: $0, content: content) })
+            let (characters, problems) = await characters.all()
+            return .json(CharacterList(
+                characters: characters.map { summary(character: $0, content: content) },
+                problems: problems,
+            ))
         case ("POST", "characters", 1):
             let profile = try StrictJSON.decode(
                 CharacterChange.Profile.self,
@@ -225,6 +252,8 @@ public struct Router: Sendable {
             do {
                 existing = try await characters.character(id: character.id).name
             } catch CharacterError.notFound {
+            } catch let error as NewerVersionError {
+                throw error
             } catch {
                 return .error(
                     "You already have a file for this character, but it can't be read. "
@@ -306,7 +335,7 @@ public struct Router: Sendable {
             return .json(try await content.copyPack(id: id), status: 201)
         case ("POST", let id?, 1):
             let profile = try StrictJSON.decode(PackProfile.self, data: request.body)
-            try await content.updatePack(id: id, name: profile.name, author: profile.author)
+            try await content.updatePack(id: id, profile: profile)
             return .json(["ok": true])
         case ("DELETE", let id?, 1):
             try await content.removePack(id: id)

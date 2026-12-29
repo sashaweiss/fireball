@@ -109,7 +109,6 @@ public enum App {
         guard migration.isNeeded, await probe(port: port) == nil else { return }
         do {
             try migration.run()
-            Logger.debug("moved packs to where this version keeps them")
         } catch {
             Logger.error("cannot move packs: \(error)")
             throw ExitError("error: cannot move your packs to where this version keeps them: "

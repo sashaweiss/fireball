@@ -147,7 +147,7 @@ export class Form {
         h("legend", {}, label), hintElement, this.group(type, parent, key, path, label));
     }
     return h("div", { class: `field${type.is === "markdown" || field.isWide ? " wide" : ""}`, "data-path": path },
-      h("label", { for: id }, label), this.control(type, parent[key], set, attributes, label, optional, parent), hintElement);
+      h("label", { for: id }, label), this.control(type, parent[key], set, attributes, label, optional, parent, field.empty), hintElement);
   }
 
   // An object or list that might not be there.
@@ -181,7 +181,7 @@ export class Form {
 
   // MARK: Controls
 
-  control(type, value, set, attributes, label, optional, parent) {
+  control(type, value, set, attributes, label, optional, parent, empty = "") {
     const number = (scale, step) => h("input", {
       ...attributes, type: "number", step, inputmode: step === 1 ? "numeric" : "decimal",
       value: value === undefined ? "" : String(value / scale),
@@ -193,7 +193,7 @@ export class Form {
       case "money": return number(100, 0.01);
       case "select":
         return h("select", { ...attributes, onchange: ({ target }) => set(target.value || undefined) },
-          (optional || value === undefined) && h("option", { value: "" }, optional ? "" : "Pick one"),
+          (optional || value === undefined) && h("option", { value: "" }, optional ? empty : "Pick one"),
           type.options.map((x) => h("option", { value: x.value, selected: x.value === value }, x.name)));
       case "pick": return this.pick(type, value, set, attributes, label, optional);
       case "markdown": return this.markdown(value, set, attributes);

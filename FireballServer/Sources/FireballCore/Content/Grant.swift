@@ -410,26 +410,30 @@ struct SpellBonus: Codable, Equatable, Sendable {
     }
 }
 
-/// More damage when a weapon attack hits. If a weapon grants it, it's only for
-/// that weapon.
+/// More damage when an attack hits. If a weapon grants it, it's only for that
+/// weapon.
 struct HitDamage: Codable, Equatable, Sendable {
+    enum Attack: String, Codable, Sendable {
+        /// With a melee weapon, even if it's thrown.
+        case melee
+        case ranged
+        case unarmed
+    }
+
     var amount: Formula
     /// Nil for the weapon's own type.
     var damageType: DamageType?
-    /// Nil for both.
-    var range: AttackRange?
+    /// Which attacks it's for. At least one.
+    var attacks: [Attack]
     /// Only for attacks that use this ability.
     var ability: Ability?
-    /// Whether it's for Unarmed Strikes too.
-    var includesUnarmed: Bool
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         amount = try container.decode(Formula.self, forKey: .amount)
         damageType = try container.decodeIfPresent(DamageType.self, forKey: .damageType)
-        range = try container.decodeIfPresent(AttackRange.self, forKey: .range)
+        attacks = try container.decodeList(.attacks)
         ability = try container.decodeIfPresent(Ability.self, forKey: .ability)
-        includesUnarmed = try container.decodeFlag(.includesUnarmed)
     }
 }
 

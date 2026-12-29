@@ -23,10 +23,10 @@ struct CharacterStoreTests {
     func addsUpdatesAndDeletes() async throws {
         let store = CharacterStore(directory: try TemporaryDirectory().url)
         let fighter = try exampleFighter()
-        #expect(await store.all().isEmpty)
+        #expect(await store.all().characters.isEmpty)
         try await store.add(fighter)
         await #expect(throws: CharacterError.alreadyExists) { try await store.add(fighter) }
-        #expect(await store.all() == [fighter])
+        #expect(await store.all().characters == [fighter])
 
         let updated = try await store.update(id: fighter.id) { $0.damageTaken = 4 }
         #expect(updated.damageTaken == 4)
@@ -77,12 +77,12 @@ struct CharacterStoreTests {
             let renamed = try await store.update(id: character.id) { $0.name = name }
             #expect(renamed.name == name)
             #expect(try names(directory) == ["\(file)-\(id).json"])
-            #expect(await store.all() == [renamed])
+            #expect(await store.all().characters == [renamed])
         }
         // Whether or not the disk ignores case.
         let renamed = try await store.update(id: character.id) { $0.name = "BO" }
         #expect(try names(directory) == ["BO-\(id).json"])
-        #expect(await store.all() == [renamed])
+        #expect(await store.all().characters == [renamed])
         try await store.delete(id: character.id)
         #expect(try names(directory).isEmpty)
     }
@@ -94,13 +94,13 @@ struct CharacterStoreTests {
         let fighter = try exampleFighter()
         let id = fighter.id.uuidString.lowercased()
         try directory.write(exampleFighterData(), path: "characters/\(id).json")
-        #expect(await store.all() == [fighter])
+        #expect(await store.all().characters == [fighter])
         #expect(try await store.character(id: fighter.id) == fighter)
         await #expect(throws: CharacterError.alreadyExists) { try await store.add(fighter) }
         #expect(try names(directory) == ["\(id).json"])
         let updated = try await store.update(id: fighter.id) { $0.damageTaken = 2 }
         #expect(try names(directory) == ["\(fighter.fileName)-\(id).json"])
-        #expect(await store.all() == [updated])
+        #expect(await store.all().characters == [updated])
     }
 
     @Test
@@ -119,10 +119,10 @@ struct CharacterStoreTests {
         // Can't be read, and doesn't hide the others.
         try directory.write(Data("{".utf8), path: "characters/Broken-\(id).json")
         try directory.write(copy, path: "characters/New.json")
-        #expect(await store.all() == [character])
+        #expect(await store.all().characters == [character])
 
         let updated = try await store.update(id: character.id) { $0.damageTaken = 4 }
-        #expect(await store.all() == [updated])
+        #expect(await store.all().characters == [updated])
         #expect(try names(directory) == [
             "Broken-\(id).json",
             "New-\(id).json",
@@ -159,13 +159,14 @@ struct CharacterStoreTests {
         let store = CharacterStore(directory: directory.url)
         let fighter = try exampleFighter()
         let path = "characters/\(fighter.id.uuidString.lowercased()).json"
+        let current = #""schemaVersion" : \#(Schema.currentVersion)"#
         let data = Data(String(decoding: try exampleFighterData(), as: UTF8.self)
-            .replacingOccurrences(of: #""schemaVersion" : 1"#, with: #""schemaVersion" : 2"#).utf8)
+            .replacingOccurrences(of: current, with: #""schemaVersion" : 999"#).utf8)
         try directory.write(data, path: path)
-        await #expect(throws: ContentError.self) {
+        await #expect(throws: NewerVersionError.self) {
             try await store.update(id: fighter.id) { $0.damageTaken = 1 }
         }
-        #expect(await store.all().isEmpty)
+        #expect(await store.all().characters.isEmpty)
         #expect(try Data(contentsOf: directory.url.appendingPathComponent(path)) == data)
     }
 }

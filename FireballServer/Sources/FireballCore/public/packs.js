@@ -39,8 +39,11 @@ const askKind = (name) => ask(`Add ${name}?`, (answer) => {
   ];
 });
 
-const askReplace = ({ name, isHomebrew }, file) => ask(`Replace ${name}?`, (answer) => [
-  h("p", {}, `You already have this pack. Replacing it uses the version in ${file}${isHomebrew ? ", and loses any changes you made to the one you have" : ""}.`),
+const versionOf = (version) => (version ? `version ${version}` : "no version");
+
+const askReplace = ({ name, version, isHomebrew }, file, newVersion) => ask(`Replace ${name}?`, (answer) => [
+  h("p", {}, `You already have this pack. Replacing it uses the one in ${file}${isHomebrew ? ", and loses any changes you made to the one you have" : ""}.`),
+  versionOf(version) !== versionOf(newVersion) && h("p", {}, `Yours has ${versionOf(version)}. The one in ${file} has ${versionOf(newVersion)}.`),
   h("button", { type: "button", class: "primary", onclick: () => answer(true) }, "Replace it"),
 ]);
 
@@ -73,9 +76,9 @@ export async function packsPage() {
     file.value = "";
     try {
       const pack = JSON.parse(await x.text());
-      const { name, existing } = await post("packs/check", pack);
+      const { name, version, existing } = await post("packs/check", pack);
       const kind = existing ? undefined : await askKind(name);
-      if (existing ? !await askReplace(existing, x.name) : !kind) return;
+      if (existing ? !await askReplace(existing, x.name, version) : !kind) return;
       await post(existing ? "packs/replace" : `packs/import/${kind}`, pack);
       await refresh();
       toast(`Added ${name}`);
@@ -104,13 +107,15 @@ export async function packsPage() {
     showDialog(pack.name, (close) => {
       const name = h("input", { type: "text", value: pack.name });
       const author = h("input", { type: "text", value: pack.author ?? "" });
+      const version = h("input", { type: "text", value: pack.version ?? "", placeholder: "Such as 1.2" });
       return h("form", {
         onsubmit: async (event) => {
           event.preventDefault();
-          if (await change(() => post(`packs/${encodeURIComponent(pack.id)}`, { name: name.value, author: author.value }))) close();
+          if (await change(() => post(`packs/${encodeURIComponent(pack.id)}`, { name: name.value, author: author.value, version: version.value }))) close();
         },
       },
       h("label", { class: "field" }, "Name", name), h("label", { class: "field" }, "Author", author),
+      h("label", { class: "field" }, "Version", version),
       h("button", { type: "submit", class: "primary" }, "Save"));
     });
   }
@@ -131,7 +136,7 @@ export async function packsPage() {
 
   function row(pack) {
     const facts = [
-      plural(pack.entryCount, "entry", "entries"), pack.author && `by ${pack.author}`, pack.kind === "srd" && "built in, always on", !pack.isEnabled && "turned off",
+      plural(pack.entryCount, "entry", "entries"), pack.author && `by ${pack.author}`, pack.version && `version ${pack.version}`, pack.kind === "srd" && "built in, always on", !pack.isEnabled && "turned off",
     ].filter(Boolean).join(" · ");
     return h("li", { class: "stacked" },
       h("div", { class: "row" },

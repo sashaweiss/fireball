@@ -74,7 +74,7 @@ struct SheetPlacementTests {
         #"{"type": "rollMode", "on": "skill.stealth", "mode": "advantage""#,
         #"{"type": "rollBonus", "on": "savingThrow.all", "amount": "1d4""#,
         #"{"type": "rollMinimum", "on": "skill.athletics", "minimum": 10"#,
-        #"{"type": "hitDamage", "amount": "1d6", "damageType": "fire""#,
+        #"{"type": "hitDamage", "amount": "1d6", "damageType": "fire", "attacks": ["melee"]"#,
         #"{"type": "spellBonus", "damage": "2""#,
         #"{"type": "unarmedStrike", "damage": "1d8", "abilities": []"#,
         #"{"type": "weaponAbility", "weapons": [], "abilities": ["cha"]"#,

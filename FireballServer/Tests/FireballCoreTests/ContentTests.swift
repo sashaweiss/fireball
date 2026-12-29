@@ -36,7 +36,7 @@ struct ContentTests {
 
     /// Each edit breaks one field, which must be the one reported.
     @Test(arguments: [
-        (#""schemaVersion": 1"#, #""schemaVersion": 2"#, "schemaVersion"),
+        (#""schemaVersion": 1"#, #""schemaVersion": 0"#, "schemaVersion"),
         (#""name": "Defense""#, #""name": " ""#, "entries[4].name"),
         (#""name": "Defense","#, "", "entries[4].name"),
         (#""id": "srd:rule/versatile""#, #""id": "srd:feature/defense""#, "entries[6].id"),

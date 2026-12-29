@@ -219,7 +219,7 @@ struct RobustnessTests {
         await #expect(throws: ParseError.self) {
             try await store.update(id: copy) { $0.damageTaken = 5 }
         }
-        #expect(await store.all() == [fighter])
+        #expect(await store.all().characters == [fighter])
     }
 
     @Test

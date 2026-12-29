@@ -1,5 +1,5 @@
 {
- "schemaVersion": 1,
+ "schemaVersion": 2,
  "id": "srd",
  "name": "System Reference Document 5.1",
  "author": "Wizards of the Coast LLC",
@@ -9999,7 +9999,9 @@
      "type": "hitDamage",
      "amount": "1d8",
      "damageType": "radiant",
-     "range": "melee"
+     "attacks": [
+      "melee"
+     ]
     }
    ]
   },
@@ -12746,8 +12748,10 @@
        "type": "hitDamage",
        "amount": "scale(damage)",
        "ability": "str",
-       "range": "melee",
-       "includesUnarmed": true
+       "attacks": [
+        "melee",
+        "unarmed"
+       ]
       }
      ]
     },
@@ -18736,13 +18740,17 @@
        "type": "hitDamage",
        "amount": "1d4",
        "damageType": "radiant",
-       "range": "ranged"
+       "attacks": [
+        "ranged"
+       ]
       },
       {
        "type": "hitDamage",
        "amount": "1d4",
        "damageType": "radiant",
-       "range": "melee"
+       "attacks": [
+        "melee"
+       ]
       }
      ]
     },
@@ -19229,7 +19237,11 @@
      "grants": [
       {
        "type": "hitDamage",
-       "amount": "1d4"
+       "amount": "1d4",
+       "attacks": [
+        "melee",
+        "ranged"
+       ]
       },
       {
        "type": "rollMode",
@@ -19250,7 +19262,11 @@
      "grants": [
       {
        "type": "hitDamage",
-       "amount": "-1d4"
+       "amount": "-1d4",
+       "attacks": [
+        "melee",
+        "ranged"
+       ]
       },
       {
        "type": "rollMode",
@@ -36513,7 +36529,11 @@
      "grants": [
       {
        "type": "hitDamage",
-       "amount": "-1d4"
+       "amount": "-1d4",
+       "attacks": [
+        "melee",
+        "ranged"
+       ]
       },
       {
        "type": "rollMode",
@@ -36801,7 +36821,11 @@
      "grants": [
       {
        "type": "hitDamage",
-       "amount": "1d4"
+       "amount": "1d4",
+       "attacks": [
+        "melee",
+        "ranged"
+       ]
       },
       {
        "type": "rollMode",
@@ -41097,7 +41121,11 @@
       {
        "type": "hitDamage",
        "amount": "2d6",
-       "damageType": "fire"
+       "damageType": "fire",
+       "attacks": [
+        "melee",
+        "ranged"
+       ]
       }
      ]
     },

@@ -4,7 +4,7 @@ import { h, redraw, showDialog, toast } from "./dom.js";
 
 export async function charactersPage() {
   const page = h("main", { class: "narrow" });
-  let characters = await get("characters");
+  let { characters, problems } = await get("characters");
 
   const input = h("input", { type: "text", "aria-label": "Name", placeholder: "Name", required: true });
   const create = async (event) => {
@@ -41,7 +41,7 @@ export async function charactersPage() {
         if (error instanceof SyntaxError) return h("p", {}, "It isn't a Fireball character.");
         if (!error.issues) return h("p", {}, error.message);
         return [
-          h("p", {}, "It isn't a Fireball character, or it's damaged or from a newer version of Fireball."),
+          h("p", {}, "It isn't a Fireball character, or it's damaged."),
           h("p", { class: "muted small" }, error.message),
         ];
       });
@@ -49,7 +49,7 @@ export async function charactersPage() {
   }
 
   async function added(message) {
-    characters = await get("characters");
+    ({ characters, problems } = await get("characters"));
     render();
     toast(message);
   }
@@ -78,6 +78,8 @@ export async function charactersPage() {
     redraw(page, [
       h("div", { class: "row" }, h("h1", { class: "grow" }, "Characters"),
         h("button", { type: "button", "data-key": "import", onclick: () => file.click() }, "Import a character…"), file),
+      problems.length > 0 && h("div", { class: "warnings", role: "alert" }, h("strong", {}, "Some characters couldn't be used"),
+        h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, x.issues.slice(0, 5).map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; "))))),
       characters.length
         ? h("ul", { class: "cards" }, characters.map((character) => h("li", {},
           h("a", { class: "grow", href: `/characters/${character.id}`, "data-key": `open ${character.id}` },

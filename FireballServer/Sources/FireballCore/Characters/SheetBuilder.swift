@@ -973,13 +973,17 @@ struct SheetBuilder {
     ) -> (included: Amount, separate: [Sheet.ExtraDamage]) {
         var included = Amount()
         var separate: [Sheet.ExtraDamage] = []
+        let attack: HitDamage.Attack = switch weapon?.range {
+        case .melee: .melee
+        case .ranged: .ranged
+        case nil: .unarmed
+        }
         for active in grants {
             let grant = active.grant
             let owner = active.owner
             guard
                 case .hitDamage(let damage) = grant,
-                weapon != nil || damage.includesUnarmed,
-                damage.range == nil || damage.range == weapon?.range ?? .melee,
+                damage.attacks.contains(attack),
                 damage.ability == nil || damage.ability == ability
             else { continue }
             switch owner.entry.details {

@@ -169,14 +169,12 @@ struct Content: Sendable {
 
 /// The player's settings, in `settings.json`.
 struct Settings: VersionedFile, Sendable {
-    static let currentSchemaVersion = 1
-
     let schemaVersion: Int
     /// IDs of books and homebrew packs that are installed, but turned off.
     var disabledPacks: [String]
 
     init() {
-        schemaVersion = Self.currentSchemaVersion
+        schemaVersion = Schema.currentVersion
         disabledPacks = []
     }
 }

@@ -103,7 +103,7 @@ actor ContentStore {
                 } catch {
                     let issues = (error as? ContentError)?.issues
                     // It might be readable next time, without having changed.
-                    if issues == nil { isComplete = false }
+                    if issues == nil, !(error is NewerVersionError) { isComplete = false }
                     problems.append(ContentProblem(
                         source: file.lastPathComponent,
                         issues: issues ?? [ContentIssue(path: "", message: "\(error)")],
@@ -264,6 +264,7 @@ actor ContentStore {
                 id: pack.id,
                 name: pack.name,
                 author: pack.author,
+                version: pack.version,
                 kind: kind,
                 file: file?.path,
                 entryCount: pack.entries.count,
@@ -301,14 +302,16 @@ actor ContentStore {
         return pack.id
     }
 
-    func updatePack(id: String, name: String, author: String?) throws {
+    func updatePack(id: String, profile: PackProfile) throws {
         let loaded = load()
         guard let (file, existing) = loaded.packs.first(where: { $0.pack.id == id }) else {
             throw Self.noSuchPack
         }
         var pack = existing
-        pack.name = try Self.packName(name)
-        pack.author = author.flatMap { $0.isEmpty ? nil : $0 }
+        pack.name = try Self.packName(profile.name)
+        pack.author = profile.author.flatMap { $0.isEmpty ? nil : $0 }
+        pack.version = profile.version.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .flatMap { $0.isEmpty ? nil : $0 }
         try write(pack, file: file, loaded: loaded)
     }
 
@@ -334,8 +337,13 @@ actor ContentStore {
         }
         return PackCheck(
             name: result.pack.name,
+            version: result.pack.version,
             existing: result.existing.map {
-                PackCheck.Existing(name: $0.pack.name, isHomebrew: $0.isHomebrew)
+                PackCheck.Existing(
+                    name: $0.pack.name,
+                    version: $0.pack.version,
+                    isHomebrew: $0.isHomebrew,
+                )
             },
         )
     }
@@ -569,14 +577,18 @@ actor ContentStore {
         let isKnown = known.contains(file)
             || (file == settingsFile && !loaded.problems.contains { $0.source == "settings.json" })
         guard isKnown || !FileManager.default.fileExists(atPath: file.path) else {
+            let newer = Schema.newerVersionError(data: try Data(contentsOf: file))
+            if let newer {
+                throw file == settingsFile
+                    ? NewerVersionError(name: "Your settings file") : newer
+            }
             throw ContentError("\(file.lastPathComponent) has problems; fix or move it first")
         }
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(),
             withIntermediateDirectories: true,
         )
-        // Writing to a link would replace it.
-        try StrictJSON.write(value).write(to: file.resolvingSymlinksInPath(), options: .atomic)
+        try UserFiles(directory: directory).write(StrictJSON.write(value), file: file)
         snapshot = nil
     }
 }
@@ -592,6 +604,7 @@ struct PackSummary: Encodable, Sendable {
     let id: String
     let name: String
     let author: String?
+    let version: String?
     let kind: Kind
     /// Nil for the SRD, which is built in.
     let file: String?
@@ -613,10 +626,12 @@ struct PackList: Encodable, Sendable {
 struct PackCheck: Encodable, Sendable {
     struct Existing: Encodable, Sendable {
         let name: String
+        let version: String?
         let isHomebrew: Bool
     }
 
     let name: String
+    let version: String?
     /// The one it would replace.
     let existing: Existing?
 }

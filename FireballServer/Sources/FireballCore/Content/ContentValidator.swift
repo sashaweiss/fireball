@@ -247,6 +247,7 @@ struct ContentValidator {
                 }
                 check(formula: bonus.damage, use: .roll, entry: entry, path: "\(path).damage")
             case .hitDamage(let damage):
+                if damage.attacks.isEmpty { report("\(path).attacks", "pick at least one") }
                 check(formula: damage.amount, use: .roll, entry: entry, path: "\(path).amount")
             case .unarmedStrike(let strike):
                 check(formula: strike.damage, use: .roll, entry: entry, path: "\(path).damage")

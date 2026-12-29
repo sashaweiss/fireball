@@ -269,16 +269,16 @@ struct CharacterAPITests {
         let copied = try body(await send("POST", "characters/copy", file))
         #expect(copied["isAdded"] as? Bool == true)
         #expect(copied["name"] as? String == #"Zoë "Zo" Ash (copy)"#)
-        #expect(await store.all().count == 2)
+        #expect(await store.all().characters.count == 2)
 
         #expect(await send("POST", "characters/replace", file).status == 200)
-        #expect(await store.all().count == 2)
+        #expect(await store.all().characters.count == 2)
         #expect(try await store.character(id: fighter.id).damageTaken == fighter.damageTaken)
 
         #expect(await send("DELETE", "characters/\(fighter.id)").status == 200)
         let added = try body(await send("POST", "characters/import", file))
         #expect(added["isAdded"] as? Bool == true && added["existing"] == nil)
-        #expect(await store.all().count == 2)
+        #expect(await store.all().characters.count == 2)
     }
 
     @Test
@@ -288,7 +288,7 @@ struct CharacterAPITests {
             #expect(await send("POST", "characters/import", file).status == 400)
         }
         #expect(await send("POST", "characters/other", "{}").status == 404)
-        #expect(await CharacterStore(directory: directory.url).all() == [fighter])
+        #expect(await CharacterStore(directory: directory.url).all().characters == [fighter])
     }
 
     @Test

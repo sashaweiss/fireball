@@ -1,8 +1,35 @@
 import Foundation
 
-/// Moves what older versions kept elsewhere. If it's interrupted, running it
-/// again finishes it.
+/// Updates what older versions saved. Runs at launch, before anything else uses
+/// the directory. If it's interrupted, running it again finishes it.
 struct Migration {
+    private let steps: [any MigrationStep]
+
+    init(directory: URL) {
+        steps = [
+            PackFolderMigration(directory: directory),
+            FormatMigration(directory: directory),
+        ]
+    }
+
+    var isNeeded: Bool { steps.contains { $0.isNeeded } }
+
+    func run() throws {
+        for step in steps where step.isNeeded { try step.run() }
+    }
+}
+
+protocol MigrationStep {
+    var isNeeded: Bool { get }
+    /// Can run again after it's interrupted. Throws only if Fireball can't start
+    /// without it.
+    func run() throws
+}
+
+// MARK: -
+
+/// Moves packs from where older versions kept them.
+struct PackFolderMigration: MigrationStep {
     private let books: URL
     private let packs: URL
     private let homebrew: URL
@@ -41,6 +68,7 @@ struct Migration {
             let isEmpty = try files.contentsOfDirectory(atPath: books.path).isEmpty
             if isEmpty { try files.removeItem(at: books) }
         }
+        Logger.debug("moved packs to where this version keeps them")
     }
 
     /// Those that aren't in `packs/` too. A link's files belong to something

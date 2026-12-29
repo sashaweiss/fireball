@@ -205,7 +205,7 @@ struct SheetWorld {
 
     private static func pack(id: String, entries: String) throws -> Pack {
         let json = """
-        {"schemaVersion": 1, "id": "\(id)", "name": "\(id)", "entries": [\(entries)]}
+        {"schemaVersion": \(Schema.currentVersion), "id": "\(id)", "name": "\(id)", "entries": [\(entries)]}
         """
         return try StrictJSON.read(Pack.self, data: Data(json.utf8))
     }

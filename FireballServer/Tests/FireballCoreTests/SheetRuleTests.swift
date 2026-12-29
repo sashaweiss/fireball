@@ -945,7 +945,7 @@ struct SheetRuleTests {
         }
         let usual = attack().damage.amount.string
         fighter.grants = [try grant("""
-        {"type": "hitDamage", "amount": "7", "isSituational": true}
+        {"type": "hitDamage", "amount": "7", "attacks": ["melee"], "isSituational": true}
         """)]
         #expect(attack().damage.amount.string == usual)
         let extra = attack().extraDamage.filter { $0.isSituational }
