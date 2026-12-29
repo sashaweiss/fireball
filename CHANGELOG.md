@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3
+
+- Bugfixes
+- Improvements to homebrew organization, pack management
+
 ## 0.5.2
 
 - Better-organize GitHub Release artifacts.
