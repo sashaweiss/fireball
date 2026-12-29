@@ -5,7 +5,7 @@ import { openEntry } from "./entry.js";
 import { renderMarkdown } from "./markdown.js";
 import { pick } from "./picker.js";
 import { improvement, usualSubclassLevels } from "./classes.js";
-import { anyScale, blank, blankCase, blankGrant, canBeLimited, conditions, hasLevels, isUsed, partsOf, scaleIDs, title, usesClassLevels } from "./schema.js";
+import { anyScale, blank, blankCase, blankGrant, canBeLimited, conditions, fieldIssue, hasLevels, isUsed, partsOf, scaleIDs, title, usesClassLevels } from "./schema.js";
 
 let lastID = 0;
 const menuOptions = (menu) => {
@@ -53,7 +53,7 @@ export class Form {
         unplaced.push(issue);
         continue;
       }
-      const message = h("p", { class: "issue", role: "alert" }, issue.message);
+      const message = h("p", { class: "issue", role: "alert" }, fieldIssue(issue, this.context.kind));
       // Inside a card, so that it's under the title.
       if (field.matches("details")) field.querySelector("summary").after(message);
       else field.append(message);

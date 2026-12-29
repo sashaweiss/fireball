@@ -1,6 +1,7 @@
 // The page for managing packs of content: books and homebrew.
 import { get, post, remove } from "./api.js";
 import { h, redraw, showDialog, toast } from "./dom.js";
+import { issueTexts } from "./schema.js";
 
 // Asks for a new pack's name, makes it, and calls `onMade` with its ID.
 export function newPack(onMade) {
@@ -92,7 +93,7 @@ export async function packsPage() {
       if (added.length) toast(summary);
       return;
     }
-    const reason = ({ error }) => (error instanceof SyntaxError ? "It isn't a Fireball pack." : error.message);
+    const reason = ({ error }) => (error instanceof SyntaxError ? "It isn't a Fireball pack." : error.issues ? `${issueTexts(error.issues).join("; ")}.` : error.message);
     showDialog(left.length === 1 ? `Couldn't import ${left[0].file.name}` : `Couldn't import ${left.length} packs`, () => [
       left.length === 1 ? h("p", {}, reason(left[0]))
         : h("ul", {}, left.map((x) => h("li", {}, h("strong", {}, x.file.name), ": ", reason(x)))),
@@ -219,7 +220,7 @@ export async function packsPage() {
       h("p", {}, "All content comes in packs. To share one, export it: that saves a file that someone else can import here."),
       h("p", {}, "Clear a pack's checkbox to turn it off for every character. They keep what they picked from it, for when it's back on."),
       list.problems.length > 0 && h("div", { class: "warnings", role: "alert" }, h("strong", {}, "Some content couldn't be used"),
-        h("ul", {}, list.problems.map((x) => h("li", {}, `${x.source}: `, x.issues.slice(0, 5).map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; "))))),
+        h("ul", {}, list.problems.map((x) => h("li", {}, `${x.source}: `, issueTexts(x.issues).join("; "))))),
       group("Homebrew", "What you make goes in one of these. Only these can be edited.", list.packs.filter((x) => x.kind === "homebrew"),
         h("button", { type: "button", "data-key": "new-pack", onclick: () => newPack(() => refresh()) }, "New pack…")),
       group("Books", "Read-only. To change something, make a copy.", list.packs.filter((x) => x.kind !== "homebrew")),

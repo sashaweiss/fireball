@@ -126,6 +126,10 @@ struct Entry: Codable, Equatable, Sendable {
         return nil
     }
 
+    var subject: ContentIssue.Subject {
+        ContentIssue.Subject(name: name, kind: details.kind.rawValue)
+    }
+
     /// Includes grants inside effects and choices' options.
     var allGrants: [Grant] { Self.allGrants(grants) }
 

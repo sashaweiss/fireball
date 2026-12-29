@@ -43,7 +43,9 @@ struct ContentValidator {
             }
             validator.check(entry: entry, path: "entries[\(index)]")
         }
-        return duplicates + validator.issues
+        return (duplicates + validator.issues).map { issue in
+            issue.inEntry { pack.entries[$0].subject }
+        }
     }
 
     /// Issues with one entry, with paths relative to it.

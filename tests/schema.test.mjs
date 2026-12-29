@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { improvement, learningStyles, moveLevels, progressions, spellcastingFeature, subclassChoice } from "../FireballServer/Sources/FireballCore/public/classes.js";
-import { assignIDs, blankCase, blankEntry, copyOf, dropUnfinished, entryType, grant, isSimilar, isUsed, kinds, partsOf, madeFrom, scaleIDs, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
+import { assignIDs, blankCase, blankEntry, copyOf, dropUnfinished, entryType, grant, isSimilar, issueText, issueTexts, isUsed, kinds, partsOf, madeFrom, scaleIDs, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
 const content = new URL("../packs/", import.meta.url);
@@ -172,4 +172,42 @@ test("moves a subclass's levels to another class's", () => {
   // Spells keep their own levels, but not before there's a subclass.
   assert.deepEqual(move([1, 1, 2, 3, 5, 17], cleric, [4, 7, 15, 20]), [[4, 4, 7, 4, 5, 20], [[1, 4], [2, 7], [3, 4], [17, 20]]]);
   assert.deepEqual(move([3, 6], monk, monk), [[3, 6], []]);
+});
+
+test("says what's wrong with the form's names", () => {
+  const text = (path, message, kind = "gear", name = "Lamp") => issueText({ path, message, entry: { name, kind } });
+  assert.equal(text("entries[0].details.damage.amount", "missing", "weapon"), "Lamp: Damage is missing");
+  assert.equal(text("entries[0].details.damage.type", "missing", "weapon"), "Lamp: Damage type is missing");
+  assert.equal(text("entries[0].grants[2].damage[0].amount", "missing"), "Lamp, benefit 3: Damage amount is missing");
+  assert.equal(text("entries[0].grants[1].save.dc", "can't contain dice"), "Lamp, benefit 2: Saving throw DC can't contain dice");
+  assert.equal(text("entries[0].grants[1].level", "must be 1 to 20"), "Lamp, benefit 2: Level must be 1 to 20");
+  assert.equal(text("entries[0].name", "missing", "gear", null), "Entry 1: Name is missing");
+  assert.equal(text("entries[3].details.weight", "must be a number"), "Lamp: Weight in pounds must be a number");
+  assert.equal(text("entries[0].details.wieght", "unknown field"), "Lamp: Fireball doesn't have a field called “wieght”");
+  // An entry's own, and a character's.
+  assert.equal(issueText({ path: "details.hitDie", message: "missing" }, "class"), "Sides of its Hit Die is missing");
+  assert.equal(issueText({ path: "grants[0]", message: "matches no items" }, "feat"), "Benefit 1: Matches no items");
+  assert.equal(issueText({ path: "grants[0].from.options[1].grants[0].healing.amount", message: "missing" }, "feat"), "Benefit 1: Healing amount is missing");
+  assert.equal(issueText({ path: "grants[0].amount", message: "missing" }), "Benefit 1: Amount is missing");
+  assert.equal(issueText({ path: "", message: "this would break Reef" }), "This would break Reef");
+  assert.equal(issueText({ path: "schemaVersion", message: "missing" }), "It isn't a Fireball file");
+  assert.equal(issueTexts(Array(7).fill({ path: "name", message: "missing" })).at(-1), "2 more");
+});
+
+test("has a name for every field of every kind", () => {
+  for (const { value: kind } of kinds) {
+    const visit = (type, path, depth) => {
+      if (!type || depth > 6) return;
+      if (type.is === "list" || type.is === "progression") visit(type.of(), `${path}[0]`, depth + 1);
+      const fields = type.is === "union" ? [...type.common, ...Object.values(type.cases).flatMap((x) => x.fields)] : type.fields ?? [];
+      for (const x of fields.filter((y) => typeof y !== "string")) {
+        const inner = path ? `${path}.${x.key}` : x.key;
+        const text = issueText({ path: inner, message: "missing" }, kind);
+        assert.ok(/^(Benefit 1: )?[A-Z].* is missing$/.test(text), `${inner}: ${text}`);
+        assert.doesNotMatch(text, /undefined|\[|=>/);
+        visit(x.type, inner, depth + 1);
+      }
+    };
+    visit(entryType(kind), "", 0);
+  }
 });

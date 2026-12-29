@@ -6,7 +6,7 @@ import { Form } from "./form.js";
 import { newPack } from "./packs.js";
 import { Catalog, describe, find, kindName, pick } from "./picker.js";
 import { askForSpellcasting, improvement, improvementLevels, moveLevels, progressions, spellcastingFeature, subclassChoice, subclassLevel, usualSubclassLevels } from "./classes.js";
-import { assignIDs, blankEntry, copyOf, dropUnfinished, entryType, isSimilar, kinds, madeFrom, templates } from "./schema.js";
+import { assignIDs, blankEntry, copyOf, dropUnfinished, entryType, isSimilar, issueText, issueTexts, kinds, madeFrom, templates } from "./schema.js";
 
 const limit = 200;
 
@@ -53,7 +53,7 @@ export async function contentPage() {
     h("div", { class: "row" }, h("h1", { class: "grow" }, "Content"), h("a", { class: "button", href: "/content/tags" }, "Tags"), h("a", { class: "button", href: "/content/packs" }, "Packs"), create),
     problems.length > 0 && h("div", { class: "warnings", role: "alert" },
       h("strong", {}, "Some content couldn't be used"),
-      h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, x.issues.map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; ")))),
+      h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, issueTexts(x.issues).join("; ")))),
       broken.length > 0 && h("p", {}, "To fix: ", broken.map((x, index) => [index > 0 && ", ", h("a", { href: `/content/edit/${x.id}` }, x.name)]))),
     h("div", { class: "row filters" }, search, kind, source),
     h("section", { class: "panel", "aria-label": "Entries" }, count, list),
@@ -267,7 +267,7 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
     } catch (error) {
       save.disabled = false;
       const unplaced = error instanceof ApiError && error.issues ? form.showIssues(error.issues) : [{ path: "", message: error.message }];
-      problems.replaceChildren(...unplaced.map((x) => h("p", { class: "issue", role: "alert" }, [x.path, x.message].filter(Boolean).join(": "))));
+      problems.replaceChildren(...unplaced.map((x) => h("p", { class: "issue", role: "alert" }, issueText(x, entry.details.kind))));
       toast("Not saved: see what's marked");
     }
   };
@@ -309,7 +309,7 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
 
   if (issues) {
     const unplaced = form.showIssues(issues);
-    problems.replaceChildren(...unplaced.map((x) => h("p", { class: "issue" }, [x.path, x.message].filter(Boolean).join(": "))));
+    problems.replaceChildren(...unplaced.map((x) => h("p", { class: "issue" }, issueText(x, entry.details.kind))));
   }
 
   return h("main", { class: "medium" },

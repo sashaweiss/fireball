@@ -5,7 +5,7 @@ import { h, redraw, showDialog, signed, toast, uses } from "./dom.js";
 import { openEntry, openText } from "./entry.js";
 import { Form } from "./form.js";
 import { byLevel, bySection, Catalog, describe, pick } from "./picker.js";
-import { abilities, adjustmentsType, assignIDs } from "./schema.js";
+import { abilities, adjustmentsType, assignIDs, issueTexts } from "./schema.js";
 import { money } from "./sheet.js";
 
 const ordinals = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
@@ -417,7 +417,7 @@ export async function buildPage(id) {
       toast("Saved");
     } catch (error) {
       if (error instanceof ApiError && error.issues) form.showIssues(error.issues);
-      toast(error.message);
+      toast(error.issues ? issueTexts(error.issues, 1).join("; ") : error.message);
     }
   }
 

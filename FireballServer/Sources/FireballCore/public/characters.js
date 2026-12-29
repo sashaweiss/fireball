@@ -1,6 +1,7 @@
 // The list of characters.
 import { get, post } from "./api.js";
 import { h, redraw, showDialog, toast } from "./dom.js";
+import { issueTexts } from "./schema.js";
 
 export async function charactersPage() {
   const page = h("main", { class: "narrow" });
@@ -42,7 +43,7 @@ export async function charactersPage() {
         if (!error.issues) return h("p", {}, error.message);
         return [
           h("p", {}, "It isn't a Fireball character, or it's damaged."),
-          h("p", { class: "muted small" }, error.message),
+          h("p", { class: "muted small" }, issueTexts(error.issues).join("; ")),
         ];
       });
     }
@@ -79,7 +80,7 @@ export async function charactersPage() {
       h("div", { class: "row" }, h("h1", { class: "grow" }, "Characters"),
         h("button", { type: "button", "data-key": "import", onclick: () => file.click() }, "Import a character…"), file),
       problems.length > 0 && h("div", { class: "warnings", role: "alert" }, h("strong", {}, "Some characters couldn't be used"),
-        h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, x.issues.slice(0, 5).map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; "))))),
+        h("ul", {}, problems.map((x) => h("li", {}, `${x.source}: `, issueTexts(x.issues).join("; "))))),
       characters.length
         ? h("ul", { class: "cards" }, characters.map((character) => h("li", {},
           h("a", { class: "grow", href: `/characters/${character.id}`, "data-key": `open ${character.id}` },

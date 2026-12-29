@@ -154,7 +154,9 @@ struct Content: Sendable {
                     ))
                 }
             }
-            if !issues.isEmpty { return (index, issues) }
+            if !issues.isEmpty {
+                return (index, issues.map { issue in issue.inEntry { pack.entries[$0].subject } })
+            }
         }
         return nil
     }

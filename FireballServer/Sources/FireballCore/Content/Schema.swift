@@ -167,6 +167,12 @@ enum JSONValue: Codable, Equatable, Sendable {
         }
     }
 
+    /// Nil if this isn't one.
+    var string: String? {
+        guard case .string(let string) = self else { return nil }
+        return string
+    }
+
     /// Nil if this isn't an object, or doesn't have it.
     subscript(key: String) -> JSONValue? {
         get {

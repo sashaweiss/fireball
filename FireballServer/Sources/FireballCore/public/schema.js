@@ -653,6 +653,66 @@ export function assignIDs(entry, { onlyNamed = false } = {}) {
   }
 }
 
+// MARK: Issues
+
+// The labels of the fields along a path, or undefined if the type doesn't have
+// it. A path doesn't say what type a grant has, so this uses the first that fits.
+function labelsAlong([key, ...rest], type, kind) {
+  if (key === undefined) return [];
+  if (/^\d+$/.test(key)) return type?.is === "levels" ? [] : type?.of && labelsAlong(rest, type.of(), kind);
+  if (type?.is === "union") {
+    if (key === type.key) return ["Type"];
+    for (const fields of [type.common, ...Object.values(type.cases).map((x) => x.fields)]) {
+      const labels = labelsAlong([key, ...rest], { fields }, kind);
+      if (labels) return labels;
+    }
+    return undefined;
+  }
+  const found = type?.fields?.find((x) => x.key === key);
+  const inner = found && labelsAlong(rest, found.type, kind);
+  return inner && [typeof found.label === "function" ? found.label({ kind }, {}) : found.label, ...inner];
+}
+
+// The form's name for a field, with what it's part of: "Damage amount".
+function fieldName(keys, kind) {
+  const type = kinds.some((x) => x.value === kind) ? entryType(kind) : adjustmentsType;
+  // Benefits say which one they are instead.
+  const known = labelsAlong(keys, type, kind)?.slice(keys[0] === "grants" && keys.length > 2 ? 1 : 0).filter(Boolean);
+  const [last, parent] = known?.length ? known.reverse() : [words(keys.findLast((x) => !/^\d+$/.test(x)) ?? "")];
+  if (!parent || last.toLowerCase().startsWith(parent.toLowerCase())) return last;
+  // Leaves "DC" alone.
+  return `${parent} ${/^.[A-Z]/.test(last) ? last : last[0].toLowerCase() + last.slice(1)}`;
+}
+
+// What's wrong with a field, such as "Damage amount is missing". `kind` is the
+// entry's, if the issue doesn't say.
+export function fieldIssue({ path, message, entry }, kind = entry?.kind) {
+  if (path === "schemaVersion" && message === "missing") return "It isn't a Fireball file";
+  const keys = path.replace(/^entries\[\d+\]/, "").match(/[^.[\]]+/g) ?? [];
+  if (message === "unknown field") return `Fireball doesn't have a field called “${keys.at(-1)}”`;
+  // About all of an entry or benefit.
+  if (!keys.length || (keys[0] === "grants" && keys.length === 2)) return capitalize(message);
+  const name = fieldName(keys, kind);
+  if (message === "missing") return `${name} is missing`;
+  return /^(must|can't|only works|matches|comes from)\b/.test(message) ? `${name} ${message}` : `${name}: ${message}`;
+}
+
+// The same, with where it is: "Longsword, benefit 3: Amount is missing".
+export function issueText(issue, kind) {
+  const [, entry, rest] = issue.path.match(/^(?:entries\[(\d+)\]\.?)?(.*)$/);
+  const grant = rest.match(/^grants\[(\d+)\]/)?.[1];
+  const where = [
+    entry !== undefined && (issue.entry?.name?.trim() || `Entry ${Number(entry) + 1}`), grant !== undefined && `benefit ${Number(grant) + 1}`,
+  ].filter(Boolean).join(", ");
+  return where ? `${capitalize(where)}: ${fieldIssue(issue, kind)}` : fieldIssue(issue, kind);
+}
+
+// The first several.
+export function issueTexts(issues, most = 5) {
+  const left = issues.length - most;
+  return [...issues.slice(0, most).map((x) => issueText(x)), ...(left > 0 ? [`${left} more`] : [])];
+}
+
 // MARK: Titles
 
 // A line that describes a grant or another list item. `names` looks up what

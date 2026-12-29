@@ -68,6 +68,36 @@ struct ContentTests {
         #expect(error?.issues.first?.path == path, "\(String(describing: error))")
     }
 
+    @Test(arguments: [
+        (#""name": "Defense","#, "", "missing"),
+        (#""hitDie": 10"#, #""hitDie": "ten""#, "must be a whole number"),
+        (#""hitDie": 10"#, #""hitDie": null"#, "missing"),
+        (#""name": "Defense""#, #""name": 5"#, "must be text"),
+        (#""tags": ["fighting-style"]"#, #""tags": "x""#, "must be a list"),
+        (#""type": "slashing""#, #""type": "slashy""#, "can't be 'slashy'"),
+    ])
+    func explainsUnreadableField(original: String, replacement: String, message: String) throws {
+        let json = String(decoding: try fixture("srd-sample"), as: UTF8.self)
+        let range = try #require(json.range(of: original))
+        let broken = json.replacingCharacters(in: range, with: replacement)
+        let issue = try #require(#expect(throws: ContentError.self) {
+            try Pack.read(data: Data(broken.utf8))
+        }?.issues.first)
+        #expect(issue.message == message)
+        #expect(issue.entry?.kind != nil)
+    }
+
+    /// Whether it can't be read, or doesn't pass the checks.
+    @Test(arguments: [(#""hitDie": 10"#, #""hitDie": 0"#), (#""hitDie": 10"#, #""hitDye": 10"#)])
+    func issuesNameTheirEntry(original: String, replacement: String) throws {
+        let json = String(decoding: try fixture("srd-sample"), as: UTF8.self)
+        let broken = json.replacing(original, with: replacement, maxReplacements: 1)
+        let error = #expect(throws: ContentError.self) {
+            try Pack.read(data: Data(broken.utf8))
+        }
+        #expect(error?.issues.first?.entry == .init(name: "Fighter", kind: "class"))
+    }
+
     @Test
     func rejectsIDsFromOtherPacks() throws {
         let data = try fixture("srd-sample")

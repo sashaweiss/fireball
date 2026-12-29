@@ -188,10 +188,9 @@ struct FormatMigrationTests {
         let packs = await ContentStore(directory: directory.url).packs()
         #expect(read("packs/homebrew/broken.json") == broken)
         #expect(read("packs/homebrew/typo.json") == typo)
-        #expect(packs.problems[0].issues == [ContentIssue(
-            path: "entries[0].grants[0].range",
-            message: "must be melee or ranged",
-        )])
+        #expect(packs.problems[0].issues.map { $0.description } == [
+            "entries[0].grants[0].range: must be melee or ranged",
+        ])
         #expect(read("packs/homebrew/cut.json") == Data("{".utf8))
         #expect(read("backups/packs/homebrew/broken.json") == nil)
         #expect(try version("packs/reefs.json") == current)

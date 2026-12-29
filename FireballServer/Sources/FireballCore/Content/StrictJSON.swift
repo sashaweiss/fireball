@@ -1,11 +1,29 @@
 import Foundation
 
 struct ContentIssue: Codable, Equatable, Sendable, CustomStringConvertible {
+    struct Subject: Codable, Equatable, Sendable {
+        let name: String?
+        let kind: String?
+    }
+
     /// The field, such as `entries[3].grants[0].amount`.
     let path: String
+    /// Comes after the field's name, such as `must be 1 to 20`.
     let message: String
+    /// The entry that `path` is in, for pages to say what this is about.
+    var entry: Subject?
 
     var description: String { path.isEmpty ? message : "\(path): \(message)" }
+
+    /// Fills in `entry` if this is about one of a pack's entries.
+    func inEntry(of entries: (Int) -> Subject?) -> ContentIssue {
+        guard
+            let index = path.firstMatch(of: /^entries\[(\d+)\]/).flatMap({ Int($0.output.1) })
+        else { return self }
+        var issue = self
+        issue.entry = entries(index)
+        return issue
+    }
 }
 
 struct ContentError: Error, CustomStringConvertible {
@@ -34,7 +52,28 @@ enum StrictJSON {
     /// Reads files in older formats too. Throws a `NewerVersionError` if it's from
     /// a newer version of Fireball.
     static func read<T: VersionedFile>(_ type: T.Type, data: Data) throws -> T {
-        try decode(type, data: Schema.migrate(data: data)?.data ?? data)
+        do {
+            return try decode(type, data: Schema.migrate(data: data)?.data ?? data)
+        } catch let error as ContentError {
+            throw ContentError(issues: named(error.issues, data: data))
+        }
+    }
+
+    /// Finds the entries that issues are about in a file that can't be read.
+    private static func named(_ issues: [ContentIssue], data: Data) -> [ContentIssue] {
+        guard
+            let file = try? JSONDecoder().decode(JSONValue.self, from: data),
+            case .array(let entries) = file["entries"]
+        else { return issues }
+        return issues.map { issue in
+            issue.inEntry { index in
+                guard entries.indices.contains(index) else { return nil }
+                return ContentIssue.Subject(
+                    name: entries[index]["name"]?.string,
+                    kind: entries[index]["details"]?["kind"]?.string,
+                )
+            }
+        }
     }
 
     /// How files are written: readable, and in a stable order.
@@ -64,12 +103,34 @@ enum StrictJSON {
         switch decodingError {
         case .keyNotFound(let key, let context):
             ContentIssue(path: path(context.codingPath + [key]), message: "missing")
-        case .typeMismatch(_, let context),
-             .valueNotFound(_, let context),
-             .dataCorrupted(let context):
-            ContentIssue(path: path(context.codingPath), message: context.debugDescription)
+        case .valueNotFound(_, let context):
+            ContentIssue(path: path(context.codingPath), message: "missing")
+        case .typeMismatch(let type, let context):
+            ContentIssue(
+                path: path(context.codingPath),
+                message: expected(type) ?? context.debugDescription,
+            )
+        case .dataCorrupted(let context):
+            ContentIssue(
+                path: path(context.codingPath),
+                message: context.debugDescription
+                    .firstMatch(of: /invalid String value (.*)$/)
+                    .map { "can't be '\($0.output.1)'" } ?? context.debugDescription,
+            )
         @unknown default:
             ContentIssue(path: "", message: "\(decodingError)")
+        }
+    }
+
+    private static func expected(_ type: any Any.Type) -> String? {
+        switch type {
+        case is Int.Type: "must be a whole number"
+        case is Double.Type: "must be a number"
+        case is Bool.Type: "must be true or false"
+        case is String.Type: "must be text"
+        case is [Any].Type: "must be a list"
+        case is [String: Any].Type: "must be an object"
+        default: nil
         }
     }
 

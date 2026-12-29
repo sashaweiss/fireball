@@ -203,8 +203,6 @@ struct SchemaTests {
                 "grants": [{"type": "hitDamage", "amount": "2", "attacks": []}]}]}
             """.utf8))
         }
-        #expect(error?.issues == [
-            ContentIssue(path: "entries[0].grants[0].attacks", message: "pick at least one"),
-        ])
+        #expect(error?.description == "entries[0].grants[0].attacks: pick at least one")
     }
 }
