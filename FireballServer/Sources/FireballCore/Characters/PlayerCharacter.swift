@@ -23,9 +23,19 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         var infusion: ActiveInfusion?
         /// The player's own. Nil instead of empty.
         var note: String?
+        /// The `InventoryTab` it's in. Nil for what the character carries,
+        /// which includes everything equipped or infused.
+        var tab: UUID?
 
         /// Whether it does nothing for the character, since someone else has it.
         var isElsewhere: Bool { infusion?.isCarriedByOther == true }
+    }
+
+    /// Somewhere to keep items, such as a bag or a camp. It only organizes
+    /// them: they work the same in all of them.
+    struct InventoryTab: Codable, Equatable, Identifiable, Sendable {
+        let id: UUID
+        var name: String
     }
 
     /// Ending it turns the item back into its `base`. Newer ones are later in
@@ -69,6 +79,8 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     /// Answers to the choices that entries grant.
     var answers: [ChoiceKey: [String]]
     var inventory: [InventoryItem]
+    /// Besides what the character carries. Nil instead of empty.
+    var inventoryTabs: [InventoryTab]?
     var coins: Coins
     /// The class and background whose starting equipment was added.
     var takenEquipment: [EntryID]?

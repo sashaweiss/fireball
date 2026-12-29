@@ -87,6 +87,8 @@ enum CharacterChange: Sendable {
         /// What a variant is a version of.
         let base: EntryID?
         let quantity: Int
+        /// Nil for what the character carries.
+        var tab: UUID?
     }
 
     /// Puts one of the character's infusions in an item.
@@ -121,11 +123,29 @@ enum CharacterChange: Sendable {
 
     /// Replaces the fields that are present.
     struct UpdateItem: Codable, Sendable {
+        struct Move: Codable, Sendable {
+            /// Nil for what the character carries.
+            let tab: UUID?
+        }
+
         let item: UUID
         /// Zero removes the item.
         let quantity: Int?
         /// Empty removes the note.
         let note: String?
+        /// Unequips the item if it leaves what the character carries.
+        var move: Move?
+    }
+
+    /// Replaces the tabs. Items in those that are gone are carried again.
+    struct SetInventoryTabs: Codable, Sendable {
+        struct Tab: Codable, Sendable {
+            /// Nil for a new one.
+            let id: UUID?
+            let name: String
+        }
+
+        let tabs: [Tab]
     }
 
     struct Answer: Codable, Sendable {
@@ -169,6 +189,7 @@ enum CharacterChange: Sendable {
     case endInfusion(EndInfusion)
     case lendInfused(LendInfused)
     case updateItem(UpdateItem)
+    case setInventoryTabs(SetInventoryTabs)
     case answer(Answer)
     case setGrants(SetGrants)
     case setLayout(SetLayout)
@@ -200,6 +221,8 @@ enum CharacterChange: Sendable {
         case "lend-infused":
             self = .lendInfused(try StrictJSON.decode(LendInfused.self, data: data))
         case "item": self = .updateItem(try StrictJSON.decode(UpdateItem.self, data: data))
+        case "inventory-tabs":
+            self = .setInventoryTabs(try StrictJSON.decode(SetInventoryTabs.self, data: data))
         case "answer": self = .answer(try StrictJSON.decode(Answer.self, data: data))
         case "grants": self = .setGrants(try StrictJSON.decode(SetGrants.self, data: data))
         case "layout": self = .setLayout(try StrictJSON.decode(SetLayout.self, data: data))
@@ -310,6 +333,7 @@ enum CharacterChange: Sendable {
             guard (1...Self.amounts.upperBound).contains(change.quantity) else {
                 throw Rejection("the quantity must be at least 1")
             }
+            try Self.check(tab: change.tab, character: character)
             character.inventory.append(PlayerCharacter.InventoryItem(
                 id: UUID(),
                 item: change.item,
@@ -317,6 +341,7 @@ enum CharacterChange: Sendable {
                 quantity: change.quantity,
                 isEquipped: false,
                 isAttuned: false,
+                tab: change.tab,
             ))
         case .addEquipment(let change):
             try Self.check(change.copper)
@@ -349,6 +374,11 @@ enum CharacterChange: Sendable {
             }
         case .updateItem(let change):
             try Self.update(item: change, character: &character)
+            if change.move != nil {
+                Self.endHiddenEffects(character: &character, content: content)
+            }
+        case .setInventoryTabs(let change):
+            try Self.setInventoryTabs(change, character: &character)
         case .answer(let change):
             character.answers[change.choice] = change.answer.isEmpty ? nil : change.answer
             Self.endHiddenEffects(character: &character, content: content)
@@ -404,10 +434,51 @@ enum CharacterChange: Sendable {
             }
             item.quantity = quantity
         }
+        if let move = change.move {
+            try check(tab: move.tab, character: character)
+            if move.tab != nil {
+                guard item.infusion == nil else {
+                    throw Rejection("infused items stay with what you carry")
+                }
+                item.isEquipped = false
+            }
+            item.tab = move.tab
+        }
         if item.quantity == 0 {
             remove(itemAt: index, character: &character)
         } else {
             character.inventory[index] = item
+        }
+    }
+
+    private static func check(tab: UUID?, character: PlayerCharacter) throws {
+        guard let tab else { return }
+        guard character.inventoryTabs?.contains(where: { $0.id == tab }) == true else {
+            throw Rejection("no such tab")
+        }
+    }
+
+    private static func setInventoryTabs(
+        _ change: SetInventoryTabs,
+        character: inout PlayerCharacter,
+    ) throws {
+        let old = Set((character.inventoryTabs ?? []).map { $0.id })
+        var tabs: [PlayerCharacter.InventoryTab] = []
+        for tab in change.tabs {
+            if let id = tab.id, !old.contains(id) { throw Rejection("no such tab") }
+            let name = tab.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { throw Rejection("each tab needs a name") }
+            let id = tab.id ?? UUID()
+            guard !tabs.contains(where: { $0.id == id }) else {
+                throw Rejection("a tab is listed twice")
+            }
+            tabs.append(PlayerCharacter.InventoryTab(id: id, name: name))
+        }
+        character.inventoryTabs = tabs.isEmpty ? nil : tabs
+        let kept = Set(tabs.map { $0.id })
+        for index in character.inventory.indices {
+            guard let tab = character.inventory[index].tab, !kept.contains(tab) else { continue }
+            character.inventory[index].tab = nil
         }
     }
 
@@ -447,6 +518,7 @@ enum CharacterChange: Sendable {
             }
         }
         character.inventory[index].isEquipped = change.isEquipped
+        if change.isEquipped { character.inventory[index].tab = nil }
     }
 
     private static func armor(
@@ -581,7 +653,7 @@ enum CharacterChange: Sendable {
         guard item.infusion?.isOwnItem == true, let base = item.base else { return nil }
         if let stack = character.inventory.firstIndex(where: {
             $0.item == base && $0.infusion == nil && $0.isEquipped == item.isEquipped
-                && $0.note == item.note
+                && $0.note == item.note && $0.tab == nil
         }) {
             character.inventory[stack].quantity += 1
             return character.inventory[stack]

@@ -384,6 +384,15 @@ struct Sheet: Encodable, Sendable {
         /// Nil if it doesn't have one of the character's.
         let infusion: Infusion?
         let note: String?
+        /// Nil for what the character carries.
+        let tab: UUID?
+    }
+
+    struct InventoryTab: Encodable, Sendable {
+        let id: UUID
+        let name: String
+        /// In pounds.
+        let weight: Double
     }
 
     struct Choice: Encodable, Sendable {
@@ -474,9 +483,12 @@ struct Sheet: Encodable, Sendable {
     /// Rules to show with whatever comes from each entry, such as its actions.
     let prose: [EntryID: [String]]
     let inventory: [Item]
+    /// Besides what the character carries.
+    let inventoryTabs: [InventoryTab]
     let maximumAttunements: Int
     let infusions: [Infusion]
     let maximumInfusedItems: Value
+    /// Without what's in a tab.
     let carriedWeight: Double
     let coins: PlayerCharacter.Coins
     let choices: [Choice]

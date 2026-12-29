@@ -757,18 +757,29 @@ export async function sheetPage(id) {
 
   // MARK: Inventory, features, and notes
 
+  // The one that's open. Undefined for what the character carries.
+  let openTab;
+
   function inventory() {
+    const tab = sheet.inventoryTabs.find((x) => x.id === openTab);
     const attuned = sheet.inventory.filter((x) => x.isAttuned).length;
-    const others = sheet.inventory.filter((x) => !x.infusion);
+    const others = sheet.inventory.filter((x) => !x.infusion && x.tab === tab?.id);
     const isInUse = (x) => x.isEquipped || x.isAttuned;
     const items = [...others.filter((x) => isInUse(x)), ...others.filter((x) => !isInUse(x))];
     return section("Inventory", "inventory",
       sheet.inventory.some((x) => x.requiresAttunement) && h("p", { class: attuned > sheet.maximumAttunements ? "small over" : "muted small" },
         `Attuned to ${attuned} of ${sheet.maximumAttunements} items`),
-      infusedItems(),
-      items.length ? scrolling("Inventory", h("ul", {}, items.map((x) => itemRow(x)))) : h("p", { class: "muted" }, sheet.inventory.length ? "Nothing else." : "Nothing here."),
+      sheet.inventoryTabs.length > 0 && h("div", { class: "row groups", role: "group", "aria-label": "Tabs" },
+        [{ name: "Carried" }, ...sheet.inventoryTabs].map(({ id: value, name }) => h("button", {
+          type: "button", "data-key": `tab-${value ?? "carried"}`, "aria-pressed": String(value === tab?.id),
+          onclick: () => { openTab = value; render(); },
+        }, name))),
+      !tab && infusedItems(),
+      items.length ? scrolling(`Inventory ${tab?.id ?? ""}`.trim(), h("ul", {}, items.map((x) => itemRow(x))))
+        : h("p", { class: "muted" }, !tab && infused().length ? "Nothing else." : "Nothing here."),
       h("div", { class: "row" },
-        h("p", { class: "muted small grow" }, `${coinsText(sheet.coins)} · ${sheet.carriedWeight} lb. carried`),
+        h("p", { class: "muted small grow" }, `${coinsText(sheet.coins)} · ${tab ? `${tab.weight} lb. here` : `${sheet.carriedWeight} lb. carried`}`),
+        h("button", { type: "button", onclick: editTabs }, "Tabs"),
         h("button", { type: "button", onclick: changeMoney }, "Money"),
         h("button", { type: "button", onclick: addItem }, "Add item")));
   }
@@ -789,7 +800,12 @@ export async function sheetPage(id) {
       }), "Attuned"),
       isHere && item.canEquip && h("label", { class: "equipped" }, h("input", {
         type: "checkbox", checked: item.isEquipped, "data-key": `equip-${item.id}`, "aria-label": `Equip ${item.name}`,
-        onchange: (event) => toggle(event, "equip", { item: item.id, isEquipped: event.target.checked }),
+        onchange: async (event) => {
+          const previous = openTab;
+          // Equipping it takes it out of its tab.
+          if (event.target.checked) openTab = undefined;
+          if (!await toggle(event, "equip", { item: item.id, isEquipped: event.target.checked })) openTab = previous;
+        },
       }), "Equipped"),
       !isHere && h("span", { class: "elsewhere muted small" }, "Someone else has it"));
   }
@@ -892,7 +908,7 @@ export async function sheetPage(id) {
   async function addItem() {
     try {
       const catalog = await Catalog.load();
-      const add = (item, base) => change("add-item", { item, base, quantity: 1 });
+      const add = (item, base) => change("add-item", { item, base, quantity: 1, tab: sheet.inventoryTabs.find((x) => x.id === openTab)?.id });
       pick("Add an item", {
         choices: catalog.choices({ source: "entries", kinds: ["weapon", "armor", "gear", "variant"] }),
         onPick: ({ value: item, name }) => chooseBase(item, name, add),
@@ -909,13 +925,42 @@ export async function sheetPage(id) {
     showDialog(item.name, (close) => {
       const quantity = h("input", { type: "number", min: 0, value: String(item.quantity), "aria-label": "Quantity" });
       const note = noteInput(item);
+      const tabs = sheet.inventoryTabs.length > 0 && h("select", {}, h("option", { value: "" }, "Carried"),
+        sheet.inventoryTabs.map((x) => h("option", { value: x.id, selected: x.id === item.tab }, x.name)));
+      const move = () => (tabs && tabs.value !== (item.tab ?? "") ? { move: { tab: tabs.value || undefined } } : {});
       const save = async (body) => { if (await change("item", { item: item.id, ...body })) close(); };
-      return h("form", { onsubmit: (event) => { event.preventDefault(); save({ quantity: Number(quantity.value), note: note.value }); } },
+      return h("form", { onsubmit: (event) => { event.preventDefault(); save({ quantity: Number(quantity.value), note: note.value, ...move() }); } },
         h("label", { class: "field" }, "Quantity", quantity),
+        tabs && h("label", { class: "field" }, "Tab", tabs),
         h("label", { class: "field" }, "Note", note),
         h("div", { class: "row" },
           h("button", { type: "submit", class: "primary" }, "Save"),
           h("button", { type: "button", onclick: () => save({ quantity: 0 }) }, "Remove it")));
+    });
+  }
+
+  function editTabs() {
+    showDialog("Tabs", (close) => {
+      const list = h("ul", { class: "tab-names" });
+      const add = ({ id: value, name } = {}) => {
+        const row = h("li", { class: "row", "data-id": value },
+          h("input", { type: "text", class: "grow", required: true, value: name ?? "", placeholder: "Such as Bag of Holding", "aria-label": "Name" }),
+          h("button", { type: "button", "aria-label": `Remove ${name ?? "this tab"}`, onclick: () => row.remove() }, "✕"));
+        list.append(row);
+        return row;
+      };
+      sheet.inventoryTabs.forEach((x) => add(x));
+      if (!sheet.inventoryTabs.length) add();
+      const save = async (event) => {
+        event.preventDefault();
+        const tabs = [...list.children].map((x) => ({ id: x.dataset.id, name: x.querySelector("input").value }));
+        if (await change("inventory-tabs", { tabs })) close();
+      };
+      return h("form", { onsubmit: save },
+        h("p", { class: "muted small" }, "Move an item from its ⋯ menu. If you remove a tab, you carry its items again."),
+        list,
+        h("button", { type: "button", onclick: () => add().querySelector("input").focus() }, "Add a tab"),
+        h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Save")));
     });
   }
 
@@ -939,7 +984,9 @@ export async function sheetPage(id) {
 
   async function toggle(event, name, body) {
     const input = event.target;
-    if (!await change(name, body)) input.checked = !input.checked;
+    const isChanged = await change(name, body);
+    if (!isChanged) input.checked = !input.checked;
+    return isChanged;
   }
 
   function features() {

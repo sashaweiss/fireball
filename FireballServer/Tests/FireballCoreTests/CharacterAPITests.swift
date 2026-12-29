@@ -124,6 +124,90 @@ struct CharacterAPITests {
         #expect(try await store.character(id: fighter.id) == fighter)
     }
 
+    /// What's in each tab, by name, and what's carried.
+    private func contents(_ sheet: [String: Any]) -> [String: [String]] {
+        let tabs = sheet["inventoryTabs"] as? [[String: Any]] ?? []
+        var names: [String: String] = [:]
+        for tab in tabs { names[tab["id"] as? String ?? ""] = tab["name"] as? String }
+        let items = sheet["inventory"] as? [[String: Any]] ?? []
+        return Dictionary(grouping: items) { item in
+            (item["tab"] as? String).map { names[$0] ?? "missing" } ?? "Carried"
+        }.mapValues { $0.compactMap { $0["name"] as? String } }
+    }
+
+    private func tab(_ sheet: [String: Any], _ name: String) throws -> [String: Any] {
+        let tabs = sheet["inventoryTabs"] as? [[String: Any]]
+        return try #require(tabs?.first { $0["name"] as? String == name })
+    }
+
+    @Test
+    func keepsItemsInTabs() async throws {
+        let store = CharacterStore(directory: directory.url)
+        let empty = try await change("inventory-tabs", #"{"tabs": [{"name": " Bag "}, {"name": "Camp"}]}"#)
+        #expect(contents(empty) == ["Carried": ["Chain Mail", "Shield", "Longsword"]])
+        #expect(empty["carriedWeight"] as? Double == 64)
+        let bag = try #require(try tab(empty, "Bag")["id"] as? String)
+        let camp = try #require(try tab(empty, "Camp")["id"] as? String)
+
+        // Moving the shield takes it off, and nothing else changes.
+        let move = #"{"item": "\#(item(1))", "move": {"tab": "\#(bag)"}}"#
+        let moved = try await change("item", move)
+        #expect(contents(moved) == ["Carried": ["Chain Mail", "Longsword"], "Bag": ["Shield"]])
+        #expect(total(moved, "armorClass") == 17)
+        #expect(moved["carriedWeight"] as? Double == 58)
+        #expect(try tab(moved, "Bag")["weight"] as? Double == 6)
+        // Changing something else leaves it there.
+        #expect(contents(try await change("item", #"{"item": "\#(item(1))", "note": "Dented"}"#))
+            == contents(moved))
+        // Equipping it takes it out.
+        let equipped = try await change("equip", #"{"item": "\#(item(1))", "isEquipped": true}"#)
+        #expect(contents(equipped) == contents(empty))
+        #expect(total(equipped, "armorClass") == 19)
+
+        // Items can go right into a tab, and back.
+        let add = #"{"item": "srd:weapon/dagger", "quantity": 2, "tab": "\#(camp)"}"#
+        let added = try await change("add-item", add)
+        #expect(contents(added)["Camp"] == ["Dagger"])
+        _ = try await change("item", move)
+
+        // Renaming and reordering keeps what's inside; removing doesn't lose it.
+        let tabs = #"{"tabs": [{"id": "\#(camp)", "name": "Wagon"}, {"id": "\#(bag)", "name": "Bag"}]}"#
+        let renamed = try await change("inventory-tabs", tabs)
+        #expect(contents(renamed)["Wagon"] == ["Dagger"] && contents(renamed)["Bag"] == ["Shield"])
+        let fewer = try await change("inventory-tabs", #"{"tabs": [{"id": "\#(bag)", "name": "Bag"}]}"#)
+        #expect(contents(fewer)
+            == ["Carried": ["Chain Mail", "Longsword", "Dagger"], "Bag": ["Shield"]])
+        let back = try await change("item", #"{"item": "\#(item(1))", "move": {}}"#)
+        #expect(contents(back)["Bag"] == nil)
+        _ = try await change("inventory-tabs", #"{"tabs": []}"#)
+        #expect(try await store.character(id: fighter.id).inventoryTabs == nil)
+    }
+
+    @Test
+    func rejectsBrokenTabs() async throws {
+        let sheet = try await change("inventory-tabs", #"{"tabs": [{"name": "Bag"}]}"#)
+        let bag = try #require(try tab(sheet, "Bag")["id"] as? String)
+        for tabs in [
+            #"{"name": " "}"#,
+            #"{"id": "\#(UUID())", "name": "Camp"}"#,
+            #"{"id": "\#(bag)", "name": "A"}, {"id": "\#(bag)", "name": "B"}"#,
+        ] {
+            #expect(await rejects("inventory-tabs", #"{"tabs": [\#(tabs)]}"#), "\(tabs)")
+        }
+        let nowhere = #""tab": "\#(UUID())""#
+        #expect(await rejects("item", #"{"item": "\#(item(1))", "move": {\#(nowhere)}}"#))
+        #expect(await rejects("add-item", #"{"item": "srd:weapon/dagger", "quantity": 1, \#(nowhere)}"#))
+    }
+
+    /// A file that's been edited can have an item in a tab that's gone.
+    @Test
+    func carriesItemsInMissingTabs() throws {
+        var character = fighter
+        character.inventory[0].tab = UUID()
+        let sheet = Sheet.derive(character: character, content: Content(srd: ContentStore.srd))
+        #expect(sheet.inventory[0].tab == nil && sheet.carriedWeight == 64)
+    }
+
     @Test
     func equips() async throws {
         let bare = try await change("equip", #"{"item": "\#(item(1))", "isEquipped": false}"#)

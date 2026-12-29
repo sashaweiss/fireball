@@ -202,6 +202,28 @@ struct InfusionTests {
     }
 
     @Test
+    func infusingAnItemTakesItOutOfItsTab() throws {
+        var character = try smith(carrying: ("srd:weapon/dagger", 3))
+        try CharacterChange.setInventoryTabs(.init(tabs: [.init(id: nil, name: "Bag")]))
+            .apply(to: &character, content: content)
+        let bag = try #require(character.inventoryTabs?.first?.id)
+        func move(_ index: Int) throws {
+            let id = character.inventory[index].id
+            try CharacterChange.updateItem(
+                .init(item: id, quantity: nil, note: nil, move: .init(tab: bag)),
+            ).apply(to: &character, content: content)
+        }
+        try move(0)
+        try infuse(&character, "throw-rune", "throw", target: 0)
+        #expect(character.inventory.map { $0.tab } == [bag, nil])
+        #expect(throws: CharacterChange.Rejection.self) { try move(1) }
+        // It doesn't go back to the bag on its own.
+        try end(&character, "throw")
+        #expect(character.inventory.map { $0.quantity } == [2, 1])
+        #expect(character.inventory.map { $0.tab } == [bag, nil])
+    }
+
+    @Test
     func stacksOnlyMergeWithTheSameNote() throws {
         var character = try smith(carrying: ("srd:weapon/dagger", 3))
         try note(&character, 0, "Silvered")

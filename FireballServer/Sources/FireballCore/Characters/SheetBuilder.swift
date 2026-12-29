@@ -228,10 +228,17 @@ struct SheetBuilder {
             slotGrowth: slotGrowth(),
             prose: prose(),
             inventory: inventory,
+            inventoryTabs: (character.inventoryTabs ?? []).map { tab in
+                Sheet.InventoryTab(
+                    id: tab.id,
+                    name: tab.name,
+                    weight: Self.weight(inventory, tab: tab.id),
+                )
+            },
             maximumAttunements: maximumAttunements,
             infusions: infusions(),
             maximumInfusedItems: maximumInfusedItems,
-            carriedWeight: inventory.reduce(0) { $0 + $1.weight },
+            carriedWeight: Self.weight(inventory, tab: nil),
             coins: character.coins,
             choices: active.choices,
             notes: character.notes,
@@ -1768,11 +1775,16 @@ struct SheetBuilder {
         modified(Sheet.Value("Base", 3), stat: .attunements).total
     }
 
+    private static func weight(_ items: [Sheet.Item], tab: UUID?) -> Double {
+        items.filter { $0.tab == tab }.reduce(0) { $0 + $1.weight }
+    }
+
     private mutating func inventory() -> [Sheet.Item] {
         if character.attunedItems > maximumAttunements {
             warnings.append("You can only attune to \(maximumAttunements) items")
         }
         checkInfusions()
+        let tabs = Set((character.inventoryTabs ?? []).map { $0.id })
         return character.inventory.map { item in
             let carried = CarriedItem(item: item, content: content)
             let entry = carried?.entry
@@ -1801,6 +1813,7 @@ struct SheetBuilder {
                     )
                 },
                 note: item.note,
+                tab: item.tab.flatMap { tabs.contains($0) ? $0 : nil },
             )
         }
     }
