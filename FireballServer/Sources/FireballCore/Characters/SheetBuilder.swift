@@ -219,6 +219,7 @@ struct SheetBuilder {
             },
             spells: spells,
             givenSpells: givenSpells(),
+            spellcasting: spellcasting(),
             spellSlots: spellSlots,
             resources: resources,
             features: features(),
@@ -272,11 +273,22 @@ struct SheetBuilder {
     /// modifiers don't get to use it.
     private func fullContext(owner: ActiveEntry) -> FormulaContext {
         var context = context(owner: owner)
-        var dc = Sheet.Value()
-        dc.add("Base", 8 + proficiencyBonus + context.spellModifier)
-        // A class's own bonuses are only for its spells.
-        context.spellSaveDC = modified(dc, stats: [.spellSaveDC], spellsOf: owner).total
+        context.spellSaveDC = spellSaveDC(owner: owner, spellModifier: context.spellModifier).total
         return context
+    }
+
+    private func spellSaveDC(owner: ActiveEntry, spellModifier: Int) -> Sheet.Value {
+        var dc = Sheet.Value("Base", 8)
+        dc.add("Spellcasting", spellModifier)
+        dc.add("Proficiency", proficiencyBonus)
+        // A class's own bonuses are only for its spells.
+        return modified(dc, stats: [.spellSaveDC], spellsOf: owner)
+    }
+
+    private func spellAttack(spellModifier: Int) -> Sheet.Value {
+        var value = Sheet.Value("Spellcasting", spellModifier)
+        value.add("Proficiency", proficiencyBonus)
+        return modified(value, stat: .spellAttack)
     }
 
     /// The ability for the class the entry came from, or else the first class
@@ -639,34 +651,55 @@ struct SheetBuilder {
         active.entries.flatMap { owner -> [Sheet.Growth] in
             let entry = owner.entry
             guard entry.details.item == nil else { return [] }
-            let hidden = scalingsForChoices(entry: entry)
+            let forChoices = scalingsForChoices(entry: entry)
             let level = character.classes.first { $0.id == owner.characterClass }?.level
                 ?? character.level
             return entry.scaling.flatMap { scaling -> [Sheet.Growth] in
                 // The character's level says nothing about when it went up in
                 // one of several classes.
                 let ownLevel = scaling.usesCharacterLevel ? character.level : owner.level
-                guard ownLevel == level, !hidden.contains(scaling.id) else { return [] }
-                return scaling.values.keys.sorted().compactMap { start in
-                    guard start > owner.gainedAt, start <= level else { return nil }
+                guard ownLevel == level else { return [] }
+                let usualName = scaling.name.hasPrefix(entry.name)
+                    ? scaling.name : "\(entry.name) (\(scaling.name))"
+                // What goes up, and the level it was gained at.
+                let growing = forChoices.contains(scaling.id)
+                    ? choicesCounted(scaling: scaling.id, owner: owner)
+                    .map { (name: $0.name, gainedAt: $0.level) }
+                    : [(name: usualName, gainedAt: owner.gainedAt)]
+                return scaling.values.keys.sorted().flatMap { start -> [Sheet.Growth] in
+                    guard start <= level else { return [] }
                     let from = scaling.value(level: start - 1, characterLevel: start - 1)
                     let to = scaling.value(level: start, characterLevel: start)
-                    guard to.average > from.average else { return nil }
-                    return Sheet.Growth(
+                    guard to.average > from.average else { return [] }
+                    return growing.filter { start > $0.gainedAt }.map { Sheet.Growth(
                         source: Sheet.Reference(id: entry.id, name: entry.name),
-                        name: scaling.name.hasPrefix(entry.name)
-                            ? scaling.name : "\(entry.name) (\(scaling.name))",
+                        name: $0.name,
                         characterClass: owner.characterClass,
                         level: start,
                         from: from,
                         to: to,
-                    )
+                    ) }
                 }
             }
         }
     }
 
-    /// Those that only say how much there is to pick, which its choices show.
+    /// The choices whose count is only this value. Leaves out those
+    /// that the character doesn't have.
+    private func choicesCounted(scaling: PartID, owner: ActiveEntry) -> [Sheet.Choice] {
+        Entry.allGrants(owner.entry.grants).compactMap { grant in
+            guard
+                case .choice(let choice) = grant,
+                case .scaling(let reference) = choice.count.expression,
+                reference.part == scaling,
+                reference.entry == nil || reference.entry == owner.entry.id
+            else { return nil }
+            let key = ChoiceKey(parent: owner.choice, entry: owner.entry.id, choice: choice.id)
+            return active.choices.first { $0.id == key }
+        }
+    }
+
+    /// Those that say how much there is to pick, or which spells.
     private func scalingsForChoices(entry: Entry) -> Set<PartID> {
         let formulas = Entry.allGrants(entry.grants).flatMap { grant -> [Formula?] in
             guard case .choice(let choice) = grant else { return [] }
@@ -1316,9 +1349,7 @@ struct SheetBuilder {
         }
         switch attack.kind {
         case .spell:
-            var value = Sheet.Value("Spellcasting", context.spellModifier)
-            value.add("Proficiency", proficiencyBonus)
-            return modified(value, stat: .spellAttack)
+            return spellAttack(spellModifier: context.spellModifier)
         case .weapon:
             let usual: Ability = switch attack.range {
             case .melee: .str
@@ -1341,6 +1372,25 @@ struct SheetBuilder {
     }
 
     // MARK: - Spells
+
+    private func spellcasting() -> [Sheet.Spellcasting] {
+        casterClasses.compactMap { caster in
+            // Some classes only start casting at a later level.
+            let slots = SpellSlots(classes: [(caster.spellcasting.slots, caster.level)])
+            guard
+                slots.pactCount > 0 || slots.slots.contains(where: { $0 > 0 }),
+                let owner = active.entries.first(where: { $0.entry.id == caster.id })
+            else { return nil }
+            let spellModifier = modifiers[caster.spellcasting.ability] ?? 0
+            return Sheet.Spellcasting(
+                characterClass: Sheet.Reference(id: caster.id, name: content.name(id: caster.id)),
+                ability: caster.spellcasting.ability,
+                attack: spellAttack(spellModifier: spellModifier),
+                attackMode: rollMode([.attack]),
+                saveDC: spellSaveDC(owner: owner, spellModifier: spellModifier),
+            )
+        }
+    }
 
     private func findSpellSlots() -> [Sheet.SpellSlots] {
         let slots = SpellSlots(

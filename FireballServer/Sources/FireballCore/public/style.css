@@ -495,6 +495,8 @@ summary .muted { margin-left: auto; font-weight: 400; text-align: right; }
 summary:has(.reminder) { flex-wrap: wrap; }
 summary .reminder { flex-basis: 100%; padding-left: 16px; font-weight: 400; }
 
+.spellcasting { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); padding-bottom: var(--space-2); }
+.spellcasting .stat { gap: var(--space-2); }
 .slots li { padding: 3px 0; }
 .spells h3, .actions h3 { margin-top: var(--space-4); padding-bottom: var(--space-1); border-bottom: 1px solid var(--border); }
 .actions h3:first-child { margin-top: 0; }
@@ -698,6 +700,12 @@ details.card[open] > summary { margin-bottom: 10px; }
 /* Rules text */
 
 .prose > * { margin: var(--space-2) 0; }
+.prose > :is(h3, h4, h5, h6) { margin: var(--space-4) 0 var(--space-1); }
+.prose > :first-child { margin-top: var(--space-2); }
+.prose > h3 { font-size: 18px; }
+.prose > h4 { font-size: 17px; }
+.prose > h5 { font-size: 16px; }
+.prose > h6 { font-size: var(--size-body); }
 .prose ul { padding-left: 20px; list-style: disc; }
 .prose ol { padding-left: 24px; list-style: decimal; }
 .table { overflow-x: auto; }

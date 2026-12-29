@@ -546,6 +546,100 @@ struct SheetRuleTests {
         #expect(action.toHit?.total == 6)
     }
 
+    /// Even with no spells, with every bonus, and only for classes that have
+    /// started casting.
+    @Test
+    func spellcastingShows() throws {
+        func details(_ kind: String, _ ability: String, _ slots: String) -> String {
+            #"{"kind": "\#(kind)", "hitDie": 6, "primaryAbilities": [], "spellcasting": {"ability": "\#(ability)", "slots": "\#(slots)"}}"#
+        }
+        let content = try content(
+            entry("a", details("class", "cha", "pact"), grants: """
+            {"type": "modifier", "stat": "spellAttack", "operation": "add", "amount": "2"},
+            {"type": "modifier", "stat": "spellSaveDC", "operation": "add", "amount": "1"},
+            {"type": "rollMode", "on": "attack", "mode": "advantage"}
+            """),
+            entry("b", details("class", "wis", "half")),
+            entry("c", #"{"kind": "class", "hitDie": 6, "primaryAbilities": []}"#, grants: """
+            {"type": "choice", "id": "subclass", "name": "Subclass", "count": "1",
+             "from": {"type": "entries", "kind": "subclass", "tags": []}}
+            """),
+            entry("d", #"{"kind": "subclass", "class": "c", "spellcasting": {"ability": "int", "slots": "third"}}"#),
+        )
+        func sheet(_ levels: [String: Int]) -> Sheet {
+            var character = PlayerCharacter(name: "Test")
+            character.classes = levels.sorted { $0.key < $1.key }
+                .map { .init(id: EntryID(trusted: $0.key), level: $0.value) }
+            character.baseAbilities[.cha] = 16
+            character.answers[ChoiceKey(
+                parent: nil,
+                entry: EntryID(trusted: "c"),
+                choice: PartID(trusted: "subclass"),
+            )] = ["d"]
+            return Sheet.derive(character: character, content: content)
+        }
+        let pact = try #require(sheet(["a": 1]).spellcasting.first)
+        #expect(pact.ability == .cha)
+        #expect(pact.attack.parts.map { $0.amount } == [3, 2, 2])
+        #expect(pact.attackMode.mode == .advantage)
+        #expect(pact.saveDC.parts.map { $0.amount } == [8, 3, 2, 1])
+        #expect(sheet(["b": 1]).spellcasting.isEmpty)
+        #expect(sheet(["c": 2]).spellcasting.isEmpty)
+        let all = sheet(["a": 1, "b": 2, "c": 3]).spellcasting
+        #expect(all.map { $0.characterClass.id.string } == ["a", "b", "c"])
+        #expect(all.map { $0.ability } == [.cha, .wis, .int])
+    }
+
+    /// A choice can start later than its entry, or not be the character's.
+    @Test
+    func choicesGrowOnceTheyStart() throws {
+        let count = #""count": "scale(known)", "from": {"type": "proficiencies", "proficiencies": ["skill.arcana"]}"#
+        let content = try content(#"""
+        {"id": "a", "name": "A", "text": "",
+         "details": {"kind": "class", "hitDie": 6, "primaryAbilities": []},
+         "scaling": [{"id": "known", "name": "Known", "values": {"1": "1", "2": "2", "5": "3"}}],
+         "grants": [
+          {"type": "choice", "id": "late", "name": "Late", "level": 3, \#(count)},
+          {"type": "choice", "id": "pick", "name": "Pick", "count": "1", "from": {"type": "options",
+           "options": [{"id": "x", "name": "X", "grants": [
+            {"type": "choice", "id": "inner", "name": "Inner", \#(count)}]}]}}
+         ]}
+        """#)
+        func lines(_ answers: [ChoiceKey: [String]]) -> [String] {
+            var character = PlayerCharacter(name: "Test")
+            character.classes = [.init(id: EntryID(trusted: "a"), level: 6)]
+            character.answers = answers
+            return Sheet.derive(character: character, content: content).growth
+                .map { "\($0.level) \($0.name): \($0.from.string) → \($0.to.string)" }
+        }
+        #expect(lines([:]) == ["5 Late: 2 → 3"])
+        let key = ChoiceKey(parent: nil, entry: EntryID(trusted: "a"), choice: PartID(trusted: "pick"))
+        #expect(lines([key: ["x"]]) == ["2 Inner: 1 → 2", "5 Late: 2 → 3", "5 Inner: 2 → 3"])
+    }
+
+    @Test
+    func improvisedWeaponsAreTheirOwn() throws {
+        let content = try content(
+            entry("a", #"{"kind": "class", "hitDie": 6, "primaryAbilities": []}"#, grants: """
+            {"type": "proficiency", "proficiency": "weapon.simple"},
+            {"type": "proficiency", "proficiency": "weapon.martial"}
+            """),
+            entry("b", #"{"kind": "class", "hitDie": 6, "primaryAbilities": []}"#, grants: """
+            {"type": "proficiency", "proficiency": "weapon.Improvised weapons"}
+            """),
+        )
+        func weapons(_ id: String) -> [String] {
+            var character = PlayerCharacter(name: "Test")
+            character.classes = [.init(id: EntryID(trusted: id), level: 1)]
+            return Sheet.derive(character: character, content: content).proficiencies.weapons
+        }
+        #expect(weapons("a") == ["Martial weapons", "Simple weapons"])
+        #expect(weapons("b") == ["Improvised weapons"])
+        #expect(VocabularySummary(content: content).proficiencies.contains {
+            $0.value == "weapon.Improvised weapons" && $0.name == "Improvised weapons"
+        })
+    }
+
     @Test
     func classModifiersAreForItsOwnSpells() throws {
         let caster = #"{"kind": "class", "hitDie": 6, "primaryAbilities": [], "spellcasting": {"ability": "cha", "slots": "full"}}"#
@@ -558,8 +652,9 @@ struct SheetRuleTests {
         )
         var character = PlayerCharacter(name: "Test")
         character.classes = ["a", "b"].map { .init(id: EntryID(trusted: $0), level: 1) }
-        let spells = Sheet.derive(character: character, content: content).spells
-        #expect(spells.map { $0.castings.first?.actions.first?.save?.dc } == [11, 10])
+        let sheet = Sheet.derive(character: character, content: content)
+        #expect(sheet.spells.map { $0.castings.first?.actions.first?.save?.dc } == [11, 10])
+        #expect(sheet.spellcasting.map { $0.saveDC.total } == [11, 10])
     }
 
     @Test

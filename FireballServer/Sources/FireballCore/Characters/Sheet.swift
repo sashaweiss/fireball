@@ -234,6 +234,15 @@ struct Sheet: Encodable, Sendable {
         let isAlwaysPrepared: Bool
     }
 
+    /// What a class's own spells use.
+    struct Spellcasting: Encodable, Sendable {
+        let characterClass: Reference
+        let ability: Ability
+        let attack: Value
+        let attackMode: RollMode
+        let saveDC: Value
+    }
+
     struct SpellSlots: Encodable, Sendable {
         /// `slot-3` or `pact`.
         let id: String
@@ -294,10 +303,11 @@ struct Sheet: Encodable, Sendable {
     }
 
     /// When one of a feature's scaling values went up, such as Sneak Attack's
-    /// dice.
+    /// dice or how many spells to pick.
     struct Growth: Encodable, Sendable {
         let source: Reference
-        /// The feature's name, and the value's if that says more.
+        /// The feature's name, and the value's if that says more. For how much
+        /// there is to pick, the choice's.
         let name: String
         let characterClass: EntryID?
         /// In its class if it has one.
@@ -436,6 +446,8 @@ struct Sheet: Encodable, Sendable {
     let spells: [Spell]
     /// Besides those from items.
     let givenSpells: [GivenSpell]
+    /// For each class that casts spells, or whose subclass does.
+    let spellcasting: [Spellcasting]
     let spellSlots: [SpellSlots]
     let resources: [Resource]
     let features: [Feature]

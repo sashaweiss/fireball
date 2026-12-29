@@ -372,9 +372,7 @@ struct SRDTests {
         let sheet = sheet(full)
         let growth = sheet.growth
         #expect(Set(lines(growth)).count == growth.count)
-        #expect(growth.allSatisfy {
-            $0.to.average > $0.from.average && $0.name.hasPrefix($0.source.name)
-        })
+        #expect(growth.allSatisfy { $0.to.average > $0.from.average })
 
         // What the SRD's classes call how much there is to pick.
         let forChoices: Set = ["slot-level", "cantrips-known", "spells-known", "count", "picks-known"]
@@ -384,10 +382,8 @@ struct SRDTests {
                 let own = growth.filter {
                     $0.source.id == feature.id && $0.name.contains(scaling.name)
                 }
-                guard !forChoices.contains(scaling.id.string) else {
-                    #expect(own.isEmpty, "\(feature.name): \(scaling.name)")
-                    continue
-                }
+                // `choiceCountsGrow` checks those.
+                guard !forChoices.contains(scaling.id.string) else { continue }
                 let starts = scaling.values.keys.sorted().filter { $0 > feature.level }
                 #expect(own.map { $0.level } == starts, "\(feature.name): \(scaling.name)")
                 #expect(own.allSatisfy { $0.characterClass == id })
@@ -422,14 +418,91 @@ struct SRDTests {
         #expect(lines(fighter) == ["11 Extra Attack (Attacks): 2 → 3"])
     }
 
-    /// What only says how much to pick isn't there: the choices show it.
+    /// There's a line at exactly the levels where a choice that the character
+    /// already had gets more picks, except for counts from more than one value.
+    @Test(arguments: classes)
+    func choiceCountsGrow(name: String) throws {
+        let id = EntryID(trusted: "srd:class/\(name)")
+        let full = fill(try character([(name, 20)]), seed: 1)
+        let growth = sheet(full).growth
+        var expected: [String] = []
+        var before: [ChoiceKey: Int] = [:]
+        for level in 1...20 {
+            var lower = full
+            lower.classes[0].level = level
+            let choices = sheet(lower).choices.filter { $0.characterClass == id }
+            for choice in choices {
+                let formula = content.entries[choice.source.id]?.allGrants.compactMap { grant in
+                    switch grant {
+                    case .choice(let own) where own.name == choice.name: own.count.string
+                    default: nil
+                    }
+                }.first
+                guard
+                    let old = before[choice.id],
+                    old != choice.count,
+                    formula?.hasPrefix("scale(") == true
+                else { continue }
+                expected.append("\(level) \(choice.name): \(old) → \(choice.count)")
+            }
+            before = Dictionary(uniqueKeysWithValues: choices.map { ($0.id, $0.count) })
+        }
+        let names = Set(sheet(full).choices.map { $0.name })
+        #expect(lines(growth.filter { names.contains($0.name) }).sorted() == expected.sorted())
+        #expect(!growth.contains { $0.name.contains("spell level") })
+    }
+
     @Test
-    func growthLeavesOutChoices() throws {
-        let bard = try sheet(character([("bard", 20)])).growth
-        #expect(Set(bard.map { $0.name }) == ["Bardic Inspiration Die", "Song of Rest Die"])
-        #expect(bard.count == 6)
+    func growthHasChoices() throws {
+        let bard = try sheet(character([("bard", 5)])).growth
+        #expect(lines(bard) == [
+            "5 Bardic Inspiration Die: 1d6 → 1d8",
+            "4 Bard Cantrips: 2 → 3",
+            "2 Bard Spells: 4 → 5",
+            "3 Bard Spells: 5 → 6",
+            "4 Bard Spells: 6 → 7",
+            "5 Bard Spells: 7 → 8",
+        ])
+        let rogue = try sheet(character([("rogue", 6)])).growth
+        #expect(lines(rogue).contains("6 Expertise: 2 → 4"))
+        // One value for two choices.
+        let ranger = try sheet(character([("ranger", 6)])).growth
+        #expect(lines(ranger).contains("6 Favored Enemy: 1 → 2"))
+        #expect(lines(ranger).contains("6 Languages: 1 → 2"))
+        // Prepared spells go by an ability too.
         let cleric = try sheet(character([("cleric", 20)])).growth
-        #expect(lines(cleric) == ["6 Channel Divinity: 1 → 2", "18 Channel Divinity: 2 → 3"])
+        #expect(lines(cleric).sorted() == [
+            "10 Cleric Cantrips: 4 → 5",
+            "18 Channel Divinity: 2 → 3",
+            "4 Cleric Cantrips: 3 → 4",
+            "6 Channel Divinity: 1 → 2",
+        ])
+    }
+
+    // MARK: - Spellcasting
+
+    /// The class's own spells use the same numbers.
+    @Test(arguments: classes)
+    func spellcastingMatchesSpells(name: String) throws {
+        let id = EntryID(trusted: "srd:class/\(name)")
+        for level in [1, 2, 5, 20] {
+            let empty = try character([(name, level)])
+            let sheet = sheet(fill(empty, seed: 2))
+            #expect(sheet.spellcasting.map { $0.characterClass.id }
+                == (sheet.spellSlots.isEmpty ? [] : [id]))
+            #expect(self.sheet(empty).spellcasting.count == sheet.spellcasting.count)
+            guard let spellcasting = sheet.spellcasting.first else { continue }
+            let picked = Set(sheet.choices.filter { $0.characterClass == id }.flatMap { $0.answer })
+            let actions = sheet.spells.filter { picked.contains($0.id.string) }
+                .flatMap { $0.castings }.flatMap { $0.actions }
+            for action in actions {
+                if let toHit = action.toHit { #expect(toHit == spellcasting.attack) }
+                // Contact Other Plane's is always 15.
+                if let save = action.save, action.source.name != "Contact Other Plane" {
+                    #expect(save.dc == spellcasting.saveDC.total, "\(action.source.name)")
+                }
+            }
+        }
     }
 
     private func slotLines(_ classes: [(String, Int)]) throws -> [String] {

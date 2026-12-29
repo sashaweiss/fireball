@@ -246,8 +246,9 @@ export async function sheetPage(id) {
 
   // MARK: Vitals
 
+  const stat = (label, content) => h("div", { class: "stat" }, h("span", { class: "stat-label" }, label), content);
+
   function vitals() {
-    const stat = (label, content) => h("div", { class: "stat" }, h("span", { class: "stat-label" }, label), content);
     const { hitPoints } = sheet;
     const amount = h("input", {
       type: "number", min: 0, "aria-label": "Hit point amount", "data-key": "hp-amount", inputmode: "numeric",
@@ -572,6 +573,17 @@ export async function sheetPage(id) {
     if (!sheet.spells.length && !sheet.spellSlots.length) return false;
     const levels = [...new Set(sheet.spells.map((spell) => spell.details.level))];
     return section("Spells", "spells",
+      sheet.spellcasting.map((x) => {
+        const name = sheet.spellcasting.length > 1 ? `${x.characterClass.name} ` : "";
+        const attack = `${name}${name ? "spell" : "Spell"} attack`;
+        return h("div", { class: "spellcasting" },
+          stat(name ? x.characterClass.name : "Ability", h("strong", {}, x.ability.toUpperCase())),
+          stat("Spell attack", value(x.attack, {
+            label: attack, text: signed(x.attack.total), rollMode: x.attackMode,
+            onclick: () => rollTest(attack, x.attack.total, { rollMode: x.attackMode, criticalFrom: 20 }),
+          })),
+          stat("Save DC", value(x.saveDC, { label: `${name}${name ? "spell" : "Spell"} save DC` })));
+      }),
       sheet.spellSlots.length > 0 && h("ul", { class: "slots" }, sheet.spellSlots.map((slots) => {
         const name = slots.isPact ? `Pact slots (level ${slots.level})` : `Level ${slots.level} slots`;
         const set = (used) => change("spell-slots", { level: slots.level, isPact: slots.isPact, used });
