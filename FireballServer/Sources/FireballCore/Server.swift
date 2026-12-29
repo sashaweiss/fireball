@@ -79,7 +79,7 @@ final class Server: Sendable {
 
     private static func serve(_ connection: Connection, handler: Router) async {
         do {
-            try await connection.executeThenClose { inbound, outbound in
+            try await connection.executeThenClose { inbound, _ in
                 var head: HTTPRequestHead?
                 var body = Data()
                 for try await part in inbound {
@@ -106,7 +106,7 @@ final class Server: Sendable {
                             request,
                             body: body,
                             handler: handler,
-                            outbound: outbound,
+                            channel: connection.channel,
                         )
                         body = Data()
                         if !keepAlive {
@@ -130,7 +130,7 @@ final class Server: Sendable {
         _ head: HTTPRequestHead,
         body: Data,
         handler: Router,
-        outbound: NIOAsyncChannelOutboundWriter<HTTPServerResponsePart>,
+        channel: any Channel,
     ) async throws -> Bool {
         var headers: [String: String] = [:]
         for (name, value) in head.headers {
@@ -169,13 +169,13 @@ final class Server: Sendable {
             headers: responseHeaders,
         )
         do {
-            // One write, so the client can't see a complete response (and
-            // close) before the last part is written.
-            try await outbound.write(contentsOf: [
-                .head(responseHead),
-                .body(.byteBuffer(ByteBuffer(bytes: response.body))),
-                .end(nil),
-            ])
+            // One flush, so the client can't see a complete response (and
+            // close) before the last part is written. Closing drops what isn't
+            // sent, so this waits for all of it.
+            let body = ByteBuffer(bytes: response.body)
+            channel.write(HTTPServerResponsePart.head(responseHead), promise: nil)
+            channel.write(HTTPServerResponsePart.body(.byteBuffer(body)), promise: nil)
+            try await channel.writeAndFlush(HTTPServerResponsePart.end(nil))
         } catch {
             Logger.warn("\(summary): reply not sent: \(error)")
             return false

@@ -1,4 +1,6 @@
 import Foundation
+import NIOCore
+import NIOPosix
 import Testing
 @testable import FireballCore
 #if canImport(FoundationNetworking)
@@ -30,5 +32,34 @@ struct ServerTests {
 
         await server.shutdown()
         #expect(await App.probe(port: server.port) == nil)
+    }
+
+    /// Closing right after a long reply used to cut it off.
+    @Test
+    func sendsAllOfAReplyBeforeClosing() async throws {
+        let router = Router(version: "9.9.9", directory: try TemporaryDirectory().url)
+        let server = try await Server(handler: router, port: 0)
+        let request = "GET /api/packs/srd/file HTTP/1.1\r\nHost: 127.0.0.1:\(server.port)\r\n"
+            + "Connection: close\r\n\r\n"
+        for _ in 0..<20 {
+            let client = try await ClientBootstrap(group: .singletonMultiThreadedEventLoopGroup)
+                .connect(host: "127.0.0.1", port: server.port) { channel in
+                    channel.eventLoop.makeCompletedFuture {
+                        try NIOAsyncChannel<ByteBuffer, ByteBuffer>(
+                            wrappingChannelSynchronously: channel,
+                        )
+                    }
+                }
+            let reply = try await client.executeThenClose { inbound, outbound in
+                try await outbound.write(ByteBuffer(string: request))
+                var reply = Data()
+                for try await part in inbound { reply.append(contentsOf: part.readableBytesView) }
+                return reply
+            }
+            let end = try #require(reply.range(of: Data("\r\n\r\n".utf8))).upperBound
+            let head = String(decoding: reply[..<end], as: UTF8.self)
+            #expect(head.contains("Content-Length: \(reply.count - end)\r\n"))
+        }
+        await server.shutdown()
     }
 }
