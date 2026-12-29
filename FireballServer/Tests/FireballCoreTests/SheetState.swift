@@ -286,8 +286,10 @@ struct SheetExerciser {
             .init(spell: spell.id, casting: casting.id, healing: healing),
         )
         attempt(name, [cast]) { sheet in
-            casting.actions.compactMap { $0.effect }.allSatisfy { effect in
-                sheet.effects.contains { $0.id == effect && $0.isActive }
+            // Several are alternatives, for the player to turn on.
+            let effects = Set(casting.actions.compactMap { $0.effect })
+            return effects.allSatisfy { effect in
+                sheet.effects.contains { $0.id == effect && $0.isActive == (effects.count == 1) }
             }
         }
     }

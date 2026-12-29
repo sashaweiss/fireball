@@ -1,12 +1,22 @@
 // Creates a character, and levels them up.
 import { ApiError, get, post, remove } from "./api.js";
 import { randomRoll } from "./dice.js";
-import { h, redraw, showDialog, signed, toast } from "./dom.js";
+import { h, redraw, showDialog, signed, toast, uses } from "./dom.js";
 import { openEntry, openText } from "./entry.js";
 import { Form } from "./form.js";
 import { byLevel, bySection, Catalog, describe, pick } from "./picker.js";
 import { abilities, adjustmentsType, assignIDs } from "./schema.js";
 import { money } from "./sheet.js";
+
+const ordinals = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
+
+// Such as "Spell slots: 1st 3 → 4, 2nd 0 → 2".
+export function slotText(isPact, changes) {
+  const ordinal = (x) => ordinals[x.slotLevel - 1];
+  if (!isPact) return `Spell slots: ${changes.map((x) => `${ordinal(x)} ${x.from} → ${x.to}`).join(", ")}`;
+  const [first, second] = changes;
+  return second ? `Pact slots: ${ordinal(first)} → ${ordinal(second)} level` : `Pact slots: ${first.from} → ${first.to}`;
+}
 
 const pointCosts = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 // Choices with more options than this get a search.
@@ -218,6 +228,8 @@ export async function buildPage(id) {
         ...features.filter((x) => isHere(x)).map((x) => ({ level: x.level, feature: x })),
         ...all.filter((x) => isHere(x)).map((x) => ({ level: x.level, choice: x })),
         ...spells.filter((x) => isHere(x[0])).map((x) => ({ level: x[0].level, spells: x })),
+        ...sheet.growth.filter((x) => isHere(x)).map((x) => ({ level: x.level, growth: x })),
+        ...sheet.slotGrowth.filter((x) => isHere(x)).map((x) => ({ level: x.level, slots: x })),
       ];
       return { id, name, items, levels: [...new Set(items.map((x) => x.level))].sort((a, b) => a - b) };
     };
@@ -237,13 +249,18 @@ export async function buildPage(id) {
       h("summary", {}, h("h3", {}, name), status(items)),
       levels.map((level) => [
         (key || levels.length > 1) && h("h4", {}, `Level ${level}`),
-        items.filter((x) => x.level === level).map((x) => (x.choice ? choice(x.choice) : x.spells ? spellRow(x.spells) : featureRow(x.feature, name))),
+        items.filter((x) => x.level === level).map((x) => (x.choice ? choice(x.choice) : x.spells ? spellRow(x.spells) : x.growth ? growthRow(x.growth) : x.slots ? slotRow(x.slots) : featureRow(x.feature, name))),
       ]))));
   }
 
   const featureRow = (feature, groupName) => h("div", { class: "feature-row" },
     h("button", { type: "button", class: "link", onclick: () => openEntry(feature.id) }, feature.name),
     feature.source !== groupName && feature.source !== character.name && h("span", { class: "muted small" }, feature.source));
+
+  const growthRow = ({ source, name, from, to }) => h("div", { class: "feature-row" },
+    h("span", {}, h("button", { type: "button", class: "link", onclick: () => openEntry(source.id) }, name), `: ${uses(from)} → ${uses(to)}`));
+
+  const slotRow = ({ isPact, changes }) => h("div", { class: "feature-row" }, h("span", {}, slotText(isPact, changes)));
 
   // Groups spells that came together.
   function spellRows(spells) {

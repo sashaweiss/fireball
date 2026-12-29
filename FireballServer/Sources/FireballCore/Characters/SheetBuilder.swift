@@ -222,6 +222,8 @@ struct SheetBuilder {
             spellSlots: spellSlots,
             resources: resources,
             features: features(),
+            growth: growth(),
+            slotGrowth: slotGrowth(),
             prose: prose(),
             inventory: inventory,
             maximumAttunements: maximumAttunements,
@@ -285,8 +287,10 @@ struct SheetBuilder {
             ?? casterClasses.first?.spellcasting.ability
     }
 
+    private typealias CasterClass = (id: EntryID, level: Int, spellcasting: Spellcasting)
+
     /// Classes that cast spells, or whose subclass does.
-    private var casterClasses: [(id: EntryID, level: Int, spellcasting: Spellcasting)] {
+    private var casterClasses: [CasterClass] {
         character.classes.compactMap { characterClass in
             let spellcasting = active.entries.lazy
                 .filter { $0.characterClass == characterClass.id }
@@ -628,6 +632,93 @@ struct SheetBuilder {
                 level: active.gainedAt,
                 parent: parent(of: active),
             )
+        }
+    }
+
+    private func growth() -> [Sheet.Growth] {
+        active.entries.flatMap { owner -> [Sheet.Growth] in
+            let entry = owner.entry
+            guard entry.details.item == nil else { return [] }
+            let hidden = scalingsForChoices(entry: entry)
+            let level = character.classes.first { $0.id == owner.characterClass }?.level
+                ?? character.level
+            return entry.scaling.flatMap { scaling -> [Sheet.Growth] in
+                // The character's level says nothing about when it went up in
+                // one of several classes.
+                let ownLevel = scaling.usesCharacterLevel ? character.level : owner.level
+                guard ownLevel == level, !hidden.contains(scaling.id) else { return [] }
+                return scaling.values.keys.sorted().compactMap { start in
+                    guard start > owner.gainedAt, start <= level else { return nil }
+                    let from = scaling.value(level: start - 1, characterLevel: start - 1)
+                    let to = scaling.value(level: start, characterLevel: start)
+                    guard to.average > from.average else { return nil }
+                    return Sheet.Growth(
+                        source: Sheet.Reference(id: entry.id, name: entry.name),
+                        name: scaling.name.hasPrefix(entry.name)
+                            ? scaling.name : "\(entry.name) (\(scaling.name))",
+                        characterClass: owner.characterClass,
+                        level: start,
+                        from: from,
+                        to: to,
+                    )
+                }
+            }
+        }
+    }
+
+    /// Those that only say how much there is to pick, which its choices show.
+    private func scalingsForChoices(entry: Entry) -> Set<PartID> {
+        let formulas = Entry.allGrants(entry.grants).flatMap { grant -> [Formula?] in
+            guard case .choice(let choice) = grant else { return [] }
+            return switch choice.from {
+            case .entries(let filter):
+                [choice.count, filter.minimumSpellLevel, filter.maximumSpellLevel]
+            case .proficiencies, .expertise, .spellcastingAbility, .abilityScores, .options:
+                [choice.count]
+            }
+        }
+        return Set(formulas.compactMap { $0 }.flatMap { $0.leaves }.compactMap { leaf in
+            guard
+                case .scaling(let reference) = leaf,
+                reference.entry == nil || reference.entry == entry.id
+            else { return nil }
+            return reference.part
+        })
+    }
+
+    /// Several classes add up to one set of slots, so none of their levels say
+    /// when it grew. Pact Magic's are separate.
+    private func slotGrowth() -> [Sheet.SlotGrowth] {
+        let (pact, others) = casterClasses.reduce(into: ([CasterClass](), [CasterClass]())) {
+            switch $1.spellcasting.slots {
+            case .pact: $0.0.append($1)
+            case .full, .half, .halfRoundedUp, .third: $0.1.append($1)
+            }
+        }
+        return [pact, others].flatMap { classes -> [Sheet.SlotGrowth] in
+            guard classes.count == 1, let caster = classes.first else { return [] }
+            let isPact = caster.spellcasting.slots == .pact
+            func slots(level: Int) -> [Int] {
+                let slots = SpellSlots(classes: [(caster.spellcasting.slots, level)])
+                guard isPact else { return slots.slots }
+                return (1...5).map { $0 == slots.pactLevel ? slots.pactCount : 0 }
+            }
+            return (1...caster.level).compactMap { level in
+                let old = slots(level: level - 1)
+                let new = slots(level: level)
+                // The first ones come with the feature.
+                guard old.contains(where: { $0 > 0 }), old != new else { return nil }
+                return Sheet.SlotGrowth(
+                    characterClass: caster.id,
+                    level: level,
+                    isPact: isPact,
+                    changes: new.enumerated().compactMap { index, count in
+                        let before = index < old.count ? old[index] : 0
+                        guard count != before else { return nil }
+                        return Sheet.SlotGrowth.Change(slotLevel: index + 1, from: before, to: count)
+                    },
+                )
+            }
         }
     }
 
@@ -1013,7 +1104,7 @@ struct SheetBuilder {
             }
             return Sheet.Resource(
                 id: id,
-                name: shared[0].resource.name,
+                name: name(resource: shared[0].resource, entry: shared[0].owner.entry),
                 sources: shared.map {
                     Sheet.Reference(id: $0.owner.entry.id, name: $0.owner.entry.name)
                 },
@@ -1022,6 +1113,18 @@ struct SheetBuilder {
                 recovery: recovery,
             )
         }
+    }
+
+    /// An item's can be named only `Charges`, so it gets the item's name too,
+    /// unless they start with the same word.
+    private func name(resource: Resource, entry: Entry) -> String {
+        func firstWord(_ name: String) -> Substring? { name.split(separator: " ").first }
+        guard
+            entry.details.item != nil,
+            resource.pool == nil,
+            firstWord(resource.name) != firstWord(entry.name)
+        else { return resource.name }
+        return "\(entry.name): \(resource.name)"
     }
 
     private func sharedID(_ id: PartReference, resource: Resource?) -> PartReference {
@@ -1054,12 +1157,20 @@ struct SheetBuilder {
             }
             return Sheet.Action.Cost(
                 resource: id,
-                name: resource?.name ?? content.resource(id)?.name ?? id.string,
+                name: resource?.name ?? missingName(resource: id) ?? id.string,
                 amount: max(0, cost.amount.evaluate(context: context).bonus),
                 maximumAmount: maximum,
                 isMissing: resource == nil,
             )
         }
+    }
+
+    private func missingName(resource id: PartReference) -> String? {
+        guard
+            let resource = content.resource(id),
+            let entry = id.entry.flatMap({ content.entries[$0] })
+        else { return nil }
+        return name(resource: resource, entry: entry)
     }
 
     private func canPay(_ costs: [Sheet.Action.Cost]) -> Bool {
@@ -1130,6 +1241,7 @@ struct SheetBuilder {
                 if let spellAttackBonus { return Sheet.Value(owner.entry.name, spellAttackBonus) }
                 return toHit(attack: $0, context: context)
             },
+            attackRange: action.attack.map { $0.kind == .unarmed ? .melee : $0.range },
             mode: action.attack.map { mode(attack: $0) } ?? Sheet.RollMode(),
             attackCount: action.attack.map {
                 max(1, $0.count?.evaluate(context: context).bonus ?? 1)

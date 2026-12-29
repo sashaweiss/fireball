@@ -158,6 +158,8 @@ struct Sheet: Encodable, Sendable {
         let activation: FireballCore.Action.Activation
         let costs: [Cost]
         let toHit: Value?
+        /// Nil if it's not an attack.
+        let attackRange: AttackRange?
         let mode: RollMode
         /// Nil if it's not an attack.
         let attackCount: Int?
@@ -291,6 +293,35 @@ struct Sheet: Encodable, Sendable {
         let parent: EntryID?
     }
 
+    /// When one of a feature's scaling values went up, such as Sneak Attack's
+    /// dice.
+    struct Growth: Encodable, Sendable {
+        let source: Reference
+        /// The feature's name, and the value's if that says more.
+        let name: String
+        let characterClass: EntryID?
+        /// In its class if it has one.
+        let level: Int
+        let from: Amount
+        let to: Amount
+    }
+
+    /// The spell slots that went up at a level of a class.
+    struct SlotGrowth: Encodable, Sendable {
+        struct Change: Encodable, Equatable, Sendable {
+            /// The slots' own.
+            let slotLevel: Int
+            let from: Int
+            let to: Int
+        }
+
+        let characterClass: EntryID
+        let level: Int
+        /// These all have one level, so when that goes up, the old ones go to 0.
+        let isPact: Bool
+        let changes: [Change]
+    }
+
     /// One the character knows, whether or not it's in an item.
     struct Infusion: Encodable, Sendable {
         /// The entry that grants it.
@@ -408,6 +439,8 @@ struct Sheet: Encodable, Sendable {
     let spellSlots: [SpellSlots]
     let resources: [Resource]
     let features: [Feature]
+    let growth: [Growth]
+    let slotGrowth: [SlotGrowth]
     /// Rules to show with whatever comes from each entry, such as its actions.
     let prose: [EntryID: [String]]
     let inventory: [Item]

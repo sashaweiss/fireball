@@ -54,7 +54,7 @@ function block(kind, lines) {
 // Text becomes strings, and { type: "bold" | "italic" | "link", children }.
 export function parseInline(text) {
   const nodes = [];
-  const pattern = /\*\*(.+?)\*\*(?!\*)|\*(\S(?:.*?\S)?)\*|\[([^\]]*)\]\(([^)]*)\)/g;
+  const pattern = /\*\*(.+?)\*\*(?!\*)|\*([^\s*](?=\*(?!\*))|\S(?:.*?\S)?)\*|\[([^\]]*)\]\(([^)]*)\)/g;
   let position = 0;
   for (const match of text.matchAll(pattern)) {
     if (match.index > position) nodes.push(text.slice(position, match.index));

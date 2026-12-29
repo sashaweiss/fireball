@@ -649,6 +649,7 @@ enum CharacterChange: Sendable {
         }
         try finish(
             actions: [action],
+            effects: action.effect.map { [$0] } ?? [],
             healing: change.healing,
             character: &character,
             content: content,
@@ -673,8 +674,11 @@ enum CharacterChange: Sendable {
         for cost in casting.costs {
             character.resourcesUsed[cost.resource, default: 0] += cost.amount
         }
+        let effects = Set(casting.actions.compactMap { $0.effect })
         try finish(
             actions: casting.actions,
+            // Several are alternatives, which the player picks from afterward.
+            effects: effects.count == 1 ? effects : [],
             healing: change.healing,
             character: &character,
             content: content,
@@ -729,14 +733,15 @@ enum CharacterChange: Sendable {
         }
     }
 
-    /// Turns on the actions' effects, and heals the character.
+    /// Turns on effects, and heals the character.
     private static func finish(
         actions: [Sheet.Action],
+        effects: Set<PartReference>,
         healing: Int?,
         character: inout PlayerCharacter,
         content: Content,
     ) throws {
-        for effect in actions.compactMap({ $0.effect }) {
+        for effect in effects {
             set(effect: effect, isActive: true, character: &character)
         }
         guard let healing else { return }

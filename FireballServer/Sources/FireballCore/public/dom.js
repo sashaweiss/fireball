@@ -124,6 +124,9 @@ export function toast(message) {
   toastTimer = setTimeout(() => element.remove(), 5000);
 }
 
+// A number of uses, or the same as text. 99 means unlimited.
+export const uses = (count) => (Number(count) === 99 ? "Unlimited" : String(count));
+
 export function signed(number) {
   return number < 0 ? `−${-number}` : `+${number}`;
 }

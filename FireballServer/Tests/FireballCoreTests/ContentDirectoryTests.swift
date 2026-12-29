@@ -70,6 +70,39 @@ struct ContentDirectoryTests {
         }
     }
 
+    /// Imports tend to miss some, or leave them as text.
+    @Test
+    func classesHaveAbilityScoreImprovements() {
+        for entry in ([ContentStore.srd] + Self.books).flatMap({ $0.entries }) {
+            guard case .characterClass = entry.details else { continue }
+            let levels = improvementLevels(entry.grants, gainedAt: nil)
+            #expect(levels.isSuperset(of: [4, 8, 12, 16, 19]), "\(entry.id.string)")
+        }
+    }
+
+    /// Where these let the player increase ability scores or pick a feat.
+    private func improvementLevels(_ grants: [LeveledGrant], gainedAt: Int?) -> Set<Int> {
+        grants.reduce(into: []) { levels, leveled in
+            let level = leveled.level ?? gainedAt
+            switch leveled.grant {
+            case .entry(let id):
+                guard let entry = content.entries[id] else { return }
+                levels.formUnion(improvementLevels(entry.grants, gainedAt: level))
+            case .choice(let choice):
+                switch choice.from {
+                case .abilityScores: levels.insert(level ?? 1)
+                case .entries(let filter): if filter.kind == .feat { levels.insert(level ?? 1) }
+                case .options(let options):
+                    for option in options {
+                        levels.formUnion(improvementLevels(option.grants, gainedAt: level))
+                    }
+                case .proficiencies, .expertise, .spellcastingAbility: break
+                }
+            default: break
+            }
+        }
+    }
+
     /// Every subclass, with races, backgrounds, and choices that vary.
     @Test(arguments: [3, 11, 20], 0..<4)
     func everySubclassWorks(level: Int, part: Int) {

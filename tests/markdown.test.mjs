@@ -13,6 +13,10 @@ test("inline styles and links", () => {
   assert.deepEqual(parseInline("***a.*** b"), [
     { type: "bold", children: [{ type: "italic", children: ["a."] }] }, " b",
   ]);
+  const italic = (x) => ({ type: "italic", children: [x] });
+  assert.deepEqual(parseInline("*C* and *D*, or *ef*"), [italic("C"), " and ", italic("D"), ", or ", italic("ef")]);
+  assert.deepEqual(parseInline("**C** *D*"), [{ type: "bold", children: ["C"] }, " ", italic("D")]);
+  assert.deepEqual(parseInline("***C*** *D*"), [{ type: "bold", children: [italic("C")] }, " ", italic("D")]);
   assert.deepEqual(parseInline("2 * 3 * 4"), ["2 * 3 * 4"]);
   assert.deepEqual(parseInline("<b>x</b>"), ["<b>x</b>"]);
 });

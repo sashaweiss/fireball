@@ -597,6 +597,7 @@ struct Resource: Codable, Equatable, Sendable {
 
     let id: PartID
     var name: String
+    /// 99 means unlimited.
     var maximum: Formula
     var recovery: [Recovery]
     var pool: Pool?

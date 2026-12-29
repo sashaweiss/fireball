@@ -439,20 +439,21 @@ dd { margin: 0; }
 dd + dt { margin-top: var(--space-2); }
 
 /* To hit, damage, and critical damage line up between attacks. */
-.attacks ul { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); column-gap: 6px; }
+.attacks .aligned { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); column-gap: 6px; }
 
 .attacks > p { margin-bottom: var(--space-1); }
 
-.attacks li, .attacks li > .row {
+.aligned li, .aligned li > .row {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
 }
 
-.attacks li > .row.small > .grow { grid-column: span 2; }
-.attacks li > .muted { grid-column: 1 / -1; }
-.attacks .rollable { width: 100%; }
+.aligned li > .row.small > .grow { grid-column: span 2; }
+.aligned li > .muted { grid-column: 1 / -1; }
+.aligned .rollable { width: 100%; }
+.aligned + ul { margin-top: 7px; border-top: 1px solid var(--hairline); }
 
 .inventory ul { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); column-gap: var(--space-3); }
 .inventory li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }

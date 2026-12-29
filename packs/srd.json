@@ -27171,11 +27171,13 @@
      "activation": "action",
      "attack": {
       "kind": "weapon",
-      "range": "ranged"
+      "range": "melee",
+      "bonus": "mod(str) + prof + 3"
      },
      "damage": [
       {
-       "amount": "1d6 + spellMod + 3"
+       "amount": "1d6 + mod(str) + 3",
+       "type": "bludgeoning"
       }
      ]
     },
@@ -30537,7 +30539,7 @@
      },
      "damage": [
       {
-       "amount": "2d6 + spellMod",
+       "amount": "2d6",
        "type": "acid"
       }
      ]
@@ -36719,11 +36721,40 @@
    },
    "grants": [
     {
+     "type": "effect",
+     "id": "gaseous-form-effect",
+     "name": "Gaseous Form",
+     "grants": [
+      {
+       "type": "rollMode",
+       "on": "savingThrow.str",
+       "mode": "advantage"
+      },
+      {
+       "type": "rollMode",
+       "on": "savingThrow.dex",
+       "mode": "advantage"
+      },
+      {
+       "type": "rollMode",
+       "on": "savingThrow.con",
+       "mode": "advantage"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "atLeast",
+       "amount": "10"
+      }
+     ]
+    },
+    {
      "type": "action",
      "id": "drink",
      "name": "Drink",
      "activation": "action",
-     "consumesItem": true
+     "consumesItem": true,
+     "effect": "gaseous-form-effect"
     }
    ],
    "tags": [
@@ -37169,6 +37200,36 @@
        "type": "rollMode",
        "on": "savingThrow.dex",
        "mode": "advantage"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.walk",
+       "operation": "add",
+       "amount": "speed(walk)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.fly",
+       "operation": "add",
+       "amount": "speed(fly)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.climb",
+       "operation": "add",
+       "amount": "speed(climb)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.swim",
+       "operation": "add",
+       "amount": "speed(swim)"
+      },
+      {
+       "type": "modifier",
+       "stat": "speed.burrow",
+       "operation": "add",
+       "amount": "speed(burrow)"
       }
      ]
     },
@@ -38842,11 +38903,12 @@
      "activation": "action",
      "attack": {
       "kind": "weapon",
-      "range": "melee"
+      "range": "melee",
+      "bonus": "mod(str) + prof + 3"
      },
      "damage": [
       {
-       "amount": "1d6 +spellMod +3",
+       "amount": "1d6 + mod(str) + 3",
        "type": "bludgeoning"
       }
      ]

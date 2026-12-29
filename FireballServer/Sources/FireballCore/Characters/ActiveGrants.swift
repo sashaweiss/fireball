@@ -534,13 +534,18 @@ struct ActiveGrants {
         }
     }
 
-    /// If the spell isn't prepared, only the effects that are on.
+    /// If the spell isn't prepared, only the effects that are on, or that the
+    /// player has to pick from after casting it.
     private mutating func applyEffects(spell: EntryID, owner: ActiveEntry, isPrepared: Bool) {
         guard let entry = content.entries[spell], !visited.contains(spell.string) else { return }
+        let named = Set(entry.grants.compactMap { leveled -> PartReference? in
+            guard case .action(let action) = leveled.grant else { return nil }
+            return action.effect
+        })
         let effects = entry.grants.filter {
             switch $0.grant {
             case .effect(let effect):
-                isPrepared || character.activeEffects.contains(
+                isPrepared || named.count > 1 || character.activeEffects.contains(
                     PartReference(entry: spell, part: effect.id),
                 )
             case .prose: true
@@ -864,19 +869,28 @@ func scalingValue(
     let scaling = entry.scaling.first { $0.id == reference.part }
     if scaling?.usesCharacterLevel == true { level = character.level }
     if isLowest { level = 1 }
-    let values = scaling?.values ?? [:]
-    guard let start = values.keys.filter({ $0 <= level }).max(), let value = values[start] else {
-        return Amount()
+    return scaling?.value(level: level, characterLevel: character.level) ?? Amount()
+}
+
+// MARK: -
+
+extension Scaling {
+    /// Zero before the first level that has a value.
+    func value(level: Int, characterLevel: Int) -> Amount {
+        guard
+            let start = values.keys.filter({ $0 <= level }).max(),
+            let value = values[start]
+        else { return Amount() }
+        // Scaling values can't refer to others, so the names are all numbers.
+        return value.evaluate(context: FormulaContext(
+            abilityModifiers: [:],
+            proficiencyBonus: proficiencyBonus(level: characterLevel),
+            level: characterLevel,
+            classLevel: level,
+            spellModifier: 0,
+            spellSaveDC: 0,
+            speeds: [:],
+            scaling: { _ in Amount() },
+        ))
     }
-    // Scaling values can't refer to others, so the names are all numbers.
-    return value.evaluate(context: FormulaContext(
-        abilityModifiers: [:],
-        proficiencyBonus: proficiencyBonus(level: character.level),
-        level: character.level,
-        classLevel: level,
-        spellModifier: 0,
-        spellSaveDC: 0,
-        speeds: [:],
-        scaling: { _ in Amount() },
-    ))
 }

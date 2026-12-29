@@ -1,7 +1,7 @@
 // The character sheet.
 import { get, post } from "./api.js";
 import { startItem } from "./content.js";
-import { h, redraw, showDialog, signed, toast } from "./dom.js";
+import { h, redraw, showDialog, signed, toast, uses } from "./dom.js";
 import { openEntry } from "./entry.js";
 import { blockNames, columnOrder, columns, completeLayout, moveBlock, pageColumns } from "./layout.js";
 import { renderMarkdown } from "./markdown.js";
@@ -433,9 +433,10 @@ export async function sheetPage(id) {
     damageButtons(extra.source.name, extra.damage, true));
 
   function attacks() {
+    const others = sheet.actions.filter((x) => x.toHit);
     return section("Attacks", "attacks",
       sheet.attacksPerAction > 1 && h("p", { class: "muted small" }, `${sheet.attacksPerAction} attacks per Attack action`),
-      h("ul", {}, sheet.attacks.map((attack) => {
+      h("ul", { class: "aligned" }, sheet.attacks.map((attack) => {
       const name = attack.isTwoHanded && !attack.properties.includes("Two-Handed")
         ? `${attack.name} (two hands)` : attack.name;
       const details = [attack.range, ...attack.properties].filter(Boolean).join(", ");
@@ -451,7 +452,7 @@ export async function sheetPage(id) {
           damageButtons(name, attack.damage, true)),
         attack.extraDamage.map((extra) => extraDamage(extra)),
         h("div", { class: "muted small" }, details));
-    })));
+    })), others.length > 0 && h("ul", {}, others.map((x) => actionRow(x, "attack"))));
   }
 
   // Each step asks for something, if there's a choice.
@@ -591,9 +592,10 @@ export async function sheetPage(id) {
     const cast = async () => {
       const send = (healing) => change("cast", { spell: spell.id, casting: picked.id, healing });
       const healing = picked.actions.find((action) => action.healing)?.healing.amount;
+      const isAlternatives = new Set(picked.actions.map((action) => action.effect).filter(Boolean)).size > 1;
       const isFree = picked.id === "free" && !picked.actions.some((action) => action.effect);
       if (healing) askForHealing(spell.name, healing, send);
-      else if (isFree || await send()) toast(`Cast ${spell.name}`);
+      else if (isFree || await send()) toast(`Cast ${spell.name}${isAlternatives ? ". Turn on the effect you want under Effects." : ""}`);
     };
     const facts = [
       details.castingTime, details.range,
@@ -642,12 +644,14 @@ export async function sheetPage(id) {
     const activations = [...new Set(sheet.actions.map((action) => action.activation))];
     return activations.length > 0 && section("Actions", "actions", scrolling("Actions", activations.map((activation) => [
       h("h3", {}, activationNames[activation]),
-      h("ul", {}, sheet.actions.filter((action) => action.activation === activation).map(actionRow)),
+      h("ul", {}, sheet.actions.filter((action) => action.activation === activation).map((x) => actionRow(x, "action"))),
     ])));
   }
 
-  function actionRow(action) {
+  // Attacks are in two places, but their rules only show in Actions.
+  function actionRow(action, place) {
     const facts = [
+      action.attackRange && capitalize(action.attackRange),
       action.save && saveText(action.save),
       action.healing && healingText(action.healing),
       ...action.costs.map((cost) => `Costs ${cost.amount}${cost.maximumAmount ? " or more" : ""} ${cost.name}${cost.isMissing ? ", which you don't have" : ""}`),
@@ -669,15 +673,16 @@ export async function sheetPage(id) {
           type: "button", class: "rollable", onclick: () => rollAmount(action.name, action.roll),
         }, action.roll),
         (action.costs.length > 0 || action.slots.length > 0 || action.regainsSlots || action.regains.length > 0 || action.healing || action.effect || action.consumesItem) && h("button", {
-          type: "button", disabled: !action.isAvailable, "data-key": `use-${action.id}`,
+          type: "button", disabled: !action.isAvailable, "data-key": `use-${place}-${action.id}`,
           "aria-label": `Use ${action.name}`, onclick: () => use(action),
         }, "Use")),
       facts.length > 0 && h("div", { class: "muted small" }, facts.join(" · ")),
-      actionWithProse(action.source.id) === action && prose(action.source.id));
+      place === "action" && actionWithProse(action.source.id) === action && prose(action.source.id));
   }
 
   // What's left of something, with buttons to spend and regain it.
   function counter(name, key, used, maximum, set) {
+    if (uses(maximum) !== String(maximum)) return h("span", { class: "count" }, uses(maximum));
     return [
       h("button", {
         type: "button", disabled: used === maximum, "aria-label": `Spend ${name}`,

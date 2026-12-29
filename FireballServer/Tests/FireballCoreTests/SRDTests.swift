@@ -6,6 +6,21 @@ import Testing
 struct SRDTests {
     private let content = Content(srd: ContentStore.srd)
 
+    private static let classes = [
+        "barbarian",
+        "bard",
+        "cleric",
+        "druid",
+        "fighter",
+        "monk",
+        "paladin",
+        "ranger",
+        "rogue",
+        "sorcerer",
+        "warlock",
+        "wizard",
+    ]
+
     /// Answers every choice, starting from an option that differs by `seed`.
     private func fill(_ character: PlayerCharacter, seed: Int) -> PlayerCharacter {
         var character = character
@@ -55,20 +70,7 @@ struct SRDTests {
         Sheet.derive(character: character, content: content)
     }
 
-    @Test(arguments: [
-        "barbarian",
-        "bard",
-        "cleric",
-        "druid",
-        "fighter",
-        "monk",
-        "paladin",
-        "ranger",
-        "rogue",
-        "sorcerer",
-        "warlock",
-        "wizard",
-    ])
+    @Test(arguments: classes)
     func everyLevelWorks(name: String) throws {
         let race = [
             "dragonborn",
@@ -331,5 +333,362 @@ struct SRDTests {
         let breath = try #require(sheet.actions.first { $0.name == "Breath Weapon" })
         #expect(breath.damage[0].amount.string == "2d6" && breath.damage[0].type == .cold)
         #expect(breath.save?.dc == 13 && breath.isAvailable && sheet.resistances == [.cold])
+    }
+
+    @Test
+    func maceOfSmitingAgainstConstructs() throws {
+        var fighter = try character([("fighter", 5)], abilities: [.str: 16, .dex: 18])
+        fighter.inventory = [carried("magic-item/mace-of-smiting")]
+        let action = try #require(sheet(fighter).actions.first { $0.name.contains("Construct") })
+        #expect(action.toHit?.total == 9)
+        #expect(action.damage.map { $0.amount.string } == ["1d6 + 6"])
+    }
+
+    /// Being good at spells doesn't matter for these.
+    @Test
+    func itemAttacksIgnoreSpellcasting() throws {
+        var wizard = try character([("wizard", 5)], abilities: [.str: 12, .int: 18])
+        wizard.inventory = [carried("magic-item/rod-of-lordly-might", isAttuned: true), carried("gear/acid-vial")]
+        let actions = sheet(wizard).actions
+        let rod = try #require(actions.first { $0.name == "Rod of Lordly Might" })
+        #expect(rod.toHit?.total == 7)
+        #expect(rod.damage.map { $0.amount.string } == ["1d6 + 4"])
+        let acid = try #require(actions.first { $0.name == "Acid (vial)" })
+        #expect(acid.damage.map { $0.amount.string } == ["2d6"])
+    }
+
+    // MARK: - Growth
+
+    private func lines(_ growth: [Sheet.Growth]) -> [String] {
+        growth.map { "\($0.level) \($0.name): \($0.from.string) → \($0.to.string)" }
+    }
+
+    /// Every value that a feature has at 20 is where its lines lead, and lower
+    /// levels have the lines up to them.
+    @Test(arguments: classes)
+    func featuresGrow(name: String) throws {
+        let id = EntryID(trusted: "srd:class/\(name)")
+        let full = fill(try character([(name, 20)], race: "dragonborn"), seed: 1)
+        let sheet = sheet(full)
+        let growth = sheet.growth
+        #expect(Set(lines(growth)).count == growth.count)
+        #expect(growth.allSatisfy {
+            $0.to.average > $0.from.average && $0.name.hasPrefix($0.source.name)
+        })
+
+        // What the SRD's classes call how much there is to pick.
+        let forChoices: Set = ["slot-level", "cantrips-known", "spells-known", "count", "picks-known"]
+        let ownFeatures = sheet.features.filter { $0.characterClass == id }
+        for feature in ownFeatures {
+            for scaling in content.entries[feature.id]?.scaling ?? [] {
+                let own = growth.filter {
+                    $0.source.id == feature.id && $0.name.contains(scaling.name)
+                }
+                guard !forChoices.contains(scaling.id.string) else {
+                    #expect(own.isEmpty, "\(feature.name): \(scaling.name)")
+                    continue
+                }
+                let starts = scaling.values.keys.sorted().filter { $0 > feature.level }
+                #expect(own.map { $0.level } == starts, "\(feature.name): \(scaling.name)")
+                #expect(own.allSatisfy { $0.characterClass == id })
+                for (line, next) in zip(own, own.dropFirst()) { #expect(line.to == next.from) }
+                if let last = own.last, let value = starts.last.flatMap({ scaling.values[$0] }) {
+                    #expect(last.to.string == value.string)
+                }
+            }
+        }
+
+        for level in 1..<20 {
+            var lower = full
+            lower.classes[0].level = level
+            let sheet = self.sheet(lower)
+            let ids = Set(sheet.features.map { $0.id } + sheet.spells.map { $0.id })
+            let expected = growth.filter { $0.level <= level && ids.contains($0.source.id) }
+            #expect(Set(lines(sheet.growth)) == Set(lines(expected)), "level \(level)")
+        }
+    }
+
+    @Test
+    func growthLines() throws {
+        let monk = try sheet(character([("monk", 6)])).growth
+        #expect(lines(monk) == ["5 Martial Arts: 1d4 → 1d6", "6 Unarmored Movement: 10 → 15"])
+        let barbarian = try sheet(character([("barbarian", 9)])).growth
+        #expect(lines(barbarian) == [
+            "3 Rages: 2 → 3",
+            "6 Rages: 3 → 4",
+            "9 Rage Damage: 2 → 3",
+        ])
+        let fighter = try sheet(character([("fighter", 11)])).growth
+        #expect(lines(fighter) == ["11 Extra Attack (Attacks): 2 → 3"])
+    }
+
+    /// What only says how much to pick isn't there: the choices show it.
+    @Test
+    func growthLeavesOutChoices() throws {
+        let bard = try sheet(character([("bard", 20)])).growth
+        #expect(Set(bard.map { $0.name }) == ["Bardic Inspiration Die", "Song of Rest Die"])
+        #expect(bard.count == 6)
+        let cleric = try sheet(character([("cleric", 20)])).growth
+        #expect(lines(cleric) == ["6 Channel Divinity: 1 → 2", "18 Channel Divinity: 2 → 3"])
+    }
+
+    private func slotLines(_ classes: [(String, Int)]) throws -> [String] {
+        try sheet(character(classes)).slotGrowth.map { growth in
+            let changes = growth.changes.map { "\($0.slotLevel): \($0.from) → \($0.to)" }
+            return "\(growth.level) \(growth.isPact ? "pact " : "")\(changes.joined(separator: ", "))"
+        }
+    }
+
+    @Test
+    func slotsGrow() throws {
+        #expect(try slotLines([("bard", 4)]) == ["2 1: 2 → 3", "3 1: 3 → 4, 2: 0 → 2", "4 2: 2 → 3"])
+        #expect(try slotLines([("paladin", 5)]) == ["3 1: 2 → 3", "5 1: 3 → 4, 2: 0 → 2"])
+        #expect(try slotLines([("warlock", 12)]) == [
+            "2 pact 1: 1 → 2",
+            "3 pact 1: 2 → 0, 2: 0 → 2",
+            "5 pact 2: 2 → 0, 3: 0 → 2",
+            "7 pact 3: 2 → 0, 4: 0 → 2",
+            "9 pact 4: 2 → 0, 5: 0 → 2",
+            "11 pact 5: 2 → 3",
+        ])
+        #expect(try slotLines([("fighter", 20)]) == [])
+        // Only Pact Magic is separate from the others.
+        #expect(try slotLines([("bard", 3), ("wizard", 3)]) == [])
+        #expect(try slotLines([("bard", 2), ("warlock", 2)]) == ["2 pact 1: 1 → 2", "2 1: 2 → 3"])
+    }
+
+    /// At every level, the changes so far add up to the slots there are.
+    @Test(arguments: classes)
+    func slotGrowthAddsUp(name: String) throws {
+        for level in 1...20 {
+            let sheet = try sheet(character([(name, level)]))
+            var counts: [Int: Int] = [:]
+            for growth in sheet.slotGrowth {
+                for change in growth.changes {
+                    if let count = counts[change.slotLevel] { #expect(count == change.from) }
+                    counts[change.slotLevel] = change.to
+                }
+            }
+            let slots = Dictionary(uniqueKeysWithValues: sheet.spellSlots.map { ($0.level, $0.maximum) })
+            for (slotLevel, count) in counts {
+                #expect(slots[slotLevel, default: 0] == count, "\(name) \(level), slot \(slotLevel)")
+            }
+        }
+    }
+
+    /// Classes go by their own level, and races by the character's.
+    @Test
+    func growthWithSeveralClasses() throws {
+        let both = try sheet(character([("rogue", 5), ("monk", 5)], race: "dragonborn"))
+        let race = both.growth.filter { $0.characterClass == nil }
+        #expect(lines(race) == ["6 Breath Weapon: 2d6 → 3d6"])
+        let monk = both.growth.filter { $0.characterClass?.nameFromID == "Monk" }
+        #expect(lines(monk) == ["5 Martial Arts: 1d4 → 1d6"])
+        let rogue = both.growth.filter { $0.characterClass?.nameFromID == "Rogue" }
+        #expect(lines(rogue) == ["3 Sneak Attack: 1d6 → 2d6", "5 Sneak Attack: 2d6 → 3d6"])
+    }
+
+    /// A cantrip goes by the character's level, which isn't its class's here.
+    @Test
+    func cantripsGrowWithOneClass() throws {
+        let answers = ["feature/wizard-spellcasting#cantrips": ["srd:spell/fire-bolt"]]
+        func growth(_ classes: [(String, Int)]) throws -> [String] {
+            lines(try sheet(character(classes, answers: answers)).growth)
+                .filter { $0.contains("Fire Bolt") }
+        }
+        #expect(try growth([("wizard", 5)]) == ["5 Fire Bolt (Damage): 1d10 → 2d10"])
+        #expect(try growth([("wizard", 5), ("fighter", 1)]) == [])
+    }
+
+    // MARK: - Items
+
+    /// `Charges` alone doesn't say whose they are.
+    @Test
+    func resourceNamesSayWhatTheyAreFor() throws {
+        for entry in content.entries.values {
+            guard entry.details.item != nil else { continue }
+            let names = entry.allGrants.compactMap { grant -> String? in
+                guard case .resource(let resource) = grant else { return nil }
+                return resource.name
+            }
+            guard !names.isEmpty else { continue }
+            var character = try character([("fighter", 20)])
+            var item = PlayerCharacter.InventoryItem(
+                id: UUID(),
+                item: entry.id,
+                base: nil,
+                quantity: 1,
+                isEquipped: true,
+                isAttuned: true,
+            )
+            if case .variant(let variant) = entry.details {
+                item.base = content.entries.values.first { variant.bases.matches($0) }?.id
+            }
+            character.inventory = [item]
+            let sheet = sheet(character)
+            let resources = sheet.resources.filter { $0.sources.contains { $0.id == entry.id } }
+            #expect(resources.count == names.count)
+            for (resource, name) in zip(resources, names) {
+                let isNamed = name.split(separator: " ").first
+                    == entry.name.split(separator: " ").first
+                #expect(resource.name == (isNamed ? name : "\(entry.name): \(name)"))
+            }
+            for cost in sheet.actions.filter({ $0.source.id == entry.id }).flatMap({ $0.costs }) {
+                #expect(cost.name == resources.first { $0.id == cost.resource }?.name)
+            }
+        }
+    }
+
+    @Test(arguments: [
+        ("Shadow Mantle", "Charges", "", "Shadow Mantle: Charges"),
+        ("Shadow Mantle", "Shadow Charges", "", "Shadow Charges"),
+        ("Shadow Mantle", "Points", #", "pool": {"key": "p", "combining": "sum"}"#, "Points"),
+    ])
+    func itemResourceNames(item: String, name: String, pool: String, shown: String) throws {
+        let entries = try StrictJSON.decode([Entry].self, data: Data("""
+        [{"id": "mantle", "name": "\(item)", "text": "", "details": {"kind": "gear"},
+          "grants": [{"type": "resource", "id": "uses", "name": "\(name)", "maximum": "3",
+                      "recovery": []\(pool)}]}]
+        """.utf8))
+        var srd = ContentStore.srd
+        srd.entries += entries
+        var character = try character([("fighter", 1)])
+        // Something else can spend it, even without the item.
+        character.grants = try SheetWorld.grants("""
+        {"type": "action", "id": "spend", "name": "Spend", "activation": "action",
+         "costs": [{"resource": "mantle#uses", "amount": "1"}]}
+        """)
+        let content = Content(srd: srd)
+        func cost(_ sheet: Sheet) -> Sheet.Action.Cost? {
+            sheet.actions.first { $0.name == "Spend" }?.costs.first
+        }
+        let without = cost(Sheet.derive(character: character, content: content))
+        #expect(without?.isMissing == true)
+        // A pool's ID doesn't say what it was called.
+        if pool.isEmpty { #expect(without?.name == shown) }
+
+        character.add(item: "mantle")
+        let sheet = Sheet.derive(character: character, content: content)
+        #expect(sheet.resources.contains { $0.name == shown })
+        #expect(cost(sheet)?.name == shown)
+    }
+
+    @Test(arguments: classes)
+    func featuresKeepTheirResourceNames(name: String) throws {
+        for resource in sheet(fill(try character([(name, 20)]), seed: 1)).resources {
+            let names = resource.sources.compactMap { content.entries[$0.id] }.flatMap { entry in
+                entry.allGrants.compactMap { grant -> String? in
+                    guard case .resource(let resource) = grant else { return nil }
+                    return resource.name
+                }
+            }
+            #expect(names.contains(resource.name))
+        }
+    }
+
+    /// These say that they have the effect of a spell.
+    @Test(arguments: [
+        ("potion-of-speed", "haste", "hastened-effect"),
+        ("potion-of-gaseous-form", "gaseous-form", "gaseous-form-effect"),
+        ("potion-of-growth", "enlarge-reduce", "enlarged-effect"),
+        ("potion-of-diminution", "enlarge-reduce", "reduced-effect"),
+        ("potion-of-heroism", "bless", "bless-effect"),
+    ])
+    func potionsMatchTheirSpells(potion: String, spell: String, effect: String) throws {
+        let item = try #require(content.entries[EntryID(trusted: "srd:magic-item/\(potion)")])
+        let effects = item.grants.compactMap { leveled -> Effect? in
+            guard case .effect(let effect) = leveled.grant else { return nil }
+            return effect
+        }
+        let reference = try PartReference(string: "srd:spell/\(spell)#\(effect)")
+        #expect(effects.map { $0.grants } == [content.effect(reference)?.effect.grants])
+        let isTurnedOn = item.grants.contains { leveled in
+            guard case .action(let action) = leveled.grant else { return false }
+            return action.consumesItem && action.effect?.part == effects.first?.id
+        }
+        #expect(isTurnedOn)
+    }
+
+    @Test
+    func potionOfSpeedDoublesSpeed() throws {
+        var character = try character([("fighter", 5)])
+        character.inventory = [carried("magic-item/potion-of-speed")]
+        #expect(sheet(character).speed.total == 30 && sheet(character).armorClass.total == 10)
+        character.activeEffects = [
+            try PartReference(string: "srd:magic-item/potion-of-speed#hastened-effect"),
+        ]
+        #expect(sheet(character).speed.total == 60 && sheet(character).armorClass.total == 12)
+    }
+
+    // MARK: - Attacks and spells
+
+    /// The page lists actions with `toHit` under Attacks too.
+    @Test
+    func actionsThatAttackSayTheirRange() throws {
+        var character = try character([("wizard", 5)])
+        character.inventory = ["ring-of-the-ram", "feather-token-whip"].map {
+            carried("magic-item/\($0)", isAttuned: true)
+        } + [carried("weapon/dagger")]
+        let sheet = sheet(character)
+        let attacks = sheet.actions.filter { $0.toHit != nil }
+        let ranges = Dictionary(uniqueKeysWithValues: attacks.map { ($0.name, $0.attackRange) })
+        #expect(ranges["Ring of the Ram"] == .ranged)
+        #expect(ranges["Feather Token, Whip"] == .melee)
+        #expect(sheet.actions.allSatisfy { ($0.toHit == nil) == ($0.attackRange == nil) })
+        let ram = try #require(attacks.first { $0.name == "Ring of the Ram" })
+        #expect(ram.toHit?.total == 7 && ram.damage[0].amount.string == "2d10")
+        #expect(ram.costs.map { $0.name } == ["Ring of the Ram: Charges"])
+        #expect(ram.costs[0].maximumAmount == 3)
+    }
+
+    /// An unprepared ritual only lists effects that are on, or alternatives.
+    @Test
+    func ritualsListTheirAlternatives() throws {
+        func grants(_ ids: [String]) -> String {
+            ids.map {
+                """
+                {"type": "effect", "id": "\($0)", "name": "\($0)", "grants": []},
+                {"type": "action", "id": "cast-\($0)", "name": "\($0)", "activation": "action",
+                 "effect": "\($0)"}
+                """
+            }.joined(separator: ", ")
+        }
+        func cast(_ ids: [String]) throws -> [Bool] {
+            var world = try SheetWorld(place: .spellInBook, grants: grants(ids))
+            try world.apply(.cast(.init(
+                spell: SheetWorld.target,
+                casting: "ritual",
+                healing: nil,
+            )))
+            return world.sheet().effects.filter { $0.source.id == SheetWorld.target }
+                .map { $0.isActive }
+        }
+        #expect(try cast(["bear"]) == [true])
+        #expect(try cast(["bear", "cat"]) == [false, false])
+    }
+
+    /// Those with alternatives leave it to the player, who can turn on any.
+    @Test(arguments: [
+        ("enhance-ability", 6, 0),
+        ("enlarge-reduce", 2, 0),
+        ("haste", 1, 1),
+        ("bestow-curse", 0, 0),
+    ])
+    func castingTurnsOnTheOnlyEffect(spell: String, listed: Int, active: Int) throws {
+        let id = EntryID(trusted: "srd:spell/\(spell)")
+        var character = try character([("wizard", 9)])
+        character.grants = try SheetWorld.grants(#"{"type": "entry", "entry": "\#(id.string)"}"#)
+        func effects() -> [Sheet.Effect] { sheet(character).effects.filter { $0.source.id == id } }
+        let cast = CharacterChange.cast(.init(spell: id, casting: "slot-4", healing: nil))
+        try cast.apply(to: &character, content: content)
+        #expect(effects().count == listed && effects().count { $0.isActive } == active)
+        #expect(character.spellSlotsUsed == [4: 1])
+
+        // Casting it again doesn't change what the player turned on.
+        guard let first = effects().first else { return }
+        try CharacterChange.setEffect(.init(effect: first.id, isActive: true))
+            .apply(to: &character, content: content)
+        try cast.apply(to: &character, content: content)
+        #expect(effects().filter { $0.isActive }.map { $0.id } == [first.id])
     }
 }

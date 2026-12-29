@@ -86,6 +86,7 @@ A valid pack can still be wrong, so also:
 - **Scan the text** for leftover markup (`{@`, `{#`, `{=`, `<`), `undefined`, text that's empty where the source has some, sentences that stop midway, doubled paragraphs, and mentions of the source's own interface.
 - **Compare numbers.** For each entry with grants, compare its dice, uses, ranges, and rest types with the ones in its text.
 - **Compare class tables by script** with the sheet's numbers, at every level with every subclass.
+- **Check every class's Ability Score Improvements.** Compare their levels with its table: usually 4, 8, 12, 16, and 19, but some classes have more. Each has to be a choice, as in the SRD's classes, and not only text. `ContentDirectoryTests` checks the usual levels.
 - **Check that spells can be picked.** Every spell needs a class's tag, or a feature that grants it. For a new class, compare what the picker offers at each level with the printed list.
 - **Use everything once through the API**, on a scratch server: every action, potion, item, feat, option, and spell. Validation doesn't catch an action that can't be used, or an effect that does nothing.
 - **Export the pack, and import the export** on a clean server. If someone else will use it, import it into the latest release too.

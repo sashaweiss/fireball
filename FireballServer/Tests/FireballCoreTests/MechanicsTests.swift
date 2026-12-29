@@ -279,7 +279,7 @@ struct MechanicsTests {
         for _ in 0..<3 {
             try apply("cast", #"{"spell": "blast", "casting": "wand#blast"}"#, to: &fighter)
         }
-        #expect(sheet(fighter).resources.first { $0.name == "Charges" }?.used == 6)
+        #expect(sheet(fighter).resources.first { $0.name == "Wand: Charges" }?.used == 6)
         #expect(throws: CharacterChange.Rejection.self) {
             try apply("cast", #"{"spell": "blast", "casting": "wand#blast"}"#, to: &fighter)
         }
