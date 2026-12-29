@@ -31,6 +31,8 @@ struct Formula: StringCodable {
         case spellDC
         /// The character's walking speed.
         case speed
+        /// How many items the character is attuned to.
+        case attunedItems
     }
 
     /// As written, so that saving an entry doesn't reformat it.

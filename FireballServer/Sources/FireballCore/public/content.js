@@ -361,6 +361,7 @@ function formulaHelp() {
     ["spellMod, spellDC", "Their modifier and save DC for this entry's spells"],
     ["speed", "Their walking speed"],
     ["speed(fly)", "Another speed: fly, swim, climb, or burrow"],
+    ["attunedItems", "How many items they're attuned to"],
     ["scale(rage-damage)", "A number that grows with level"],
     ["max(1, mod(cha))", "The highest of several"],
     ["half(level)", "Half, rounded down"],

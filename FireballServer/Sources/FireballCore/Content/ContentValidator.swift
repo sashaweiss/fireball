@@ -88,6 +88,12 @@ struct ContentValidator {
         check(details: entry.details, entry: entry, path: "\(path).details")
 
         if let level = entry.minimumLevel { check(level: level, path: "\(path).minimumLevel") }
+        for (index, id) in entry.replaces.enumerated() {
+            let path = "\(path).replaces[\(index)]"
+            check(reference: id, kind: nil, path: path)
+            if id == entry.id { report(path, "can't be itself") }
+            if entries[id]?.details.kind.isFeature == false { report(path, "must be a feature") }
+        }
 
         var partIDs: Set<PartID> = []
         for (index, scaling) in entry.scaling.enumerated() {
@@ -582,6 +588,8 @@ struct ContentValidator {
                 if !use.allowsSaveDC { report(path, "can't use spellDC") }
             case .variable(.speed), .variable(.spellMod), .abilityModifier, .speed:
                 if use == .scaling { report(path, "can't use abilities or speed") }
+            case .variable(.attunedItems):
+                if use == .scaling { report(path, "can't use attunedItems") }
             case .scaling(let reference):
                 if use == .scaling {
                     report(path, "can't refer to another scaling value")

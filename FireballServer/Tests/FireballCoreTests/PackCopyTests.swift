@@ -64,7 +64,10 @@ struct PackCopyTests {
       {"id": "tides:background", "name": "Sailor", "text": "", "details": {"kind": "background",
        "startingEquipment": [{"options": [{"items": [{"item": "tides:hook", "quantity": 2}]}]}]}},
       {"id": "tides:feat", "name": "Swimmer", "text": "", "details": {"kind": "feat",
-       "prerequisites": {"entries": ["tides:race", "srd:race/elf"]}}}]}
+       "prerequisites": {"entries": ["tides:race", "srd:race/elf"]}}},
+      {"id": "tides:old", "name": "Gills", "text": "", "details": {"kind": "racialTrait"}},
+      {"id": "tides:new", "name": "Lungs", "text": "", "details": {"kind": "racialTrait"},
+       "replaces": ["tides:old", "srd:feature/vanish"]}]}
     """
 
     private func references() throws -> Pack {

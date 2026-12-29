@@ -4,8 +4,8 @@ import { randomRoll } from "./dice.js";
 import { h, redraw, showDialog, signed, toast, uses } from "./dom.js";
 import { openEntry, openText } from "./entry.js";
 import { Form } from "./form.js";
-import { byLevel, bySection, Catalog, describe, pick } from "./picker.js";
-import { abilities, adjustmentsType, assignIDs, issueTexts } from "./schema.js";
+import { byLevel, bySection, Catalog, describe, pick, replaces } from "./picker.js";
+import { abilities, adjustmentsType, assignIDs, capitalize, issueTexts } from "./schema.js";
 import { money } from "./sheet.js";
 
 const ordinals = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
@@ -255,7 +255,7 @@ export async function buildPage(id) {
 
   const featureRow = (feature, groupName) => h("div", { class: "feature-row" },
     h("button", { type: "button", class: "link", onclick: () => openEntry(feature.id) }, feature.name),
-    feature.source !== groupName && feature.source !== character.name && h("span", { class: "muted small" }, feature.source));
+    feature.source !== groupName && feature.source !== character.name && h("span", { class: "muted small" }, feature.source), replacement(feature.id));
 
   const growthRow = ({ source, name, from, to }) => h("div", { class: "feature-row" },
     h("span", {}, h("button", { type: "button", class: "link", onclick: () => openEntry(source.id) }, name), `: ${uses(from)} → ${uses(to)}`));
@@ -309,17 +309,23 @@ export async function buildPage(id) {
       "data-next": `${item.id} ${item.answer[0]}`, onclick: () => answer(() => []),
     }, "Clear");
     const options = byLevel(item.options.map((x) => ({ ...x, spellLevel: entries.get(x.value)?.spellLevel })));
-    return element(h("div", { class: item.options.some((x) => x.alsoFrom) ? "checks noted" : "checks" }, options.map(({ value, name, alsoFrom, text }) => {
+    return element(h("div", { class: item.options.some((x) => x.alsoFrom || entries.get(x.value)?.replaces.length) ? "checks noted" : "checks" }, options.map(({ value, name, alsoFrom, text }) => {
       const isPicked = item.answer.includes(value);
       return h("span", {}, h("label", {}, h("input", {
         type: item.count === 1 ? "radio" : "checkbox", name: item.id, checked: isPicked, "data-key": `${item.id} ${value}`,
         disabled: !isPicked && item.count > 1 && item.answer.length >= item.count,
         onchange: () => answer((picked) => (item.count === 1 ? [value] : isPicked ? picked.filter((x) => x !== value) : [...picked, value])),
-      }), name), text ? textInfo(name, text) : info(value), also(alsoFrom, isPicked));
+      }), name), text ? textInfo(name, text) : info(value), also(alsoFrom, isPicked), replacement(value));
     }), clear));
   }
 
   const textInfo = (name, text) => h("button", { type: "button", class: "plain info", "aria-label": `About ${name}`, onclick: () => openText(name, text) }, "ⓘ");
+
+  // Says what a feature takes the place of.
+  const replacement = (value) => {
+    const entry = entries.get(value);
+    return entry?.replaces.length > 0 && h("span", { class: "also muted small" }, capitalize(replaces(entry)));
+  };
 
   // Says that the character already has an option.
   const also = (source, isPicked) => source && h("span", { class: isPicked ? "also small picked" : "also muted small" },
@@ -354,7 +360,7 @@ export async function buildPage(id) {
     return h("div", { class: "row" },
       item.answer.map((value) => {
         const { name, alsoFrom, text } = item.options.find((x) => x.value === value);
-        return h("span", { class: "chip" }, name, also(alsoFrom, true), text ? textInfo(name, text) : info(value),
+        return h("span", { class: "chip" }, name, also(alsoFrom, true), replacement(value), text ? textInfo(name, text) : info(value),
           h("button", { type: "button", class: "plain", "aria-label": `Remove ${name}`, "data-key": `remove ${item.id} ${value}`, "data-next": `add ${item.id}`,
             onclick: () => answer((picked) => picked.filter((x) => x !== value)) }, "✕"));
       }),

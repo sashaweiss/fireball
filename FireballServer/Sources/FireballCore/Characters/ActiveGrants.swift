@@ -55,6 +55,8 @@ struct Preliminaries: Equatable {
     var spellTags: [EntryID: [String]] = [:]
     /// Nil until they're known.
     var proficiencies: Set<Proficiency>?
+    /// Features that others replace.
+    var replaced: Set<EntryID> = []
 }
 
 /// Follows grants from the character's race, background, classes, and items
@@ -200,6 +202,22 @@ struct ActiveGrants {
         }
     }
 
+    /// Features that the character's others replace. Something that's replaced
+    /// doesn't replace anything itself.
+    var replaced: Set<EntryID> {
+        var replaced: Set<EntryID> = []
+        for entry in entries.map({ $0.entry }) where !entry.replaces.isEmpty {
+            guard !replaced.contains(entry.id) else { continue }
+            let targets = Set(entry.replaces)
+            replaced.formUnion(targets)
+            for copy in content.entries.values where !targets.isDisjoint(with: copy.copiedFrom) {
+                // It can be a copy of what it replaces.
+                if targets.isDisjoint(with: copy.replaces) { replaced.insert(copy.id) }
+            }
+        }
+        return replaced
+    }
+
     /// Effects can outlast what gave them, such as a potion, and the player
     /// needs to see them to turn them off.
     private mutating func applyLeftoverEffects() {
@@ -207,7 +225,11 @@ struct ActiveGrants {
         // entries that have toggles.
         let leftovers = character.activeEffects.filter { !hasEffect($0) }
             .compactMap { id -> (id: PartReference, entry: Entry, found: Entry.FoundEffect?)? in
-                guard let entryID = id.entry, let entry = entry(entryID) else { return nil }
+                guard
+                    let entryID = id.entry,
+                    !preliminaries.replaced.contains(entryID),
+                    let entry = entry(entryID)
+                else { return nil }
                 return (id, entry, entry.effect(id.part))
             }.sorted { ($0.found?.enclosing.count ?? .max) < ($1.found?.enclosing.count ?? .max) }
         for (id, entry, found) in leftovers where !hasEffect(id) {
@@ -372,6 +394,7 @@ struct ActiveGrants {
         gainedAt: Int = 1,
         isFromFeat: Bool = false,
     ) {
+        guard !preliminaries.replaced.contains(id) else { return }
         guard let entry = content.entries[id] else {
             addMissing(id: id)
             return
@@ -829,6 +852,7 @@ struct ActiveGrants {
             spellModifier: 0,
             spellSaveDC: 0,
             speeds: [:],
+            attunedItems: character.attunedItems,
             scaling: { [self] reference in
                 scalingValue(
                     reference: resolve(reference),
@@ -890,6 +914,7 @@ extension Scaling {
             spellModifier: 0,
             spellSaveDC: 0,
             speeds: [:],
+            attunedItems: 0,
             scaling: { _ in Amount() },
         ))
     }

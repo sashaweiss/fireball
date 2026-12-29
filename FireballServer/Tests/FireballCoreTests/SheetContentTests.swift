@@ -118,6 +118,7 @@ struct SheetContentTests {
                 var character = base
                 outfit.put(on: &character, entries: Self.entries)
                 character.grants += try dependent.spells(Self.entries) + Self.usefulGrants()
+                character.add(item: "srd:magic-item/ring-of-warmth", isAttuned: true)
                 let sheet = Sheet.derive(character: character, content: content)
                 let other = Sheet.derive(character: character, content: without)
                 if try sheet.text != other.text { return true }

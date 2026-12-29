@@ -147,6 +147,7 @@ struct RobustnessTests {
             ("1", "scale(s)"),
             ("1", "max(1d6, 2)"),
             ("1", "spellMod"),
+            ("1", "attunedItems"),
         ] {
             let entry = try entry("a", rest: speedModifier(amount, rest: scaling(value)))
             #expect(!issues(entry).isEmpty, "\(amount), \(value)")

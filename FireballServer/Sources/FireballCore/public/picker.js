@@ -265,7 +265,10 @@ const spellLevel = (level) => (level ? `Level ${level} spell` : "Cantrip");
 
 // What tells an entry from others with the same name.
 export const describe = (entry) => [
-  entry.spellLevel === undefined ? kindName(entry.kind) : spellLevel(entry.spellLevel), entry.minimumLevel && `level ${entry.minimumLevel}+`, ...new Set(entry.sources.map((x) => x.name)), !entry.id.startsWith("srd:") && entry.pack,
+  entry.spellLevel === undefined ? kindName(entry.kind) : spellLevel(entry.spellLevel), entry.minimumLevel && `level ${entry.minimumLevel}+`, ...new Set(entry.sources.map((x) => x.name)), !entry.id.startsWith("srd:") && entry.pack, replaces(entry),
 ].filter(Boolean).join(", ");
+
+// Several can have the same name, such as each domain's Divine Strike.
+export const replaces = (entry) => entry.replaces.length > 0 && `replaces ${[...new Set(entry.replaces.map((x) => x.name))].join(" and ")}`;
 
 export const kindName = (kind) => kindNames.get(kind) ?? capitalize(kind);

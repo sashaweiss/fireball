@@ -45,6 +45,8 @@ struct Entry: Codable, Equatable, Sendable {
     var grants: [LeveledGrant]
     /// The lowest level at which a choice offers this, as for `LeveledGrant`.
     var minimumLevel: Int?
+    /// Features that a character with this one doesn't get, and copies of them.
+    var replaces: [EntryID]
     /// What this is a copy of, then what that was a copy of, and so on. For a
     /// character who has this and not those, it stands in for them: a copy of
     /// Ki is what features that spend Ki use.
@@ -59,6 +61,7 @@ struct Entry: Codable, Equatable, Sendable {
         tags = []
         scaling = []
         self.grants = grants
+        replaces = []
         copiedFrom = []
     }
 
@@ -72,6 +75,7 @@ struct Entry: Codable, Equatable, Sendable {
         scaling = try container.decodeList(.scaling)
         grants = try container.decodeList(.grants)
         minimumLevel = try container.decodeIfPresent(Int.self, forKey: .minimumLevel)
+        replaces = try container.decodeList(.replaces)
         copiedFrom = try container.decodeList(.copiedFrom)
     }
 

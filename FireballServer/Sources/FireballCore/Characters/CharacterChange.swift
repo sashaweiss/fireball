@@ -522,7 +522,7 @@ enum CharacterChange: Sendable {
             }
         }
         let isSomeoneElses = target == nil && base != nil
-        let attuned = character.inventory.count { $0.isAttuned }
+        let attuned = character.attunedItems
         character.inventory.append(PlayerCharacter.InventoryItem(
             id: UUID(),
             item: change.item,

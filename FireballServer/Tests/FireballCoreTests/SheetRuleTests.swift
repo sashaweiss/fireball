@@ -202,6 +202,180 @@ struct SheetRuleTests {
         #expect(try warnings("base", "trick").isEmpty)
     }
 
+    // MARK: - Replacements
+
+    private func feature(
+        _ id: String,
+        replaces: String = "",
+        copiedFrom: String = "",
+        grants: String = "",
+    ) -> String {
+        """
+        {"id": "\(id)", "name": "\(id)", "text": "", "details": {"kind": "classFeature"},
+         "tags": ["optional-ranger"], "replaces": [\(replaces)], "copiedFrom": [\(copiedFrom)],
+         "grants": [\(grants)]}
+        """
+    }
+
+    /// Only what's added to the character, by ID.
+    private func features(_ ids: [String], content: Content) throws -> Set<String> {
+        var fighter = try exampleFighter()
+        fighter.grants = try ids.map { try grant(#"{"type": "entry", "entry": "\#($0)"}"#) }
+        let found = Sheet.derive(character: fighter, content: content).features
+        return Set(found.map { $0.id.string }.filter { !$0.contains(":") })
+    }
+
+    @Test
+    func replacedFeatureComesOffAndBack() throws {
+        let content = try content(
+            feature("old", grants: """
+            {"type": "resource", "id": "uses", "name": "Old uses", "maximum": "2", "recovery": []},
+            {"type": "action", "id": "act", "name": "Old act", "activation": "action"},
+            {"type": "effect", "id": "glow", "name": "Old glow", "grants": [
+              {"type": "modifier", "stat": "initiative", "operation": "add", "amount": "50"}]},
+            {"type": "resistance", "damageType": "cold", "isSituational": true},
+            {"type": "modifier", "stat": "armorClass", "operation": "add", "amount": "30"},
+            {"type": "entry", "entry": "inner"},
+            {"type": "choice", "id": "skill", "name": "Old skill", "count": "1",
+             "from": {"type": "proficiencies", "proficiencies": ["skill.arcana", "skill.nature"]}}
+            """),
+            feature("inner"),
+            feature("new", replaces: #""old""#),
+        )
+        var fighter = try exampleFighter()
+        fighter.grants = [try grant(#"{"type": "entry", "entry": "old"}"#)]
+        fighter.answers[try ChoiceKey(string: "old#skill")] = ["skill.arcana"]
+        fighter.activeEffects = [
+            PartReference(entry: EntryID(trusted: "old"), part: PartID(trusted: "glow")),
+            PartReference(entry: EntryID(trusted: "old"), part: .situational),
+        ]
+        func json(_ character: PlayerCharacter) throws -> String {
+            let sheet = Sheet.derive(character: character, content: content)
+            return String(decoding: try StrictJSON.write(sheet), as: UTF8.self)
+        }
+        func hasArcana(_ character: PlayerCharacter) -> Bool {
+            Sheet.derive(character: character, content: content).choices
+                .contains { $0.answer == ["skill.arcana"] }
+        }
+        let before = Sheet.derive(character: fighter, content: content)
+        #expect(hasArcana(fighter))
+        #expect(before.resistances.contains(.cold))
+
+        var replaced = fighter
+        replaced.grants.append(try grant(#"{"type": "entry", "entry": "new"}"#))
+        let after = Sheet.derive(character: replaced, content: content)
+        #expect(after.features.contains { $0.id.string == "new" })
+        #expect(!after.features.contains { ["old", "inner"].contains($0.id.string) })
+        let text = try json(replaced)
+        for name in ["Old uses", "Old act", "Old glow", "Old skill"] {
+            #expect(!text.contains(name), "\(name)")
+        }
+        #expect(!after.resistances.contains(.cold))
+        #expect(after.armorClass.total == before.armorClass.total - 30)
+        #expect(after.initiative.total == before.initiative.total - 50)
+        #expect(after.warnings == [])
+
+        replaced.grants.removeLast()
+        #expect(try json(replaced) == json(fighter))
+    }
+
+    @Test
+    func replacesCopiesButNotItself() throws {
+        let content = try content(
+            feature("old"),
+            feature("copy", copiedFrom: #""old""#),
+            // Made by copying what it replaces.
+            feature("new", replaces: #""old""#, copiedFrom: #""old""#),
+        )
+        #expect(try features(["old", "copy"], content: content) == ["old", "copy"])
+        #expect(try features(["old", "copy", "new"], content: content) == ["new"])
+        #expect(try features(["new"], content: content) == ["new"])
+    }
+
+    @Test
+    func replacementsSettle() throws {
+        let content = try content(
+            feature("a", replaces: #""b""#),
+            feature("b", replaces: #""c""#),
+            feature("c"),
+            feature("left", replaces: #""right""#),
+            feature("right", replaces: #""left""#),
+            feature("giver", grants: #"{"type": "entry", "entry": "given"}"#),
+            feature("given", replaces: #""giver""#),
+        )
+        for ids in [["a", "b", "c"], ["c", "b", "a"]] {
+            #expect(try features(ids, content: content) == ["a", "c"])
+        }
+        // The first one wins.
+        #expect(try features(["left", "right"], content: content) == ["left"])
+        #expect(try features(["right", "left"], content: content) == ["right"])
+        // Taking away what gives it would take it away too.
+        #expect(try features(["giver"], content: content) == ["giver", "given"])
+    }
+
+    /// As an optional feature, by picking it.
+    @Test
+    func pickedFeatureReplacesClassFeature() throws {
+        let content = try content(
+            feature("explorer", replaces: #""srd:feature/natural-explorer""#),
+        )
+        var ranger = try exampleFighter()
+        ranger.grants = []
+        ranger.answers = [:]
+        ranger.classes = [.init(id: EntryID(trusted: "srd:class/ranger"), level: 10)]
+        func explorers() -> [String] {
+            let sheet = Sheet.derive(character: ranger, content: content)
+            let sources = sheet.features.map { $0.id.string } + sheet.choices.map { $0.source.id.string }
+            return Set(sources).filter { $0.hasSuffix("explorer") }.sorted()
+        }
+        #expect(explorers() == ["srd:feature/natural-explorer"])
+        let key = try ChoiceKey(string: "srd:class/ranger#optional-features")
+        ranger.answers[key] = ["explorer"]
+        #expect(explorers() == ["explorer"])
+        let summary = ContentSummary(content: content, rejected: [])
+        #expect(summary.entries.first { $0.id.string == "explorer" }?.replaces.map { $0.name }
+            == ["Natural Explorer"])
+    }
+
+    @Test
+    func rejectsReplacingOtherThings() throws {
+        func problems(_ replaces: String) throws -> [String] {
+            let json = #"{"schemaVersion": 2, "id": "t", "name": "T", "entries": [\#(feature("a", replaces: replaces))]}"#
+            let pack = try StrictJSON.read(Pack.self, data: Data(json.utf8))
+            return ContentValidator.issues(
+                pack: pack,
+                otherEntries: Dictionary(
+                    uniqueKeysWithValues: ContentStore.srd.entries.map { ($0.id, $0) },
+                ),
+            ).map { $0.message }
+        }
+        #expect(try problems(#""srd:feature/vanish""#) == [])
+        #expect(try problems(#""srd:race/elf""#) == ["must be a feature"])
+        #expect(try problems(#""a""#) == ["can't be itself"])
+        #expect(try problems(#""srd:feature/nope""#) == ["no entry 'srd:feature/nope'"])
+    }
+
+    @Test
+    func countsAttunedItems() throws {
+        let content = try content(feature("soul", grants: """
+        {"type": "modifier", "stat": "savingThrow.all", "operation": "add", "amount": "attunedItems"}
+        """))
+        var fighter = try exampleFighter()
+        fighter.inventory = []
+        func saves() -> [Int] {
+            Sheet.derive(character: fighter, content: content).abilities.map { $0.save.total }
+        }
+        let before = saves()
+        fighter.grants.append(try grant(#"{"type": "entry", "entry": "soul"}"#))
+        #expect(saves() == before)
+        fighter.inventory = [
+            item("srd:weapon/dagger", isAttuned: true),
+            item("srd:weapon/club", isAttuned: true),
+            item("srd:weapon/mace"),
+        ]
+        #expect(saves() == before.map { $0 + 2 })
+    }
+
     @Test
     func turnsSituationalNumbersIntoAnEffect() throws {
         let content = try content()

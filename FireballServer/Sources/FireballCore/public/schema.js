@@ -571,6 +571,9 @@ export function entryType(kind) {
     field("tags", "Tags", tags, { initial: kind === "feat" ? ["general-feat"] : [] }),
     field("grants", isByLevel ? "Features by level" : "Benefits", isByLevel ? progression : list(() => grant, "benefit")),
     optional("minimumLevel", "Minimum level", integer, { when: () => [...featureKinds, "feat"].includes(kind) }),
+    field("replaces", "Replaces", entries(...featureKinds), {
+      when: () => [...featureKinds, "feat"].includes(kind), hint: "Characters with this don't get these",
+    }),
     field("scaling", "Other numbers that grow with level", list(() => object(
       id, name, field("values", "By level", { is: "levels" }),
       field("usesCharacterLevel", "By the character's level", flag, { when: (context) => usesClassLevels(context) }),

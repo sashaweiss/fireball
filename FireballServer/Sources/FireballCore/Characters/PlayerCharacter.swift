@@ -98,6 +98,7 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     }
 
     var level: Int { classes.reduce(0) { $0 + $1.level } }
+    var attunedItems: Int { inventory.count { $0.isAttuned } }
 
     /// The same character with a new ID, to have next to the original.
     func copy() -> PlayerCharacter {

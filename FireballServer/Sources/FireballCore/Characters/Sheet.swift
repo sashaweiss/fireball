@@ -473,18 +473,26 @@ struct Sheet: Encodable, Sendable {
     let notices: [String]
 
     static func derive(character: PlayerCharacter, content: Content) -> Sheet {
-        let first = Preliminaries(
+        var first = Preliminaries(
             abilityModifiers: character.baseAbilities.mapValues { abilityModifier(score: $0) },
         )
         var builder = SheetBuilder(character: character, content: content, preliminaries: first)
+        // Features that others replace can lead to more of either.
+        for _ in 0..<4 where builder.preliminaries.replaced != first.replaced {
+            first.replaced = builder.preliminaries.replaced
+            builder = SheetBuilder(character: character, content: content, preliminaries: first)
+        }
+        if builder.preliminaries.replaced != first.replaced {
+            // One replaces what gives it, so there's no answer.
+            first.replaced = []
+            builder = SheetBuilder(character: character, content: content, preliminaries: first)
+        }
         // Increases can change how many picks there are, such as how many
         // spells to prepare, but not the other way around.
-        if builder.preliminaries != first {
-            builder = SheetBuilder(
-                character: character,
-                content: content,
-                preliminaries: builder.preliminaries,
-            )
+        var second = builder.preliminaries
+        second.replaced = first.replaced
+        if second != first {
+            builder = SheetBuilder(character: character, content: content, preliminaries: second)
         }
         return builder.build()
     }

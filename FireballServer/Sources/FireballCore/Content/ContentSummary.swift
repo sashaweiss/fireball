@@ -18,6 +18,8 @@ struct EntrySummary: Encodable {
     let sources: [Sheet.Reference]
     let spellLevel: Int?
     let minimumLevel: Int?
+    /// Features that this one replaces, if they're here.
+    let replaces: [Sheet.Reference]
     /// For a class, the levels at which most of its subclasses give features.
     let subclassLevels: [Int]?
     /// For a subclass, its class.
@@ -66,6 +68,9 @@ struct ContentSummary: Encodable {
                         .sorted { ($0.name, $0.id.string) < ($1.name, $1.id.string) } : [],
                     spellLevel: entry.details.spell?.level,
                     minimumLevel: entry.minimumLevel,
+                    replaces: entry.replaces.compactMap { id in
+                        content.entries[id].map { Sheet.Reference(id: id, name: $0.name) }
+                    },
                     subclassLevels: subclassLevels[entry.id],
                     subclassOf: entry.details.subclassOf,
                     itemKind: entry.details.itemKind,

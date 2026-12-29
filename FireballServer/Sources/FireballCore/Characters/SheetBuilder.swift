@@ -113,6 +113,7 @@ struct SheetBuilder {
             abilityModifiers: modifiers,
             spellTags: active.spellTags,
             proficiencies: proficiencies,
+            replaced: active.replaced,
         )
     }
 
@@ -254,6 +255,7 @@ struct SheetBuilder {
             spellModifier: spellModifier,
             spellSaveDC: 0,
             speeds: speeds,
+            attunedItems: character.attunedItems,
             scaling: { [character, content, active] reference in
                 let reference = active.resolve(reference)
                 return scalingValue(
@@ -1724,7 +1726,7 @@ struct SheetBuilder {
     }
 
     private mutating func inventory() -> [Sheet.Item] {
-        if character.inventory.count(where: { $0.isAttuned }) > maximumAttunements {
+        if character.attunedItems > maximumAttunements {
             warnings.append("You can only attune to \(maximumAttunements) items")
         }
         checkInfusions()
