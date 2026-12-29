@@ -323,7 +323,6 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
     h("form", { onsubmit: submit, novalidate: true },
       form.element, !isNew && kind === "class" && subclasses(), problems,
       h("div", { class: "row save-bar" }, save,
-        h("button", { type: "button", onclick: formulaHelp }, "Formula help"),
         h("span", { class: "grow" }),
         !isNew && h("button", { type: "button", class: "danger", onclick: deleteEntry }, "Delete"))));
 }
@@ -349,22 +348,4 @@ async function packPicker(current) {
     });
   } }, homebrew.length ? homebrew.map((x) => add(x.id, x.name)) : add("", "Homebrew"), make);
   return select;
-}
-
-function formulaHelp() {
-  const rows = [
-    ["2d6 + 3", "Dice and numbers"],
-    ["prof", "Proficiency Bonus"],
-    ["mod(str)", "An ability modifier"],
-    ["level", "The character's level"],
-    ["classLevel", "Their level in the class this comes from"],
-    ["spellMod, spellDC", "Their modifier and save DC for this entry's spells"],
-    ["speed", "Their walking speed"],
-    ["speed(fly)", "Another speed: fly, swim, climb, or burrow"],
-    ["attunedItems", "How many items they're attuned to"],
-    ["scale(rage-damage)", "A number that grows with level"],
-    ["max(1, mod(cha))", "The highest of several"],
-    ["half(level)", "Half, rounded down"],
-  ];
-  showDialog("Formulas", () => h("table", {}, rows.map(([formula, meaning]) => h("tr", {}, h("td", {}, h("code", {}, formula)), h("td", {}, meaning)))));
 }

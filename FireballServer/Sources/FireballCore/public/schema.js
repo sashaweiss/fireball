@@ -90,7 +90,10 @@ export const itemKinds = ["weapon", "armor", "gear", "variant"];
 
 const text = { is: "text" };
 const markdown = { is: "markdown" };
+// Which formulas can have dice is up to `FormulaUse` in ContentValidator.swift.
 const formula = { is: "formula" };
+const dice = { is: "formula", allowsDice: true };
+const saveDC = { is: "formula", allowsSaveDC: true };
 const integer = { is: "integer" };
 const decimal = { is: "decimal" };
 const money = { is: "money" };
@@ -117,7 +120,6 @@ const optional = (key, label, type, rest = {}) => field(key, label, type, { ...r
 
 const id = field("id", "ID", partID);
 const name = field("name", "Name", text);
-const formulaHint = "Such as 2, 1d6, or prof + mod(str)";
 
 // Casting a spell uses a slot already.
 const isNotSpell = ({ kind }) => kind !== "spell";
@@ -142,10 +144,10 @@ const canSpendMore = (entry, value) => {
 const costs = list(() => object(
   field("resource", "Uses", part("resources")),
   field("amount", "Amount", formula, { initial: "1" }),
-  optional("maximumAmount", "Up to", formula),
+  optional("maximumAmount", "Up to", formula, { hint: "Leave empty to always use the amount" }),
 ), "cost");
 
-const perExtra = optional("perExtra", ({ kind }) => (kind === "spell" ? "For each higher slot level" : "For each extra use or slot level"), formula, {
+const perExtra = (type) => optional("perExtra", ({ kind }) => (kind === "spell" ? "For each higher slot level" : "For each extra use or slot level"), type, {
   isLive: true,
   when: ({ kind, entry: root }, value) => kind === "spell" || canSpendMore(root, value),
 });
@@ -162,28 +164,28 @@ const action = [
     }),
     field("range", "Range", select(ranges), { initial: "melee", isUnused: (value) => value.kind === "unarmed" }),
     optional("ability", "Can also use", select(abilities), { when: (_, value) => value.kind === "weapon" }),
-    optional("bonus", "Fixed bonus", formula),
-    optional("count", "How many attacks", formula),
+    optional("bonus", "Fixed bonus", formula, { hint: "Leave empty for the character's own" }),
+    optional("count", "How many attacks", formula, { hint: "Leave empty for one" }),
   )),
   optional("save", "Saving throw", object(
     field("ability", "Ability", select(abilities), { initial: "dex" }),
-    field("dc", "DC", formula, { hint: "Such as 15, spellDC, or 8 + prof + mod(str)" }),
+    field("dc", "DC", saveDC, { hint: "Such as 15, spellDC, or 8 + prof + mod(str)" }),
     field("isHalfOnSuccess", "Half damage on a success", flag),
   )),
   field("damage", "Damage", list(() => object(
-    field("amount", "Amount", formula),
+    field("amount", "Amount", dice),
     optional("type", "Type", select(damageTypes)),
-    perExtra,
+    perExtra(dice),
   ), "damage")),
   optional("healing", "Healing", object(
-    field("amount", "Amount", formula),
-    perExtra,
+    field("amount", "Amount", dice),
+    perExtra(dice),
     field("isTemporary", "Temporary hit points instead", flag),
   )),
-  optional("roll", "Other dice", formula, { hint: "Such as a Bardic Inspiration die" }),
+  optional("roll", "Other dice", dice, { hint: "Such as a Bardic Inspiration die" }),
   optional("effect", "Turns on", part("effects"), {}),
   field("regains", "Regains uses", list(() => object(
-    field("resource", "Of", part("resources")), field("amount", "Amount", formula, { initial: "1" }), perExtra,
+    field("resource", "Of", part("resources")), field("amount", "Amount", formula, { initial: "1" }), perExtra(formula),
   ), "resource"), { when: isNotSpell }),
   optional("regainsSlots", "Regains spell slots", object(
     field("maximumLevel", "Highest level", formula, { initial: "5" }),
@@ -203,8 +205,8 @@ const choiceSource = union("type", {
     fields: [
       field("kind", "Kind", select(kinds), { initial: "feat", rerenders: true }),
       field("tags", "Tagged with any of", tags, { hint: "Leave empty for all of them" }),
-      optional("minimumSpellLevel", "Lowest spell level", formula, { when: (_, value) => isSpellFilter(value) }),
-      optional("maximumSpellLevel", "Highest spell level", formula, { when: (_, value) => isSpellFilter(value) }),
+      optional("minimumSpellLevel", "Lowest spell level", formula, { when: (_, value) => isSpellFilter(value), hint: "Leave empty for any" }),
+      optional("maximumSpellLevel", "Highest spell level", formula, { when: (_, value) => isSpellFilter(value), hint: "Leave empty for any" }),
       optional("castingCosts", "Can be cast without a spell slot", costs, { when: (_, value) => isSpellFilter(value) }),
       optional("castingLevel", "Cast at level", formula, { when: (_, value) => isSpellFilter(value) && value.castingCosts, hint: "Leave empty for the spell's own" }),
       field("schools", "Schools", checks(schools), { when: (_, value) => isSpellFilter(value), hint: "Leave empty for all" }),
@@ -260,7 +262,7 @@ export const grant = union("type", {
       field("operation", "Change", select(named({ add: "Add or subtract", atLeast: "Raise to at least", set: "Set to" })), {
         initial: "add",
       }),
-      field("amount", "Amount", formula, { hint: formulaHint }),
+      field("amount", "Amount", formula),
       optional("maximum", "Up to", integer, {}),
       field("spellClasses", "Only for spells from", entries("class"), {
         when: (_, value) => ["spellAttack", "spellSaveDC"].includes(value.stat), hint: "Leave empty for all spells",
@@ -297,7 +299,7 @@ export const grant = union("type", {
   rollBonus: {
     label: "Extra dice on a d20 roll",
     fields: [
-      field("on", "On", roll), field("amount", "Amount", formula, { hint: "Such as 1d4" }),
+      field("on", "On", roll), field("amount", "Amount", dice, { hint: "Such as 1d4" }),
     ],
   },
   rollMinimum: {
@@ -311,7 +313,7 @@ export const grant = union("type", {
     label: "Better spells, such as extra damage",
     fields: [
       field("spells", "Only these spells", entries("spell"), { hint: "Leave empty for any" }),
-      optional("damage", "Extra damage", formula, { hint: "Such as mod(cha). Without this or a new range, the spells only link here" }),
+      optional("damage", "Extra damage", dice, { hint: "Such as mod(cha). Without this or a new range, the spells only link here" }),
       optional("range", "New range", text, { hint: "Such as 300 feet" }),
       field("isCantripOnly", "Only cantrips", flag),
       field("isClassOnly", "Only spells from the class that gives this", flag),
@@ -322,7 +324,7 @@ export const grant = union("type", {
   hitDamage: {
     label: "Extra damage on a hit",
     fields: [
-      field("amount", "Amount", formula, { hint: formulaHint }),
+      field("amount", "Amount", dice),
       optional("damageType", "Type", select(damageTypes), { hint: "Leave empty for the weapon's own" }),
       field("attacks", "Attacks", checks(named({ melee: "Melee weapons", ranged: "Ranged weapons", unarmed: "Unarmed Strikes" })), { initial: ["melee", "ranged"] }),
       optional("ability", "Only attacks with", select(abilities), { empty: "Any ability score" }),
@@ -331,7 +333,7 @@ export const grant = union("type", {
   unarmedStrike: {
     label: "Better Unarmed Strikes",
     fields: [
-      field("damage", "Damage", formula, { hint: "Before the ability modifier" }),
+      field("damage", "Damage", dice, { hint: "Before the ability modifier" }),
       field("abilities", "Can also use", checks(abilities)),
     ],
   },
@@ -346,19 +348,19 @@ export const grant = union("type", {
         optional("name", "Name", text, { hint: "Such as Shortsword, for that and magic ones" }),
       ), "kind of weapon"), { hint: "Leave empty for all weapons" }),
       field("abilities", "Can also use", checks(abilities)),
-      optional("damage", "Can roll this for damage", formula),
+      optional("damage", "Can roll this for damage", dice, { hint: "Leave empty for the weapon's own" }),
     ],
   },
   resource: {
     label: "Limited uses, such as charges or points",
     fields: [
       id, name,
-      field("maximum", "Maximum", formula, { hint: formulaHint, initial: "1" }),
+      field("maximum", "Maximum", formula, { initial: "1" }),
       field("recovery", "Regained", list(() => object(
         field("on", "On", select(named({
           shortRest: "A short rest", longRest: "A long rest", dawn: "Dawn", initiative: "Rolling initiative",
         })), { initial: "longRest" }),
-        optional("amount", "Amount", formula, { hint: "Leave empty for all" }),
+        optional("amount", "Amount", dice, { hint: "Leave empty for all" }),
         optional("level", "From level", integer, { when: ({ kind }) => levelKinds.includes(kind) }),
       ), "way to regain them")),
       optional("pool", "Shared with other features", object(
@@ -384,9 +386,9 @@ export const grant = union("type", {
       field("spell", "Spell", entry("spell")),
       field("costs", "Costs", costs), spellSlot(),
       optional("ability", "Ability", select(abilities), {}),
-      optional("castingLevel", "Cast at level", formula, { when: (_, value) => !value.spellSlot }),
-      optional("dc", "Save DC", formula),
-      optional("attackBonus", "Attack bonus", formula),
+      optional("castingLevel", "Cast at level", formula, { when: (_, value) => !value.spellSlot, hint: "Leave empty for the spell's own" }),
+      optional("dc", "Save DC", formula, { hint: "Leave empty for the character's own" }),
+      optional("attackBonus", "Attack bonus", formula, { hint: "Leave empty for the character's own" }),
     ],
   },
   infusion: {
@@ -499,10 +501,10 @@ const details = {
     field("category", "Category", select(weaponCategories), { initial: "simple" }),
     field("range", "Range", select(ranges), { initial: "melee" }),
     field("damage", "Damage", { ...object(
-      field("amount", "Damage", formula, { hint: "Such as 1d8" }),
+      field("amount", "Damage", dice, { hint: "Such as 1d8" }),
       field("type", "Damage type", select(damageTypes), { initial: "slashing" }),
     ), isPlain: true }),
-    optional("versatileDamage", "Two-handed damage", formula, { hint: "If it's Versatile" }),
+    optional("versatileDamage", "Two-handed damage", dice, { hint: "If it's Versatile" }),
     field("properties", "Properties", checks(weaponProperties)),
     optional("distance", "Has a range in feet", object(
       field("normal", "Normal range", integer), field("long", "Long range", integer),
@@ -592,6 +594,34 @@ export const adjustmentsType = object(field("grants", "Adjustments", list(() => 
 
 // `scale(rage-damage)`, or `scale(srd:feature/martial-arts#die)`.
 export const anyScale = /scale\(\s*([^)\s]+)\s*\)/g;
+const hasDice = (formula) => /\dd\d/.test(formula);
+
+// What can go in a formula, for its help. Numbers that grow with level can only
+// have what's the same for everyone at that level.
+export function formulaParts({ allowsDice, allowsSaveDC, isGrowing }, { kind, entry }) {
+  const scaling = (entry?.scaling ?? []).filter((x) => x.id && (allowsDice || !Object.values(x.values).some(hasDice)));
+  return [
+    { meaning: allowsDice ? "A number or dice" : "A number", parts: allowsDice ? ["2", "1d6"] : ["2"] },
+    { meaning: "Proficiency Bonus", parts: ["prof"] },
+    !isGrowing && { meaning: "An ability modifier", parts: abilities.map((x) => `mod(${x.value})`) },
+    { meaning: "The character's level", parts: ["level"] },
+    usesClassLevels({ kind }) && { meaning: "Their level in the class", parts: ["classLevel"] },
+    !isGrowing && { meaning: "The ability modifier for this entry's spells", parts: ["spellMod"] },
+    allowsSaveDC && { meaning: "Their spell save DC", parts: ["spellDC"] },
+    !isGrowing && { meaning: "A speed", parts: ["speed", "speed(fly)", "speed(swim)", "speed(climb)", "speed(burrow)"] },
+    !isGrowing && { meaning: "How many items they're attuned to", parts: ["attunedItems"] },
+    ...(isGrowing ? [] : scaling.map((x) => ({ meaning: x.name, parts: [`scale(${x.id})`] }))),
+    { meaning: "Half, rounded down", parts: ["half(level)"] },
+    { meaning: "The highest of several", parts: [isGrowing ? "max(1, half(level))" : "max(1, mod(cha))"] },
+  ].filter(Boolean);
+}
+
+// Adds a part to the end of a formula.
+export function addPart(formula, part) {
+  const text = formula.trim();
+  return !text ? part : /[+\-*(,]$/.test(text) ? `${text} ${part}` : `${text} + ${part}`;
+}
+
 export const scaleIDs = (formula) => [...new Set([...formula.matchAll(anyScale)].map((x) => x[1]))];
 
 // Whether an entry's own formulas use one of its numbers that grow, at least

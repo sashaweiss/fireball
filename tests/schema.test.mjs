@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { improvement, learningStyles, moveLevels, progressions, spellcastingFeature, subclassChoice } from "../FireballServer/Sources/FireballCore/public/classes.js";
-import { assignIDs, blankCase, blankEntry, copyOf, dropUnfinished, entryType, grant, isSimilar, issueText, issueTexts, isUsed, kinds, partsOf, madeFrom, scaleIDs, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
+import { addPart, assignIDs, blankCase, blankEntry, copyOf, dropUnfinished, entryType, formulaParts, grant, isSimilar, issueText, issueTexts, isUsed, kinds, partsOf, madeFrom, scaleIDs, templates, title } from "../FireballServer/Sources/FireballCore/public/schema.js";
 
 // The SRD, and any other books that are here.
 const content = new URL("../packs/", import.meta.url);
@@ -32,6 +32,7 @@ function problems(value, type, path) {
     case "integer": case "money": return check(Number.isInteger(value));
     case "decimal": return check(typeof value === "number");
     case "flag": return check(typeof value === "boolean");
+    case "formula": return check(typeof value === "string" && (type.allowsDice || !/\dd\d/.test(value)));
     case "levels": return check(Object.keys(value).every((x) => Number(x) > 0));
     default: return check(typeof value === "string");
   }
@@ -210,4 +211,23 @@ test("has a name for every field of every kind", () => {
     };
     visit(entryType(kind), "", 0);
   }
+});
+
+test("formula help only offers what the field can have", () => {
+  const entry = { scaling: [{ id: "die", name: "Die", values: { 1: "1d6" } }, { id: "bonus", name: "Bonus", values: { 1: "2" } }] };
+  const parts = (type, kind = "classFeature") => formulaParts(type, { kind, entry }).flatMap((x) => x.parts);
+  const number = parts({});
+  assert.ok(number.includes("scale(bonus)") && number.includes("classLevel"));
+  assert.ok(!number.some((x) => ["1d6", "scale(die)", "spellDC"].includes(x)));
+  assert.ok(["1d6", "scale(die)"].every((x) => parts({ allowsDice: true }).includes(x)));
+  assert.ok(parts({ allowsSaveDC: true }).includes("spellDC"));
+  assert.ok(!parts({}, "gear").includes("classLevel"));
+  assert.ok(!parts({ allowsDice: true, isGrowing: true }).some((x) => /mod|speed|scale|attuned/.test(x)));
+});
+
+test("adds parts to formulas", () => {
+  assert.equal(addPart("", "prof"), "prof");
+  assert.equal(addPart("8 ", "prof"), "8 + prof");
+  assert.equal(addPart("2 *", "prof"), "2 * prof");
+  assert.equal(addPart("8 + ", "prof"), "8 + prof");
 });

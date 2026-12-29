@@ -1,11 +1,11 @@
 // Builds a form from a type in `schema.js`. It changes the value it's given as
 // the player types, so there's nothing to collect afterwards.
-import { h } from "./dom.js";
+import { h, showDialog } from "./dom.js";
 import { openEntry } from "./entry.js";
 import { renderMarkdown } from "./markdown.js";
 import { pick } from "./picker.js";
 import { improvement, usualSubclassLevels } from "./classes.js";
-import { anyScale, blank, blankCase, blankGrant, canBeLimited, conditions, fieldIssue, hasLevels, isUsed, partsOf, scaleIDs, title, usesClassLevels } from "./schema.js";
+import { addPart, anyScale, blank, blankCase, blankGrant, canBeLimited, conditions, fieldIssue, formulaParts, hasLevels, isUsed, partsOf, scaleIDs, title, usesClassLevels } from "./schema.js";
 
 let lastID = 0;
 const menuOptions = (menu) => {
@@ -172,7 +172,7 @@ export class Form {
       case "list": return this.list(type, parent[key], path);
       case "progression": return this.progression(type, parent[key], path);
       case "union": return this.union(type, parent, key, path, label);
-      case "levels": return this.levels(parent, key);
+      case "levels": return this.levels(parent, key, { allowsDice: true });
       case "checks": return this.checks(type, parent, key);
       case "picks": return this.picks(type, parent[key], label);
       default: throw new Error(`not a group: ${type.is}`);
@@ -197,7 +197,7 @@ export class Form {
           type.options.map((x) => h("option", { value: x.value, selected: x.value === value }, x.name)));
       case "pick": return this.pick(type, value, set, attributes, label, optional);
       case "markdown": return this.markdown(value, set, attributes);
-      case "formula": return this.formula(value, set, attributes, label, optional, parent);
+      case "formula": return this.formula(type, value, set, attributes, label, optional, parent);
       case "text":
         return h("input", {
           ...attributes, type: "text", value: value ?? "",
@@ -209,7 +209,7 @@ export class Form {
 
   // A number or dice. It can have a different value from some levels on, which
   // is kept in the entry's `scaling`.
-  formula(value, set, attributes, label, optional, parent) {
+  formula(type, value, set, attributes, label, optional, parent) {
     const { scaling } = this.value;
     const input = h("input", {
       ...attributes, type: "text", value: value ?? "", class: "formula",
@@ -219,7 +219,8 @@ export class Form {
       },
     });
     const more = h("div", { class: "growth" });
-    const element = h("div", {}, input, more);
+    const box = this.formulaBox(input, type, label);
+    const element = h("div", {}, box, more);
     const replace = (text) => {
       input.value = text;
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -254,7 +255,7 @@ export class Form {
 
     const panel = (number, isAlone) => h("div", { class: "nested" },
       !isAlone && h("strong", { class: "small" }, number.name),
-      this.levels(number, "values"),
+      this.levels(number, "values", type),
       usesClassLevels(this.context) && h("select", {
         "aria-label": "Which levels count", onchange: ({ target }) => {
           if (target.value) number.usesCharacterLevel = true;
@@ -269,7 +270,7 @@ export class Form {
       shown = key();
       const numbers = own();
       const isAlone = numbers.length === 1 && input.value.trim() === `scale(${numbers[0].id})`;
-      input.hidden = isAlone;
+      box.hidden = isAlone;
       const others = used().filter((x) => !numbers.some((y) => y.id === x));
       more.replaceChildren(...[
         ...others.map((x) => h("p", { class: "muted small" }, `Grows with level: ${this.name({ source: "parts", kind: "scaling" }, x)}`)),
@@ -279,6 +280,29 @@ export class Form {
     };
     render();
     return element;
+  }
+
+  // Marks an input that takes formulas, with help for what this one can have.
+  formulaBox(input, type, label) {
+    const add = (part) => {
+      input.value = addPart(input.value, part);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const help = () => showDialog(`${label}: formula`, (close) => [
+      h("p", { class: "muted small" }, "Combine these with +, −, and *. Pick one to add it."),
+      h("dl", { class: "formula-parts" }, formulaParts(type, this.context).map(({ meaning, parts }) => [
+        h("dt", {}, meaning),
+        h("dd", {}, parts.map((x) => h("button", {
+          type: "button", class: "formula", onclick: () => {
+            close();
+            add(x);
+            input.focus();
+          },
+        }, x))),
+      ])),
+    ]);
+    return h("div", { class: "formula-box" }, input,
+      h("button", { type: "button", class: "plain", title: "Formula help", "aria-label": `Formula help for ${label}`, onclick: help }, "ƒx"));
   }
 
   markdown(value, set, attributes) {
@@ -639,9 +663,10 @@ export class Form {
   }
 
   // Formulas by the level they start at.
-  levels(parent, key) {
+  levels(parent, key, { allowsDice }) {
     const rows = Object.entries(parent[key]).map(([level, formula]) => ({ level, formula }));
     if (!rows.length) rows.push({ level: "1", formula: "" });
+    const valueLabel = allowsDice ? "Number or dice" : "Number";
     const element = h("div", { class: "items" });
     const save = () => {
       parent[key] = Object.fromEntries(rows.filter((x) => x.level && x.formula).map((x) => [x.level, x.formula]));
@@ -661,7 +686,7 @@ export class Form {
     const render = () => {
       element.replaceChildren(...rows.map((row) => h("div", { class: "row" },
       "From level", input(row, "From level", { field: "level", type: "number", min: 1, max: 20 }),
-      "it's", input(row, "Number or dice", { field: "formula", type: "text", class: "formula", placeholder: "2 or 1d6" }),
+      "it's", this.formulaBox(input(row, valueLabel, { field: "formula", type: "text", class: "formula", placeholder: allowsDice ? "2 or 1d6" : "2" }), { allowsDice, isGrowing: true }, valueLabel),
       h("button", { type: "button", "aria-label": "Remove this level", onclick: () => {
         rows.splice(rows.indexOf(row), 1);
         render();

@@ -649,11 +649,18 @@ button.info { color: var(--muted); }
 .growth .nested { margin-top: 0; }
 .growth .nested > * + * { margin-top: var(--space-2); }
 .growth input[type="number"] { width: 64px; }
-.growth input.formula { flex: 1; min-width: 60px; max-width: 260px; }
+.growth .formula-box { flex: 1; min-width: 60px; max-width: 260px; }
 .form legend + :is(.list, .checks, .row) { margin-top: var(--space-1); }
 .plain-list + button { margin-top: 10px; }
 .picker { overflow-wrap: anywhere; text-align: left; }
 .plain-list .picker { width: min(100%, 320px); margin-top: var(--space-2); }
+.formula-box { position: relative; }
+.formula-box[hidden] { display: none; }
+.formula-box > input { width: 100%; padding-right: 34px; }
+.formula-box > button { position: absolute; inset: 0 2px 0 auto; width: 30px; padding: 0; color: var(--muted); font: italic 15px var(--serif); }
+.formula-parts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: baseline; gap: var(--space-2) var(--space-4); margin: 0; }
+.formula-parts dd { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; }
+.formula-parts button { padding: 2px var(--space-2); }
 .formula, code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
 .checks { display: flex; flex-wrap: wrap; gap: 6px var(--space-4); }
 .checks > span { display: inline-flex; align-items: center; gap: 6px; }
