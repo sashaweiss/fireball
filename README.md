@@ -16,7 +16,7 @@ Features:
 > [!NOTE]
 > `fireball` uses the 2014 rules, and comes with the content from the [System Reference Document 5.1](https://dnd.wizards.com/resources/systems-reference-document).
 
-> [!NOTE]
+> [!IMPORTANT]
 > Fireball is self-contained: it makes no network requests, needs no account, and stores characters and content locally as JSON.
 
 ## Installing
