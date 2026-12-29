@@ -254,7 +254,8 @@ struct Sheet: Encodable, Sendable {
 
     /// What a class's own spells use.
     struct Spellcasting: Encodable, Sendable {
-        let characterClass: Reference
+        /// A class, or an entry that sets the ability for its own spells.
+        let source: Reference
         let ability: Ability
         let attack: Value
         let attackMode: RollMode
@@ -473,7 +474,8 @@ struct Sheet: Encodable, Sendable {
     let spells: [Spell]
     /// Besides those from items.
     let givenSpells: [GivenSpell]
-    /// For each class that casts spells, or whose subclass does.
+    /// For each class that casts spells, or whose subclass does, then each
+    /// entry that sets the ability for its own spells.
     let spellcasting: [Spellcasting]
     let spellSlots: [SpellSlots]
     let resources: [Resource]

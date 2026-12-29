@@ -1426,22 +1426,39 @@ struct SheetBuilder {
     // MARK: - Spells
 
     private func spellcasting() -> [Sheet.Spellcasting] {
-        casterClasses.compactMap { caster in
+        func spellcasting(owner: ActiveEntry, ability: Ability) -> Sheet.Spellcasting {
+            let spellModifier = modifiers[ability] ?? 0
+            return Sheet.Spellcasting(
+                source: Sheet.Reference(id: owner.entry.id, name: owner.entry.name),
+                ability: ability,
+                attack: spellAttack(owner: owner, spellModifier: spellModifier),
+                attackMode: rollMode([.attack]),
+                saveDC: spellSaveDC(owner: owner, spellModifier: spellModifier),
+            )
+        }
+        var list: [Sheet.Spellcasting] = casterClasses.compactMap { caster in
             // Some classes only start casting at a later level.
             let slots = SpellSlots(classes: [(caster.spellcasting.slots, caster.level)])
             guard
                 slots.pactCount > 0 || slots.slots.contains(where: { $0 > 0 }),
                 let owner = active.entries.first(where: { $0.entry.id == caster.id })
             else { return nil }
-            let spellModifier = modifiers[caster.spellcasting.ability] ?? 0
-            return Sheet.Spellcasting(
-                characterClass: Sheet.Reference(id: caster.id, name: content.name(id: caster.id)),
-                ability: caster.spellcasting.ability,
-                attack: spellAttack(owner: owner, spellModifier: spellModifier),
-                attackMode: rollMode([.attack]),
-                saveDC: spellSaveDC(owner: owner, spellModifier: spellModifier),
-            )
+            return spellcasting(owner: owner, ability: caster.spellcasting.ability)
         }
+        for owner in active.spellcasters {
+            guard
+                let ability = owner.spellcastingAbility,
+                !list.contains(where: { $0.source.id == owner.entry.id })
+            else { continue }
+            let item = spellcasting(owner: owner, ability: ability)
+            // Such as a wizard's high elf cantrip, which adds nothing to know.
+            let isSame = list.contains {
+                $0.ability == item.ability && $0.attack.total == item.attack.total
+                    && $0.saveDC.total == item.saveDC.total
+            }
+            if !isSame { list.append(item) }
+        }
+        return list
     }
 
     private func findSpellSlots() -> [Sheet.SpellSlots] {

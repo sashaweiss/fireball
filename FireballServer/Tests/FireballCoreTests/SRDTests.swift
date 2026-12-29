@@ -506,7 +506,7 @@ struct SRDTests {
         for level in [1, 2, 5, 20] {
             let empty = try character([(name, level)])
             let sheet = sheet(fill(empty, seed: 2))
-            #expect(sheet.spellcasting.map { $0.characterClass.id }
+            #expect(sheet.spellcasting.map { $0.source.id }
                 == (sheet.spellSlots.isEmpty ? [] : [id]))
             #expect(self.sheet(empty).spellcasting.count == sheet.spellcasting.count)
             guard let spellcasting = sheet.spellcasting.first else { continue }
@@ -521,6 +521,30 @@ struct SRDTests {
                 }
             }
         }
+    }
+
+    /// Spells that use their own ability, such as a high elf's cantrip.
+    @Test
+    func spellcastingListsARaceWithItsOwnAbility() throws {
+        let answers = [
+            "race/elf#subrace": ["srd:subrace/high-elf"],
+            "race/elf#subrace>srd:subrace/high-elf#cantrip-1": ["srd:spell/fire-bolt"],
+        ]
+        let paladin = try sheet(character(
+            [("paladin", 9)],
+            race: "elf",
+            abilities: [.cha: 18, .int: 14],
+            answers: answers,
+        ))
+        #expect(paladin.spellcasting.map { $0.source.id.string }
+            == ["srd:class/paladin", "srd:subrace/high-elf"])
+        #expect(paladin.spellcasting.map { $0.ability } == [.cha, .int])
+        let fireBolt = try #require(paladin.spells.first { $0.id.string == "srd:spell/fire-bolt" })
+        let toHit = fireBolt.castings.flatMap { $0.actions }.compactMap { $0.toHit }
+        #expect(toHit.map { $0.total } == [paladin.spellcasting[1].attack.total])
+
+        let wizard = try sheet(character([("wizard", 1)], race: "elf", answers: answers))
+        #expect(wizard.spellcasting.map { $0.source.id.string } == ["srd:class/wizard"])
     }
 
     private func slotLines(_ classes: [(String, Int)]) throws -> [String] {

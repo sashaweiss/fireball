@@ -85,6 +85,8 @@ struct ActiveGrants {
     /// other spells, rather than in their own way.
     private(set) var givenSpells: [(spell: EntryID, owner: ActiveEntry, isKnown: Bool)] = []
     private(set) var spellTags: [EntryID: [String]] = [:]
+    /// Entries that set the spellcasting ability for the spells they grant.
+    private(set) var spellcasters: [ActiveEntry] = []
     /// Increases of 1.
     private(set) var abilityIncreases: [(ability: Ability, label: String, maximum: Int)] = []
     /// Values that options can have, and each source that gives them.
@@ -452,6 +454,7 @@ struct ActiveGrants {
                 let answer = resolve(choice: choice, owner: owner).first
                 owner.spellcastingAbility = answer.flatMap { Ability(rawValue: $0) }
             }
+            if owner.spellcastingAbility != nil { spellcasters.append(owner) }
         }
         for item in available {
             var owner = owner

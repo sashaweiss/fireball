@@ -249,6 +249,7 @@ export async function sheetPage(id) {
 
   // MARK: Vitals
 
+  const abilityTag = (ability) => h("span", { class: "ability-tag" }, ability.toUpperCase());
   const stat = (label, content) => h("div", { class: "stat" }, h("span", { class: "stat-label" }, label), content);
 
   function vitals() {
@@ -416,7 +417,7 @@ export async function sheetPage(id) {
   function skills() {
     return section("Skills", "skills", h("ul", {}, sheet.skills.map((skill) => h("li", {},
       dot(skill.isProficient, skill.isExpert),
-      h("span", { class: "grow" }, skill.name, h("span", { class: "muted small" }, ` ${skill.ability}`)),
+      h("span", { class: "grow" }, skill.name, " ", abilityTag(skill.ability)),
       value(skill.bonus, {
         label: skill.name, text: signed(skill.bonus.total), rollMode: skill.mode,
         onclick: () => rollTest(skill.name, skill.bonus.total, { rollMode: skill.mode }),
@@ -599,15 +600,14 @@ export async function sheetPage(id) {
     const levels = [...new Set(sheet.spells.map((spell) => spell.details.level))];
     return section("Spells", "spells",
       sheet.spellcasting.map((x) => {
-        const name = sheet.spellcasting.length > 1 ? `${x.characterClass.name} ` : "";
-        const attack = `${name}${name ? "spell" : "Spell"} attack`;
+        const attack = `${x.source.name} spell attack`;
         return h("div", { class: "spellcasting" },
-          stat(name ? x.characterClass.name : "Ability", h("strong", {}, x.ability.toUpperCase())),
+          h("span", {}, x.source.name, " ", abilityTag(x.ability)),
           stat("Spell attack", value(x.attack, {
             label: attack, text: signed(x.attack.total), rollMode: x.attackMode,
             onclick: () => rollTest(attack, x.attack.total, { rollMode: x.attackMode, criticalFrom: 20 }),
           })),
-          stat("Save DC", value(x.saveDC, { label: `${name}${name ? "spell" : "Spell"} save DC` })));
+          stat("Save DC", value(x.saveDC, { label: `${x.source.name} spell save DC` })));
       }),
       sheet.spellSlots.length > 0 && h("ul", { class: "slots" }, sheet.spellSlots.map((slots) => {
         const name = slots.isPact ? `Pact slots (level ${slots.level})` : `Level ${slots.level} slots`;

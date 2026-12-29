@@ -777,7 +777,7 @@ struct SheetRuleTests {
         #expect(sheet(["b": 1]).spellcasting.isEmpty)
         #expect(sheet(["c": 2]).spellcasting.isEmpty)
         let all = sheet(["a": 1, "b": 2, "c": 3]).spellcasting
-        #expect(all.map { $0.characterClass.id.string } == ["a", "b", "c"])
+        #expect(all.map { $0.source.id.string } == ["a", "b", "c"])
         #expect(all.map { $0.ability } == [.cha, .wis, .int])
     }
 
