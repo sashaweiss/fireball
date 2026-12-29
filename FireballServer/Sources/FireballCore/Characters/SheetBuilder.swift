@@ -1810,7 +1810,7 @@ struct SheetBuilder {
                 id: item.id,
                 entry: item.item,
                 base: item.base,
-                name: carried?.name ?? content.name(id: item.item),
+                name: item.name ?? carried?.name ?? item.item.map { content.name(id: $0) } ?? "",
                 text: entry?.text ?? "",
                 kind: carried?.details.kind,
                 quantity: item.quantity,

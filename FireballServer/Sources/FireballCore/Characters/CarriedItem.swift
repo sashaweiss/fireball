@@ -15,9 +15,9 @@ struct CarriedItem {
     /// Added to the magic bonus in `details`.
     let extraMagicBonus: Formula?
 
-    /// Nil if the content is missing.
+    /// Nil if the content is missing, or the item is only text.
     init?(item: PlayerCharacter.InventoryItem, content: Content) {
-        guard let entry = content.entries[item.item] else { return nil }
+        guard let id = item.item, let entry = content.entries[id] else { return nil }
         self.item = item
         self.entry = entry
         isActive = entry.details.item?.requiresAttunement != true || item.isAttuned
@@ -29,7 +29,7 @@ struct CarriedItem {
         else {
             name = entry.name
             details = entry.details
-            baseID = item.item
+            baseID = id
             extraMagicBonus = nil
             return
         }

@@ -790,9 +790,9 @@ export async function sheetPage(id) {
     const isHere = !item.infusion?.isCarriedByOther;
     return h("li", { class: "row" },
       h("span", { class: "grow" },
-        entryLink(item.entry, item.name),
+        item.entry ? entryLink(item.entry, item.name) : item.name,
         item.quantity > 1 && ` × ${item.quantity}`,
-        item.note && h("p", { class: "item-note muted small" }, item.note), prose(item.entry)),
+        item.note && h("p", { class: "item-note muted small" }, item.note), item.entry && prose(item.entry)),
       h("button", { type: "button", class: "plain", "data-key": `manage-${item.id}`, "data-next": "infuse", ...manage }, "⋯"),
       isHere && item.requiresAttunement && h("label", { class: "attuned" }, h("input", {
         type: "checkbox", checked: item.isAttuned, "data-key": `attune-${item.id}`, "aria-label": `Attune ${item.name}`,
@@ -912,24 +912,43 @@ export async function sheetPage(id) {
       pick("Add an item", {
         choices: catalog.choices({ source: "entries", kinds: ["weapon", "armor", "gear", "variant"] }),
         onPick: ({ value: item, name }) => chooseBase(item, name, add),
-        last: { name: "Create a new item…", run: () => startItem(catalog.entries) },
+        last: [
+          { name: "Write in an item…", run: (name) => writeInItem(name) },
+          { name: "Create a new item…", run: () => startItem(catalog.entries) },
+        ],
       });
     } catch (error) {
       toast(error.message);
     }
   }
 
+  // An item that's only text, for jotting something down.
+  function writeInItem(text) {
+    showDialog("Write in an item", (close) => {
+      const name = h("input", { type: "text", value: text, placeholder: "Such as a strange brass key", "aria-label": "Name" });
+      const tab = sheet.inventoryTabs.find((x) => x.id === openTab)?.id;
+      return h("form", { onsubmit: async (event) => {
+        event.preventDefault();
+        if (await change("add-text-item", { name: name.value, tab })) close();
+      } },
+      h("label", { class: "field" }, "Name", name),
+      h("button", { type: "submit", class: "primary" }, "Add it"));
+    });
+  }
+
   const noteInput = (item) => h("textarea", { rows: 3, value: item.note ?? "" });
 
   function editItem(item) {
     showDialog(item.name, (close) => {
+      const name = !item.entry && h("input", { type: "text", value: item.name, "aria-label": "Name" });
       const quantity = h("input", { type: "number", min: 0, value: String(item.quantity), "aria-label": "Quantity" });
       const note = noteInput(item);
       const tabs = sheet.inventoryTabs.length > 0 && h("select", {}, h("option", { value: "" }, "Carried"),
         sheet.inventoryTabs.map((x) => h("option", { value: x.id, selected: x.id === item.tab }, x.name)));
       const move = () => (tabs && tabs.value !== (item.tab ?? "") ? { move: { tab: tabs.value || undefined } } : {});
       const save = async (body) => { if (await change("item", { item: item.id, ...body })) close(); };
-      return h("form", { onsubmit: (event) => { event.preventDefault(); save({ quantity: Number(quantity.value), note: note.value, ...move() }); } },
+      return h("form", { onsubmit: (event) => { event.preventDefault(); save({ quantity: Number(quantity.value), note: note.value, ...(name ? { name: name.value } : {}), ...move() }); } },
+        name && h("label", { class: "field" }, "Name", name),
         h("label", { class: "field" }, "Quantity", quantity),
         tabs && h("label", { class: "field" }, "Tab", tabs),
         h("label", { class: "field" }, "Note", note),

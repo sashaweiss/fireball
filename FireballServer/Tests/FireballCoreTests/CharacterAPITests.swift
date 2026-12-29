@@ -209,6 +209,48 @@ struct CharacterAPITests {
     }
 
     @Test
+    func keepsItemsThatAreOnlyText() async throws {
+        let sheet = try await change("add-text-item", #"{"name": " A brass key "}"#)
+        let items = try #require(sheet["inventory"] as? [[String: Any]])
+        let key = try #require(items.last)
+        #expect(key["name"] as? String == "A brass key" && key["entry"] == nil)
+        #expect(key["weight"] as? Double == 0 && key["canEquip"] as? Bool == false)
+        let id = try #require(key["id"] as? String)
+
+        let renamed = try await change("item", #"{"item": "\#(id)", "name": "Two keys", "quantity": 2}"#)
+        let updated = (renamed["inventory"] as? [[String: Any]])?.last
+        #expect(updated?["name"] as? String == "Two keys" && updated?["quantity"] as? Int == 2)
+
+        #expect(await rejects("add-text-item", #"{"name": " "}"#))
+        #expect(await rejects("item", #"{"item": "\#(id)", "name": ""}"#))
+        #expect(await rejects("item", #"{"item": "\#(item(1))", "name": "Shield"}"#))
+        #expect(await rejects("equip", #"{"item": "\#(id)", "isEquipped": true}"#))
+        #expect(await rejects("attune", #"{"item": "\#(id)", "isAttuned": true}"#))
+
+        // It survives being saved and read again.
+        let saved = try await CharacterStore(directory: directory.url).character(id: fighter.id)
+        #expect(saved.inventory.last?.name == "Two keys" && saved.inventory.last?.item == nil)
+        let removed = try await change("item", #"{"item": "\#(id)", "quantity": 0}"#)
+        #expect((removed["inventory"] as? [[String: Any]])?.count == fighter.inventory.count)
+    }
+
+    @Test
+    func rejectsItemsWithoutAnItemOrAName() throws {
+        for item in [#""item": "srd:weapon/dagger", "name": "Dagger""#, ""] {
+            var json = try JSONSerialization.jsonObject(with: StrictJSON.write(fighter)) as! [String: Any]
+            var inventory = json["inventory"] as! [[String: Any]]
+            var first = try JSONSerialization.jsonObject(
+                with: Data("{\(item)}".utf8),
+            ) as! [String: Any]
+            first.merge(inventory[0].filter { $0.key != "item" }) { new, _ in new }
+            inventory[0] = first
+            json["inventory"] = inventory
+            let data = try JSONSerialization.data(withJSONObject: json)
+            #expect(throws: ContentError.self) { try PlayerCharacter.read(data: data) }
+        }
+    }
+
+    @Test
     func equips() async throws {
         let bare = try await change("equip", #"{"item": "\#(item(1))", "isEquipped": false}"#)
         #expect(total(bare, "armorClass") == 17)

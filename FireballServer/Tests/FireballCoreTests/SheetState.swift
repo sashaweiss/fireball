@@ -68,7 +68,7 @@ extension PlayerCharacter {
             check(.pick, key.string, entry: key.path.last?.entry, isShown: isShown)
         }
         for item in inventory {
-            check(.item, item.item.string, isShown: sheet.inventory.contains {
+            check(.item, item.item?.string ?? item.id.uuidString, isShown: sheet.inventory.contains {
                 $0.id == item.id && $0.isEquipped == item.isEquipped
                     && $0.isAttuned == item.isAttuned
             })
@@ -87,7 +87,7 @@ extension PlayerCharacter {
                 spellSlotsUsed = spellSlotsUsed.filter { "slot-\($0.key)" != state.id }
             case .hitDiceSpent: hitDiceUsed = hitDiceUsed.filter { $0.key.string != state.id }
             case .pick: answers = answers.filter { $0.key.string != state.id }
-            case .item: inventory.removeAll { $0.item.string == state.id }
+            case .item: inventory.removeAll { ($0.item?.string ?? $0.id.uuidString) == state.id }
             }
         }
     }

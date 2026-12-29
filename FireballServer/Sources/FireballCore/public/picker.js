@@ -121,7 +121,8 @@ let isSortedByLevel = true;
 // `group` only shows one kind of proficiency. Choices can have a `note`, what
 // the character has it `from` already, an entry they're `about` or `text`, and a
 // `spellLevel` or `section`. They should be in order by name. `first` is
-// something to do instead of picking, `last` is the same after the choices, and
+// something to do instead of picking, `last` is one or more after the choices,
+// given the search text, and
 // `hint` is about the choices. `tags` are what the choices have, and
 // `isBrowsing` only shows them.
 export function pick(title, { from, choices, group: only, onPick, onPickMany, picked = [], most = Infinity, first, last, hint, tags = from?.tags, isBrowsing = false }) {
@@ -244,7 +245,8 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
     return [
       first && h("p", {}, h("button", { type: "button", class: "primary", onclick: () => { close(); first.run(); } }, first.name)),
       hint && h("p", {}, hint), tags?.length > 0 && h("p", { class: "muted small" }, `Tags: ${tags.join(", ")}`), search, groups, sorting, results, adding,
-      last && h("div", { class: "row new-choices" }, h("button", { type: "button", onclick: () => { close(); last.run(); } }, last.name)), h("div", { class: "row" }, count, selectAll, done),
+      last && h("div", { class: "row new-choices" }, [last].flat().map((x) => h("button", { type: "button", onclick: () => { close(); x.run(search.value.trim()); } }, x.name))),
+      h("div", { class: "row" }, count, selectAll, done),
     ];
   });
 }

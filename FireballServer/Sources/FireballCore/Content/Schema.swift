@@ -13,6 +13,9 @@ enum Schema {
         // `castingLevel`. Nothing older has them.
         { _ in },
         { try separateCoins(&$0) },
+        // Version 5: inventory items can have a `name` instead of an `item`.
+        // Nothing older has them.
+        { _ in },
     ]
 
     static let currentVersion = steps.count + 1

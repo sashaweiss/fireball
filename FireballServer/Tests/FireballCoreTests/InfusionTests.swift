@@ -106,12 +106,12 @@ struct InfusionTests {
     }
 
     private func end(_ character: inout PlayerCharacter, _ item: String) throws {
-        let id = try #require(character.inventory.first { $0.item.string == item }).id
+        let id = try #require(character.inventory.first { $0.item?.string == item }).id
         try CharacterChange.endInfusion(.init(item: id)).apply(to: &character, content: content)
     }
 
     private func items(_ character: PlayerCharacter) -> [String] {
-        character.inventory.map { "\($0.item.string) \($0.quantity)" }
+        character.inventory.map { "\($0.item?.string ?? "-") \($0.quantity)" }
     }
 
     @Test
@@ -179,7 +179,7 @@ struct InfusionTests {
     }
 
     private func notes(_ character: PlayerCharacter) -> [String] {
-        character.inventory.map { "\($0.item.string) \($0.quantity) \($0.note ?? "-")" }
+        character.inventory.map { "\($0.item?.string ?? "-") \($0.quantity) \($0.note ?? "-")" }
     }
 
     @Test

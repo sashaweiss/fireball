@@ -91,6 +91,13 @@ enum CharacterChange: Sendable {
         var tab: UUID?
     }
 
+    /// Adds an item that's only the player's own text.
+    struct AddTextItem: Codable, Sendable {
+        let name: String
+        /// Nil for what the character carries.
+        let tab: UUID?
+    }
+
     /// Puts one of the character's infusions in an item.
     struct Infuse: Codable, Sendable {
         /// The entry that grants the infusion.
@@ -129,6 +136,8 @@ enum CharacterChange: Sendable {
         }
 
         let item: UUID
+        /// Only for an item that's only text.
+        var name: String?
         /// Zero removes the item.
         let quantity: Int?
         /// Empty removes the note.
@@ -184,6 +193,7 @@ enum CharacterChange: Sendable {
     case setResource(SetResource)
     case rest(Rest)
     case addItem(AddItem)
+    case addTextItem(AddTextItem)
     case addEquipment(AddEquipment)
     case infuse(Infuse)
     case endInfusion(EndInfusion)
@@ -213,6 +223,8 @@ enum CharacterChange: Sendable {
         case "resource": self = .setResource(try StrictJSON.decode(SetResource.self, data: data))
         case "rest": self = .rest(try StrictJSON.decode(Rest.self, data: data))
         case "add-item": self = .addItem(try StrictJSON.decode(AddItem.self, data: data))
+        case "add-text-item":
+            self = .addTextItem(try StrictJSON.decode(AddTextItem.self, data: data))
         case "add-equipment":
             self = .addEquipment(try StrictJSON.decode(AddEquipment.self, data: data))
         case "infuse": self = .infuse(try StrictJSON.decode(Infuse.self, data: data))
@@ -343,6 +355,17 @@ enum CharacterChange: Sendable {
                 isAttuned: false,
                 tab: change.tab,
             ))
+        case .addTextItem(let change):
+            try Self.check(tab: change.tab, character: character)
+            character.inventory.append(PlayerCharacter.InventoryItem(
+                id: UUID(),
+                item: nil,
+                name: try Self.textItemName(change.name),
+                quantity: 1,
+                isEquipped: false,
+                isAttuned: false,
+                tab: change.tab,
+            ))
         case .addEquipment(let change):
             try Self.check(change.copper)
             for item in change.items {
@@ -423,6 +446,12 @@ enum CharacterChange: Sendable {
     private static func update(item change: UpdateItem, character: inout PlayerCharacter) throws {
         let index = try index(item: change.item, character: character)
         var item = character.inventory[index]
+        if let name = change.name {
+            guard item.item == nil else {
+                throw Rejection("only items that are only text can be renamed")
+            }
+            item.name = try textItemName(name)
+        }
         if let note = change.note {
             let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
             item.note = trimmed.isEmpty ? nil : trimmed
@@ -449,6 +478,12 @@ enum CharacterChange: Sendable {
         } else {
             character.inventory[index] = item
         }
+    }
+
+    private static func textItemName(_ name: String) throws -> String {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { throw Rejection("the item needs a name") }
+        return name
     }
 
     private static func check(tab: UUID?, character: PlayerCharacter) throws {
@@ -490,6 +525,7 @@ enum CharacterChange: Sendable {
         character: inout PlayerCharacter,
     ) -> PlayerCharacter.InventoryItem {
         let item = character.inventory.remove(at: index)
+        guard item.item != nil else { return item }
         let others = character.inventory.filter { $0.item == item.item }
         if others.isEmpty {
             character.resourcesUsed = character.resourcesUsed.filter { $0.key.entry != item.item }
@@ -507,13 +543,16 @@ enum CharacterChange: Sendable {
     ) throws {
         let index = try index(item: change.item, character: character)
         try checkIsHere(character.inventory[index], ifNeeded: change.isEquipped)
+        if change.isEquipped, character.inventory[index].item == nil {
+            throw Rejection("an item that's only text can't be equipped")
+        }
         if change.isEquipped, let armor = armor(character.inventory[index], content: content) {
             for other in character.inventory where other.isEquipped && other.id != change.item {
                 guard
                     let worn = self.armor(other, content: content),
                     worn.category.isShield == armor.category.isShield
                 else { continue }
-                let name = content.entries[other.item]?.name ?? "the other one"
+                let name = other.item.flatMap { content.entries[$0]?.name } ?? "the other one"
                 throw Rejection("take off \(name) first")
             }
         }
@@ -538,7 +577,7 @@ enum CharacterChange: Sendable {
     ) throws {
         let index = try index(item: change.item, character: character)
         try checkIsHere(character.inventory[index], ifNeeded: change.isAttuned)
-        let entry = content.entries[character.inventory[index].item]
+        let entry = character.inventory[index].item.flatMap { content.entries[$0] }
         if change.isAttuned {
             guard entry?.details.item?.requiresAttunement == true else {
                 throw Rejection("this doesn't need attunement")
@@ -585,7 +624,10 @@ enum CharacterChange: Sendable {
         var target = try change.target.map {
             character.inventory[try index(item: $0, character: character)]
         }
-        if let target { try checkIsHere(target, ifNeeded: true) }
+        if let target {
+            try checkIsHere(target, ifNeeded: true)
+            if target.item == nil { throw Rejection("an item that's only text can't be infused") }
+        }
         let base = target.map { $0.infusion == nil ? $0.item : $0.base ?? $0.item } ?? change.base
         if case .variant(let variant) = details {
             guard let entry = base.flatMap({ content.entries[$0] }), variant.bases.matches(entry)

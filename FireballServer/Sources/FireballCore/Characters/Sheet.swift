@@ -369,7 +369,8 @@ struct Sheet: Encodable, Sendable {
         }
 
         let id: UUID
-        let entry: EntryID
+        /// Nil for one that's only text.
+        let entry: EntryID?
         let base: EntryID?
         let name: String
         let text: String

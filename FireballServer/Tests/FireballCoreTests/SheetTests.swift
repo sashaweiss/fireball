@@ -20,7 +20,7 @@ struct SheetTests {
     private func unequip(_ item: String) -> (inout PlayerCharacter) -> Void {
         { character in
             for index in character.inventory.indices
-                where character.inventory[index].item.string == item
+                where character.inventory[index].item?.string == item
             {
                 character.inventory[index].isEquipped = false
             }

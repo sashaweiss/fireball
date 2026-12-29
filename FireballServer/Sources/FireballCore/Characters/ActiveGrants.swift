@@ -123,11 +123,13 @@ struct ActiveGrants {
             {
                 addMissing(id: id)
             }
-            guard let entry = content.entries[item.item], !item.isElsewhere else { continue }
+            guard let id = item.item, let entry = content.entries[id], !item.isElsewhere else {
+                continue
+            }
             let characterClass = infuser(item: item)
             let isActive = entry.details.item?.requiresAttunement != true || item.isAttuned
             if item.isEquipped, isActive {
-                follow(id: item.item, source: "Inventory", characterClass: characterClass)
+                follow(id: id, source: "Inventory", characterClass: characterClass)
             } else if isActive {
                 applyConsumable(entry: entry, characterClass: characterClass)
             }

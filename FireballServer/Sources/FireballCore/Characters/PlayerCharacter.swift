@@ -13,7 +13,10 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
 
     struct InventoryItem: Codable, Equatable, Identifiable, Sendable {
         let id: UUID
-        let item: EntryID
+        /// Nil for one that's only the player's own text, in `name`.
+        let item: EntryID?
+        /// For one that's only text.
+        var name: String?
         /// For a variant, the item it's a version of.
         var base: EntryID?
         var quantity: Int
@@ -204,6 +207,12 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         }
         for (index, item) in inventory.enumerated() {
             check(item.quantity, 1...1_000_000, path: "inventory[\(index)].quantity")
+            if (item.item == nil) == (item.name == nil) {
+                issues.append(ContentIssue(
+                    path: "inventory[\(index)]",
+                    message: "needs either an item or a name",
+                ))
+            }
         }
         for (count, coin) in [
             (coins.platinum, "platinum"),
