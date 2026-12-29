@@ -200,7 +200,7 @@ export class Form {
       case "formula": return this.formula(value, set, attributes, label, optional, parent);
       case "text":
         return h("input", {
-          ...attributes, type: "text", value: value ?? "", autocomplete: "off",
+          ...attributes, type: "text", value: value ?? "",
           oninput: ({ target }) => set(target.value.trim() === "" && optional ? undefined : target.value),
         });
       default: throw new Error(`unknown type: ${type.is}`);
@@ -212,7 +212,7 @@ export class Form {
   formula(value, set, attributes, label, optional, parent) {
     const { scaling } = this.value;
     const input = h("input", {
-      ...attributes, type: "text", value: value ?? "", autocomplete: "off", spellcheck: "false", class: "formula",
+      ...attributes, type: "text", value: value ?? "", class: "formula",
       oninput: () => {
         set(input.value.trim() || undefined);
         if (key() !== shown) render();

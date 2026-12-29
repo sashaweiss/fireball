@@ -119,7 +119,7 @@ export async function sheetPage(id) {
 
   function rename() {
     showDialog("Rename", (close) => {
-      const name = h("input", { type: "text", value: sheet.name, required: true, autocomplete: "off" });
+      const name = h("input", { type: "text", value: sheet.name, required: true });
       return h("form", {
         onsubmit: async (event) => {
           event.preventDefault();

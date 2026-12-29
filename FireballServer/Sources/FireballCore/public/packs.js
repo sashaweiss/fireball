@@ -5,7 +5,7 @@ import { h, redraw, showDialog, toast } from "./dom.js";
 // Asks for a new pack's name, makes it, and calls `onMade` with its ID.
 export function newPack(onMade) {
   showDialog("New pack", (close) => {
-    const name = h("input", { type: "text", "aria-label": "Name", placeholder: "Such as My Campaign", autocomplete: "off" });
+    const name = h("input", { type: "text", "aria-label": "Name", placeholder: "Such as My Campaign" });
     return h("form", {
       onsubmit: async (event) => {
         event.preventDefault();

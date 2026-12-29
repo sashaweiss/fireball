@@ -1,8 +1,16 @@
+// Keeps text as it's typed. macOS also goes by these for smart quotes.
+const asTyped = {
+  autocomplete: "off", autocorrect: "off", autocapitalize: "off", spellcheck: "false", writingsuggestions: "false",
+};
+
+const isTextBox = (tag, type = "text") => tag === "textarea" || (tag === "input" && ["text", "search"].includes(type));
+
 // Creates an element. Properties starting with "on" are event listeners, and
 // strings become text, never HTML.
 export function h(tag, properties, ...children) {
   const element = document.createElement(tag);
-  for (const [name, value] of Object.entries(properties ?? {})) {
+  const all = isTextBox(tag, properties?.type) ? { ...asTyped, ...properties } : properties ?? {};
+  for (const [name, value] of Object.entries(all)) {
     if (value === undefined || value === null || value === false) continue;
     if (name.startsWith("on")) element.addEventListener(name.slice(2), value);
     else if (name === "value") {

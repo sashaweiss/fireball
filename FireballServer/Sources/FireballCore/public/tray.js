@@ -110,7 +110,7 @@ export function rollAmount(label, amount, options = {}) {
 export function createTray() {
   log = h("ol", { class: "rolls", "aria-live": "polite", "aria-label": "Recent rolls" });
   const input = h("input", {
-    type: "text", placeholder: "2d6 + 3", "aria-label": "Dice to roll", autocomplete: "off",
+    type: "text", placeholder: "2d6 + 3", "aria-label": "Dice to roll",
   });
   const roll = (text) => {
     if (rollAmount(text, text)) input.value = "";

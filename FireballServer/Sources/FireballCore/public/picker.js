@@ -139,7 +139,7 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
   const sorted = () => (canSort && isSortedByLevel ? oldFirst(byLevel(all)) : all);
   const heading = (x) => (old.has(x.value) ? "Already picked" : hasSections ? x.section ?? "Main" : x.spellLevel === undefined ? "Other" : x.spellLevel ? `Level ${x.spellLevel}` : "Cantrips");
   showDialog(title, (close) => {
-    const search = h("input", { type: "search", "aria-label": "Search", placeholder: "Search", autocomplete: "off" });
+    const search = h("input", { type: "search", "aria-label": "Search", placeholder: "Search" });
     const results = h("ul", { class: "results" });
     const count = h("p", { class: "muted small grow", role: "status" });
     const selectAll = h("button", { type: "button", onclick: () => {
@@ -201,7 +201,7 @@ export function pick(title, { from, choices, group: only, onPick, onPickMany, pi
     };
     const renderAdding = () => adding.replaceChildren(...creatable(from, group).map(({ noun, make }) => h("button", {
       type: "button", onclick: () => {
-        const input = h("input", { type: "text", "aria-label": `Name of the new ${noun}`, placeholder: `Name of the new ${noun}`, autocomplete: "off" });
+        const input = h("input", { type: "text", "aria-label": `Name of the new ${noun}`, placeholder: `Name of the new ${noun}` });
         const add = () => {
           const name = input.value.trim();
           if (name && make(name)) choose({ value: make(name), name });
