@@ -24,6 +24,12 @@ enum CharacterChange: Sendable {
         let amount: Int
     }
 
+    /// Nil clears either.
+    struct SetMaximumHitPoints: Codable, Sendable {
+        let modifier: Int?
+        let override: Int?
+    }
+
     /// Pays for an action.
     struct Use: Codable, Sendable {
         let action: PartReference
@@ -150,6 +156,7 @@ enum CharacterChange: Sendable {
     case equip(Equip)
     case attune(Attune)
     case hitPoints(HitPoints)
+    case setMaximumHitPoints(SetMaximumHitPoints)
     case use(Use)
     case cast(Cast)
     case setEffect(SetEffect)
@@ -173,6 +180,10 @@ enum CharacterChange: Sendable {
         case "equip": self = .equip(try StrictJSON.decode(Equip.self, data: data))
         case "attune": self = .attune(try StrictJSON.decode(Attune.self, data: data))
         case "hit-points": self = .hitPoints(try StrictJSON.decode(HitPoints.self, data: data))
+        case "maximum-hit-points":
+            self = .setMaximumHitPoints(
+                try StrictJSON.decode(SetMaximumHitPoints.self, data: data),
+            )
         case "use": self = .use(try StrictJSON.decode(Use.self, data: data))
         case "cast": self = .cast(try StrictJSON.decode(Cast.self, data: data))
         case "effect": self = .setEffect(try StrictJSON.decode(SetEffect.self, data: data))
@@ -224,6 +235,21 @@ enum CharacterChange: Sendable {
             // They don't add up, so this replaces any the character has.
             case .temporary: character.temporaryHitPoints = change.amount
             }
+        case .setMaximumHitPoints(let change):
+            let modifiers = PlayerCharacter.hitPointModifiers
+            let overrides = PlayerCharacter.hitPointOverrides
+            guard change.modifier.map({ modifiers.contains($0) }) ?? true else {
+                throw Rejection(
+                    "the modifier must be \(modifiers.lowerBound) to \(modifiers.upperBound)",
+                )
+            }
+            guard change.override.map({ overrides.contains($0) }) ?? true else {
+                throw Rejection(
+                    "the override must be \(overrides.lowerBound) to \(overrides.upperBound)",
+                )
+            }
+            character.hitPointModifier = change.modifier == 0 ? nil : change.modifier
+            character.hitPointOverride = change.override
         case .use(let change):
             try Self.use(change, character: &character, content: content)
         case .cast(let change):
@@ -888,7 +914,22 @@ enum CharacterChange: Sendable {
             else {
                 throw Rejection("levels must be 1 to 20 in total")
             }
-            character.classes = classes
+            let rolls = classes.flatMap { $0.hitPoints ?? [:] }
+            guard
+                rolls.allSatisfy({
+                    (1...20).contains($0.key) && PlayerCharacter.hitPointRolls.contains($0.value)
+                })
+            else {
+                let range = PlayerCharacter.hitPointRolls
+                throw Rejection(
+                    "a level's hit points must be \(range.lowerBound) to \(range.upperBound)",
+                )
+            }
+            character.classes = classes.map {
+                var characterClass = $0
+                if $0.hitPoints?.isEmpty == true { characterClass.hitPoints = nil }
+                return characterClass
+            }
         }
         if let abilities = profile.baseAbilities {
             guard

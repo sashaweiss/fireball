@@ -74,7 +74,7 @@ export async function buildPage(id) {
         h("h1", { class: "grow" }, character.name), h("a", { class: "button primary", href: `/characters/${id}` }, "Open sheet")),
       sheet.warnings.length > 0 && h("ul", { class: "warnings", "aria-label": "Warnings" }, sheet.warnings.map((x) => h("li", {}, x))),
       sheet.notices.map((x) => h("p", { class: "muted small" }, x)),
-      basics(), abilityScores(), choices(), languages(), equipmentPanel(), adjustmentsPanel(),
+      basics(), hitPoints(), abilityScores(), choices(), languages(), equipmentPanel(), adjustmentsPanel(),
       h("div", { class: "row" },
         h("a", { class: "button", href: `/api/characters/${id}/file`, download: "", "data-key": "export" }, "Export character"),
         h("button", { type: "button", class: "danger", onclick: confirmDelete }, "Delete character")),
@@ -137,6 +137,41 @@ export async function buildPage(id) {
       choices: catalog.choices({ source: "entries", kinds: ["class"] }).filter((x) => !taken.has(x.value)),
       onPick: (x) => setClasses((classes) => [...classes, { id: x.value, level: 1 }]),
     });
+  }
+
+  // MARK: Hit points
+
+  function hitPoints() {
+    const { levels, maximum } = sheet.hitPoints;
+    if (!levels.length) return null;
+    return panel("Hit points",
+      h("p", { class: "muted small" }, "What each level's Hit Die gives, before Constitution. Change any that you rolled."),
+      character.classes.map(({ id: classID }) => {
+        const own = levels.filter((x) => x.characterClass === classID);
+        return [
+          h("h3", {}, `${catalog.name(classID)} (d${own[0].die})`),
+          h("ul", { class: "scores levels" }, own.map((x) => hitPointLevel(x))),
+        ];
+      }),
+      h("p", {}, h("strong", {}, `Maximum: ${maximum.total}`), " ",
+        h("span", { class: "muted small" }, maximum.parts.map((x, index) => `${x.label} ${index ? signed(x.amount) : x.amount}`).join(", "))));
+  }
+
+  function hitPointLevel({ characterClass, level, die, usual, amount, isFixed }) {
+    const label = `${catalog.name(characterClass)} level ${level}`;
+    if (isFixed) return h("li", {}, h("span", {}, `Level ${level}`), h("strong", {}, String(amount)));
+    const set = (value) => setClasses((classes) => classes.map((x) => {
+      if (x.id !== characterClass) return x;
+      const { [level]: _, ...others } = x.hitPoints ?? {};
+      return { ...x, hitPoints: value && value !== usual ? { ...others, [level]: value } : others };
+    }));
+    const input = h("input", {
+      type: "number", min: 1, max: die, value: String(amount), "aria-label": `Hit points from ${label}`, "data-key": `hp-${characterClass}-${level}`,
+      onchange: () => set(Number(input.value)),
+    });
+    return h("li", {}, h("span", {}, `Level ${level}`), h("span", { class: "row" }, input, h("button", {
+      type: "button", "aria-label": `Roll for ${label}`, "data-key": `hp-roll-${characterClass}-${level}`, onclick: () => set(randomRoll(die)),
+    }, "Roll")), amount !== usual && h("span", { class: "muted small" }, `Usually ${usual}`));
   }
 
   // MARK: Abilities

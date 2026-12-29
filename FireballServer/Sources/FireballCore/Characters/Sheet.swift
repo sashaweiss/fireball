@@ -67,9 +67,27 @@ struct Sheet: Encodable, Sendable {
     }
 
     struct HitPoints: Encodable, Sendable {
+        /// A level in a class.
+        struct Level: Encodable, Equatable, Sendable {
+            let characterClass: EntryID
+            let level: Int
+            let die: Int
+            /// What it gives without a roll.
+            let usual: Int
+            let amount: Int
+            /// Whether it always gives the usual amount.
+            let isFixed: Bool
+        }
+
         let maximum: Value
+        /// The maximum without the player's modifier and override. Nil if
+        /// there are none.
+        let usualMaximum: Int?
+        let modifier: Int?
+        let override: Int?
         let current: Int
         let temporary: Int
+        let levels: [Level]
     }
 
     struct Reference: Encodable, Equatable, Sendable {

@@ -6,6 +6,9 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     struct ClassLevel: Codable, Equatable, Sendable {
         let id: EntryID
         var level: Int
+        /// What the Hit Die gave at each level in the class, before
+        /// Constitution. Those that aren't here gave the usual amount.
+        var hitPoints: [Int: Int]?
     }
 
     struct InventoryItem: Codable, Equatable, Identifiable, Sendable {
@@ -59,6 +62,10 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     // Amounts used, not left, so that a new maximum needs no fix-up.
     var damageTaken: Int
     var temporaryHitPoints: Int
+    /// Added to the maximum, until the player clears it.
+    var hitPointModifier: Int?
+    /// The maximum, whatever else would change it.
+    var hitPointOverride: Int?
     var hitDiceUsed: [EntryID: Int]
     var resourcesUsed: [PartReference: Int]
     /// By spell level.
@@ -127,6 +134,10 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         return isReserved ? "_\(result)" : result
     }
 
+    static let hitPointRolls = 1...100
+    static let hitPointModifiers = -10000...10000
+    static let hitPointOverrides = 1...10000
+
     static func read(data: Data) throws -> PlayerCharacter {
         let character = try StrictJSON.read(PlayerCharacter.self, data: data)
         let issues = character.issues
@@ -147,6 +158,11 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         let amounts = 0...1_000_000_000
         for (index, characterClass) in classes.enumerated() {
             check(characterClass.level, 1...20, path: "classes[\(index)].level")
+            for (level, amount) in characterClass.hitPoints ?? [:] {
+                let path = "classes[\(index)].hitPoints"
+                check(level, 1...20, path: path)
+                check(amount, Self.hitPointRolls, path: "\(path).\(level)")
+            }
             if classes[..<index].contains(where: { $0.id == characterClass.id }) {
                 issues.append(ContentIssue(path: "classes[\(index)].id", message: "listed twice"))
             }
@@ -161,6 +177,12 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         check(copper, amounts, path: "copper")
         check(damageTaken, amounts, path: "damageTaken")
         check(temporaryHitPoints, amounts, path: "temporaryHitPoints")
+        if let hitPointModifier {
+            check(hitPointModifier, Self.hitPointModifiers, path: "hitPointModifier")
+        }
+        if let hitPointOverride {
+            check(hitPointOverride, Self.hitPointOverrides, path: "hitPointOverride")
+        }
         for (id, used) in hitDiceUsed { check(used, amounts, path: "hitDiceUsed.\(id.string)") }
         for (level, used) in spellSlotsUsed {
             check(used, amounts, path: "spellSlotsUsed.\(level)")

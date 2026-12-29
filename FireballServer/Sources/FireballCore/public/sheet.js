@@ -263,7 +263,9 @@ export async function sheetPage(id) {
           h("div", { class: "hp-numbers" },
             h("span", { class: "stat-label" }, "Hit points"),
             h("strong", { class: hitPoints.current === 0 ? "hp-current down" : "hp-current" }, String(hitPoints.current)),
-            h("span", { class: "muted" }, " / "), value(hitPoints.maximum, { label: "Maximum hit points" }),
+            h("span", { class: "muted" }, " / "),
+            h("span", { class: hitPoints.usualMaximum === undefined ? "" : "changed" }, value(hitPoints.maximum, { label: "Maximum hit points" })),
+            hitPoints.usualMaximum !== undefined && h("span", { class: "muted" }, ` (${hitPoints.usualMaximum})`),
             hitPoints.temporary > 0 && h("span", { class: "temporary" }, ` +${hitPoints.temporary} temporary`)),
           h("div", { class: "row" },
             h("button", { type: "button", onclick: shortRest }, "Short Rest"),
@@ -274,7 +276,8 @@ export async function sheetPage(id) {
         h("div", { class: "row" }, amount,
           h("button", { type: "button", class: "danger", "data-key": "hp-damage", onclick: () => apply("damage") }, "Damage"),
           h("button", { type: "button", class: "healing", "data-key": "hp-heal", onclick: () => apply("healing") }, "Heal"),
-          h("button", { type: "button", "data-key": "hp-temporary", onclick: () => apply("temporary") }, "Temporary"))),
+          h("button", { type: "button", "data-key": "hp-temporary", onclick: () => apply("temporary") }, "Temporary"),
+          h("button", { type: "button", "data-key": "hp-maximum", onclick: changeMaximum }, "Max HP"))),
       h("div", { class: "panel stats" },
         h("div", { class: "stats-main" },
           stat("Armor Class", value(sheet.armorClass, { label: "Armor Class" })),
@@ -295,6 +298,25 @@ export async function sheetPage(id) {
     if (sheet.resources.some((r) => r.recovery.some((x) => x.on === "initiative"))) {
       change("rest", { kind: "initiative" });
     }
+  }
+
+  function changeMaximum() {
+    showDialog("Maximum hit points", (close) => {
+      const { modifier, override, usualMaximum, maximum } = sheet.hitPoints;
+      const input = (label, value, properties) => h("input", { type: "number", value: value ?? "", "aria-label": label, ...properties });
+      const inputs = { modifier: input("Modifier", modifier), override: input("Override", override, { min: 1 }) };
+      const number = ({ value }) => (value === "" ? undefined : Number(value));
+      return h("form", {
+        onsubmit: async (event) => {
+          event.preventDefault();
+          if (await change("maximum-hit-points", { modifier: number(inputs.modifier), override: number(inputs.override) })) close();
+        },
+      },
+      h("p", {}, `Usually ${usualMaximum ?? maximum.total}. These stay until you clear them.`),
+      h("label", { class: "field" }, "Modifier ", h("span", { class: "muted small" }, "Added to the maximum, such as 5 or -10"), inputs.modifier),
+      h("label", { class: "field" }, "Override ", h("span", { class: "muted small" }, "Used instead of everything else"), inputs.override),
+      h("button", { type: "submit", class: "primary" }, "Save"));
+    });
   }
 
   // Asks for the result of healing dice, already rolled but editable, so

@@ -143,6 +143,66 @@ struct SheetTests {
         #expect(try sheet { $0.damageTaken = 99 }.hitPoints.current == 0)
     }
 
+    private func maximum(
+        _ classes: [PlayerCharacter.ClassLevel],
+        constitution: Int = 10,
+        _ change: (inout PlayerCharacter) -> Void = { _ in },
+    ) throws -> Sheet.HitPoints {
+        try sheet {
+            $0.race = nil
+            $0.answers = [:]
+            $0.grants = []
+            $0.classes = classes
+            $0.baseAbilities[.con] = constitution
+            change(&$0)
+        }.hitPoints
+    }
+
+    private func level(
+        _ name: String,
+        _ level: Int,
+        _ hitPoints: [Int: Int]? = nil,
+    ) -> PlayerCharacter.ClassLevel {
+        .init(id: EntryID(trusted: "srd:class/\(name)"), level: level, hitPoints: hitPoints)
+    }
+
+    @Test
+    func levelsGiveWhatWasRolled() throws {
+        #expect(try parts(maximum([level("fighter", 4)]).maximum) == ["Fighter 28"])
+        // The first level can't be rolled, and later ones don't count yet.
+        let rolled = try maximum([level("fighter", 4, [1: 1, 2: 9, 4: 1, 5: 10])], constitution: 14)
+        #expect(parts(rolled.maximum) == ["Fighter 26", "Constitution 8"])
+        #expect(rolled.levels.map { $0.amount } == [10, 9, 6, 1])
+        #expect(rolled.levels.map { $0.usual } == [10, 6, 6, 6])
+        #expect(rolled.levels.map { $0.isFixed } == [true, false, false, false])
+        // Another class's first level can.
+        let both = try maximum([level("fighter", 1), level("wizard", 2, [1: 2])])
+        #expect(parts(both.maximum) == ["Fighter 10", "Wizard 6"])
+        #expect(both.levels.map { $0.die } == [10, 6, 6])
+        // Each level gives at least 1.
+        #expect(try maximum([level("fighter", 3, [2: 1, 3: 4])], constitution: 6).maximum.total == 11)
+    }
+
+    @Test
+    func maximumCanBeChanged() throws {
+        let fighter = [level("fighter", 4)]
+        let usual = try maximum(fighter)
+        #expect(usual.usualMaximum == nil && usual.maximum.total == 28)
+        let aided = try maximum(fighter) {
+            $0.hitPointModifier = 5
+            $0.damageTaken = 10
+        }
+        #expect(parts(aided.maximum) == ["Fighter 28", "Modifier 5"])
+        #expect(aided.usualMaximum == 28 && aided.current == 23)
+        let set = try maximum(fighter) {
+            $0.hitPointModifier = 5
+            $0.hitPointOverride = 60
+        }
+        #expect(parts(set.maximum) == ["Override 60"])
+        #expect(set.usualMaximum == 28)
+        #expect(try maximum(fighter) { $0.hitPointModifier = -99 }.maximum.total == 1)
+    }
+
     @Test
     func ownGrantsApply() throws {
         let sheet = try sheet {

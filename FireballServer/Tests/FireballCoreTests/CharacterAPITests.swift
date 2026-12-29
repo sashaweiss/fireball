@@ -170,6 +170,39 @@ struct CharacterAPITests {
     // MARK: - Hit points, resources, and rests
 
     @Test
+    func maximumHitPointsChange() async throws {
+        let name = "maximum-hit-points"
+        #expect(hitPoints(try await change(name, #"{"modifier": 5}"#)) == [19, 0])
+        // Healing goes up to the new maximum.
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "damage", "amount": 6}"#)) == [13, 0])
+        #expect(hitPoints(try await change("hit-points", #"{"kind": "healing", "amount": 99}"#)) == [19, 0])
+        #expect(hitPoints(try await change(name, #"{"modifier": 5, "override": 30}"#)) == [30, 0])
+        // Resting doesn't clear them.
+        #expect(hitPoints(try await change("rest", #"{"kind": "long"}"#)) == [30, 0])
+        #expect(await rejects(name, #"{"override": 0}"#))
+        #expect(await rejects(name, #"{"modifier": 99999}"#))
+        #expect(hitPoints(try await change(name, "{}")) == [14, 0])
+        let saved = try await CharacterStore(directory: directory.url).character(id: fighter.id)
+        #expect(saved.hitPointModifier == nil && saved.hitPointOverride == nil)
+    }
+
+    @Test
+    func rolledHitPointsAreSaved() async throws {
+        func classes(_ level: Int, _ hitPoints: String) -> String {
+            #"{"classes": [{"id": "srd:class/fighter", "level": \#(level), "hitPoints": \#(hitPoints)}]}"#
+        }
+        // 14 at 1st level, and Constitution and Dwarven Toughness give 4 each.
+        #expect(hitPoints(try await change("profile", classes(2, #"{"2": 9}"#))) == [27, 0])
+        #expect(hitPoints(try await change("profile", classes(1, #"{"2": 9}"#))) == [14, 0])
+        #expect(hitPoints(try await change("profile", classes(2, #"{"2": 9}"#))) == [27, 0])
+        #expect(await rejects("profile", classes(2, #"{"2": 0}"#)))
+        #expect(await rejects("profile", classes(2, #"{"21": 5}"#)))
+        #expect(hitPoints(try await change("profile", classes(2, "{}"))) == [24, 0])
+        let saved = try await CharacterStore(directory: directory.url).character(id: fighter.id)
+        #expect(saved.classes[0].hitPoints == nil)
+    }
+
+    @Test
     func damageUsesTemporaryHitPointsFirst() async throws {
         #expect(hitPoints(try await change("hit-points", #"{"kind": "temporary", "amount": 5}"#)) == [14, 5])
         #expect(hitPoints(try await change("hit-points", #"{"kind": "damage", "amount": 8}"#)) == [11, 0])

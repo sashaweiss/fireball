@@ -554,29 +554,58 @@ struct SheetBuilder {
     }
 
     private func hitPoints() -> Sheet.HitPoints {
+        let levels = hitPointLevels()
         let constitution = modifiers[.con] ?? 0
         var maximum = Sheet.Value()
-        var fromConstitution = 0
-        for (index, characterClass) in character.classes.enumerated() {
-            let die = hitDie(id: characterClass.id)
-            let name = content.name(id: characterClass.id)
-            // The first level gives the most the die can roll, and others
-            // the average, rounded up.
-            let levels = index == 0 ? characterClass.level - 1 : characterClass.level
-            let average = die / 2 + 1
-            maximum.add(name, (index == 0 ? die : 0) + levels * average)
-            // Each level gives at least 1.
-            fromConstitution += levels * max(1 - average, constitution)
-            if index == 0 { fromConstitution += max(1 - die, constitution) }
+        for characterClass in character.classes {
+            let amounts = levels.filter { $0.characterClass == characterClass.id }
+                .map { $0.amount }
+            maximum.add(content.name(id: characterClass.id), amounts.reduce(0, +))
         }
-        maximum.add("Constitution", fromConstitution)
-        maximum = modified(maximum, stat: .hitPointMaximum)
-        if maximum.total < 1 { maximum = Sheet.Value("Minimum", 1) }
+        // Each level gives at least 1.
+        maximum.add("Constitution", levels.reduce(0) { $0 + max(1 - $1.amount, constitution) })
+        maximum = atLeastOne(modified(maximum, stat: .hitPointMaximum))
+        let usual = maximum.total
+        if let modifier = character.hitPointModifier {
+            maximum.add("Modifier", modifier)
+            maximum = atLeastOne(maximum)
+        }
+        if let override = character.hitPointOverride { maximum = Sheet.Value("Override", override) }
+        let isChanged = character.hitPointModifier != nil || character.hitPointOverride != nil
         return Sheet.HitPoints(
             maximum: maximum,
+            usualMaximum: isChanged ? usual : nil,
+            modifier: character.hitPointModifier,
+            override: character.hitPointOverride,
             current: max(0, maximum.total - character.damageTaken),
             temporary: character.temporaryHitPoints,
+            levels: levels,
         )
+    }
+
+    private func atLeastOne(_ maximum: Sheet.Value) -> Sheet.Value {
+        maximum.total < 1 ? Sheet.Value("Minimum", 1) : maximum
+    }
+
+    /// The character's first level gives the most the die can roll, and others
+    /// what the player rolled, or the average, rounded up.
+    private func hitPointLevels() -> [Sheet.HitPoints.Level] {
+        character.classes.enumerated().flatMap { index, characterClass in
+            let die = hitDie(id: characterClass.id)
+            return (0..<characterClass.level).map { offset in
+                let level = offset + 1
+                let isFirst = index == 0 && level == 1
+                let usual = isFirst ? die : die / 2 + 1
+                return Sheet.HitPoints.Level(
+                    characterClass: characterClass.id,
+                    level: level,
+                    die: die,
+                    usual: usual,
+                    amount: isFirst ? usual : characterClass.hitPoints?[level] ?? usual,
+                    isFixed: isFirst,
+                )
+            }
+        }
     }
 
     private func resistances() -> [DamageType] {
