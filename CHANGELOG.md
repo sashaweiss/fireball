@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.0
+
+**Note:** The first time you open this version, it updates your characters and packs to a new format. Older versions of Fireball can't read them afterward.
+
+### Characters
+
+- Roll for hit points, or enter your own, at each level.
+- Change your maximum hit points from the sheet, such as for Aid.
+- See more of what goes up at each level when building a character, such as spell slots and spells known.
+- The sheet shows your spell attack and save DC at the top of Spells.
+- Optional class features replace the ones they're meant to.
+- The sheet warns you if you don't meet an Eldritch Invocation's prerequisites.
+- Effects stay listed until you turn them off or they end.
+
+### Content
+
+- Import several packs at once.
+- Go back to your character after making an item, and add it to their inventory.
+- Homebrew features can have prerequisites, and can replace other features.
+- Extra damage can apply to any mix of melee, ranged, and unarmed attacks.
+- Clearer messages when something's wrong with a pack or character.
+
+### Apps
+
+- Back and forward buttons.
+- On a Mac, Safari's keyboard shortcuts for tabs.
+
+Plus various bugfixes.
+
 ## 0.5.3
 
 - Bugfixes
