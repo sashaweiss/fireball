@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.2
+
+**Note:** This version updates your characters and packs to a new format the first time you open it. Older versions of Fireball can't read them afterward.
+
+- Track coin variants other than gold.
+- Add tabs to inventory
+- Sort equipped/attuned to the top in inventory
+- Consolidate warnings on the character sheet
+- Inline "formula help" for text fields that accept formulae
+- Add a real README!
+- Fix C-Tab in Fireball.app
+
 ## 0.6.1
 
 **Note:** This version updates your characters and packs to a new format the first time you open it. Older versions of Fireball can't read them afterward.
