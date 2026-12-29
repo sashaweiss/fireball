@@ -17,7 +17,7 @@ An import turns a source (another tool's data, a PDF, or both) into one JSON pac
 
 ## The format
 
-The code is the reference. Paths are in `FireballServer/Sources/FireballCore/`.
+The code is the reference: read the types and their comments before writing grants, since this file doesn't repeat them. Paths are in `FireballServer/Sources/FireballCore/`.
 
 | What | Where |
 | --- | --- |
@@ -32,29 +32,13 @@ The code is the reference. Paths are in `FireballServer/Sources/FireballCore/`.
 
 `packs/srd.json` has an example of nearly everything. Before writing a kind of entry, print a few similar ones from it.
 
-An abridged subrace:
-
-```json
-{
-  "id": "phb:subrace/drow",
-  "name": "Drow",
-  "text": "***Superior Darkvision.*** Accustomed to the depths of the Underdark, ...",
-  "details": { "kind": "subrace", "race": "srd:race/elf" },
-  "grants": [
-    { "type": "abilityIncrease", "id": "increase-cha", "amount": 1, "ability": "cha" },
-    { "type": "proficiency", "proficiency": "weapon.Rapier" },
-    { "type": "modifier", "stat": "sense.darkvision", "operation": "atLeast", "amount": "120" }
-  ]
-}
-```
-
 - A book's `id` is a short name (`phb`), and its entries' IDs are `<book>:<kind>/<name>`. Characters save these IDs, so keep them the same when redoing an import.
-- `author`, `license`, and `attribution` come from the source's own copyright page.
+- `author`, `license`, and `attribution` come from the source's own copyright page. Don't fill them in from memory, or credit a site that only hosts the text.
 - Don't repeat an entry that another pack has. Refer to it by its ID.
 - `text` is the full rules text in Markdown, with links to other entries as `[Shield](srd:spell/shield)`. `public/markdown.js` shows what's supported.
 - `tags` are how choices find their options. A new wizard spell needs `wizard-spell` to be offered to wizards.
 - `prose` grants are for players' homebrew. Don't use them in an import.
-- Any grant can have a `level`. Some can have `conditions`, or `isSituational` if they only apply sometimes, such as advantage on saves against being frightened. `Grant.situationalUse` says which, and what the sheet does. Situational damage, such as Sneak Attack, is an action with the activation `free`.
+- Any grant can have a `level`. Some can have `conditions`, or `isSituational` if they only apply sometimes, such as advantage on saves against being frightened. `Grant.situationalUse` says which. Situational damage, such as Sneak Attack, is an action with the activation `free`.
 - A trait's kind is `classFeature`, `racialTrait`, or `backgroundFeature`. Their IDs all say `feature/`.
 
 ## Steps
@@ -74,7 +58,7 @@ An abridged subrace:
 
 Automatic:
 
-- `swift test --package-path FireballServer --filter ContentDirectoryTests` validates the packs in `packs/`, together and each on its own with the SRD, then builds each subclass at levels 3, 11, and 20.
+- `swift test --package-path FireballServer --filter ContentDirectoryTests` validates the packs in `packs/`, together and each on its own with the SRD, then builds characters with each subclass.
 - `node --test tests/*.test.mjs` checks that the editor's forms cover every field.
 - If the format or `srd.json` changed, run all the tests with `make test`.
 
@@ -86,7 +70,8 @@ A valid pack can still be wrong, so also:
 - **Scan the text** for leftover markup (`{@`, `{#`, `{=`, `<`), `undefined`, text that's empty where the source has some, sentences that stop midway, doubled paragraphs, and mentions of the source's own interface.
 - **Compare numbers.** For each entry with grants, compare its dice, uses, ranges, and rest types with the ones in its text.
 - **Compare class tables by script** with the sheet's numbers, at every level with every subclass.
-- **Check every class's Ability Score Improvements.** Compare their levels with its table: usually 4, 8, 12, 16, and 19, but some classes have more. Each has to be a choice, as in the SRD's classes, and not only text. `ContentDirectoryTests` checks the usual levels.
+- **Check every class's Ability Score Improvements.** Compare their levels with its table: usually 4, 8, 12, 16, and 19, but some classes have more. Each has to be a choice, as in the SRD's classes, and not only text.
+- **Check what other packs should say about this one.** An optional feature that takes the place of others lists them in `replaces`, across books: a new subclass can belong in the list on a feature in an older pack.
 - **Check that spells can be picked.** Every spell needs a class's tag, or a feature that grants it. For a new class, compare what the picker offers at each level with the printed list.
 - **Use everything once through the API**, on a scratch server: every action, potion, item, feat, option, and spell. Validation doesn't catch an action that can't be used, or an effect that does nothing.
 - **Export the pack, and import the export** on a clean server. If someone else will use it, import it into the latest release too.
@@ -101,7 +86,6 @@ A valid pack can still be wrong, so also:
 - A book can refer to another that isn't there: those references are ignored. A wrong ID in a book that is there is an error.
 - For an expansion to another book, refer to that book's entries and don't repeat them. Test with it and without it.
 - `ContentDirectoryTests` fails for a subclass that grants something from a book that isn't there. Run it with that book too.
-- To put other books' spells on a class's list, use a `spellList` grant with the class's tag.
 - The IDs of an entry's parts (choices, options, resources, scaling values) have to be unique within it. A scaling value and a resource with the same name often clash.
 - Subclass short names repeat across classes (War, Wild Magic, Shadow). Key them by class too.
 - Ignore case when looking up items and spells by name.
@@ -110,7 +94,6 @@ A valid pack can still be wrong, so also:
 
 ### Mechanics
 
-- A `modifier` can't add dice. For extra damage, use `hitDamage`.
 - Watch for the other edition's rules, in the source and in what you remember. The 2024 rules differ on rituals, Martial Arts weapons, shields, and short rests, among others.
 - Check every free casting for a limit ("once per long rest"), and every limited one for whether it's really limited.
 - Set `isHalfOnSuccess` only if the text says half damage on a success.
@@ -125,10 +108,7 @@ A valid pack can still be wrong, so also:
 - A fixed number of prepared spells is a choice with the ID `prepared`, whose `count` is a scaling value.
 - `attacksPerAction` with `add` applies before Extra Attack's `atLeast`, so they don't stack. For senses, `atLeast` applies before `add`.
 - Expertise without proficiency only gives a warning. Grant both if the text gives both.
-- Formulas can't read skill bonuses or ability scores, only modifiers.
-- An attack's `ability` is an alternative to Strength or Dexterity, not a replacement.
 - Resistance to only nonmagical damage can't be expressed. Leave it as text instead of granting all of it.
-- `outlastsRest` is for effects that last for days, not hours.
 - A pack can't raise the maximum of another pack's resource. Add a separate resource, with its own copy of each action.
 - Optional rules, and tables that a GM rolls on, are `rule` entries.
 
@@ -159,4 +139,7 @@ A valid pack can still be wrong, so also:
 - Keep a list of words with real hyphens. Joining lines can't tell them from split words.
 - Drop capitals and small capitals are often separate runs. Check first words and names.
 - When linking names, try the whole phrase before splitting it. Link conditions only where the text means the condition.
-- One-letter italics (`*C*`) show their asterisks in the app.
+
+## If this is out of date
+
+The code is right, and this isn't. If something here turns out to be stale, wrong, or missing, finish the task, then propose an edit to this file. Prefer deleting what the code already says.
