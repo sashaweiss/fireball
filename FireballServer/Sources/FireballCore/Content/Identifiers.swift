@@ -8,7 +8,7 @@ private func isIdentifier(_ string: String, punctuation: String) -> Bool {
 }
 
 /// Identifies an entry across all packs, and never changes. Readable for the
-/// SRD (`srd:weapon/longsword`), a UUID for homebrew.
+/// SRD (`srd:weapon/longsword`), a UUID for what's made here.
 struct EntryID: StringCodable {
     let string: String
 
@@ -24,7 +24,9 @@ struct EntryID: StringCodable {
         self.string = string
     }
 
-    /// Nil for homebrew.
+    func replacing(_ ids: [EntryID: EntryID]) -> EntryID { ids[self] ?? self }
+
+    /// Nil if it's a UUID.
     var pack: String? {
         string.contains(":") ? string.split(separator: ":").first.map { String($0) } : nil
     }
@@ -82,6 +84,10 @@ struct PartReference: StringCodable {
             entry = nil
             part = try PartID(string: string)
         }
+    }
+
+    func replacing(_ ids: [EntryID: EntryID]) -> PartReference {
+        PartReference(entry: entry.map { $0.replacing(ids) }, part: part)
     }
 
     var string: String {

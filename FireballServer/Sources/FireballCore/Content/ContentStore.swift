@@ -9,7 +9,8 @@ struct RejectedEntry: Sendable {
 }
 
 /// Loads and saves rules content: the bundled SRD, other books in `packs/`, and
-/// homebrew in `packs/homebrew/`.
+/// homebrew in `packs/homebrew/`. Only homebrew can be edited, and only the
+/// folder says which a pack is.
 actor ContentStore {
     static let srd: Pack = {
         do {
@@ -231,8 +232,12 @@ actor ContentStore {
             // Copies work without it.
             var copy = entry
             copy.copiedFrom = []
+            guard entry.id != id else { return false }
             let written = String(decoding: try StrictJSON.write(copy), as: UTF8.self)
-            return entry.id != id && written.contains(id.string)
+            // It might only have part of a longer ID.
+            guard written.contains(id.string) else { return false }
+            let other = EntryID(trusted: UUID().uuidString)
+            return try Entry.replacing([id: other], in: [copy]) != [copy]
         }
         guard users.isEmpty else {
             let names = users.map { $0.name }.sorted().formatted(.list(type: .and))
@@ -317,34 +322,118 @@ actor ContentStore {
         return ("\(Self.fileName(pack.name)).json", try StrictJSON.write(pack))
     }
 
-    /// Adds a pack from a file. With `isReplacing`, it can take the place of one
-    /// with the same ID.
-    func importPack(data: Data, isReplacing: Bool) throws -> PackImport {
-        let pack = try StrictJSON.read(Pack.self, data: data)
-        guard pack.id != Self.srd.id else { throw ContentError("the SRD is already included") }
+    /// Checks that a pack from a file can be a book or homebrew. It might be one
+    /// that's already here.
+    func checkImport(data: Data) throws -> PackCheck {
         let loaded = load()
-        let existing = (loaded.books + loaded.packs).first { $0.pack.id == pack.id }
-        if let existing, !isReplacing {
-            return PackImport(name: pack.name, isAdded: false, existing: existing.pack.name)
+        let result: (pack: Pack, existing: InstalledPack?)
+        do {
+            result = try readImport(data: data, isNewHomebrew: true, loaded: loaded)
+        } catch {
+            result = try readImport(data: data, isNewHomebrew: false, loaded: loaded)
         }
-        let isBook = UUID(uuidString: pack.id) == nil
-        let problems = newProblems(
-            books: loaded.books.map { $0.pack }.filter { $0.id != pack.id } + (isBook ? [pack] : []),
-            packs: loaded.packs.map { $0.pack }.filter { $0.id != pack.id } + (isBook ? [] : [pack]),
-            // Checked even if it's off, so that it can be turned on.
-            disabledPacks: loaded.settings.disabledPacks.filter { $0 != pack.id },
+        return PackCheck(
+            name: result.pack.name,
+            existing: result.existing.map {
+                PackCheck.Existing(name: $0.pack.name, isHomebrew: $0.isHomebrew)
+            },
+        )
+    }
+
+    func importPack(data: Data, isHomebrew: Bool) throws {
+        let loaded = load()
+        let (pack, existing) = try readImport(
+            data: data,
+            isNewHomebrew: isHomebrew,
             loaded: loaded,
         )
+        guard existing == nil else { throw ContentError("you already have this pack") }
+        let directory = isHomebrew ? homebrewDirectory : booksDirectory
+        let file = unusedFile(name: pack.name, directory: directory)
+        try write(pack, file: file, loaded: loaded)
+    }
+
+    /// The new one takes the place of the one with the same ID.
+    func replacePack(data: Data) throws {
+        let loaded = load()
+        let (pack, existing) = try readImport(data: data, isNewHomebrew: true, loaded: loaded)
+        guard let existing else { throw Self.noSuchPack }
+        try keepRemoved(file: existing.file)
+        try write(pack, file: existing.file, loaded: loaded)
+    }
+
+    private typealias InstalledPack = (file: URL, pack: Pack, isHomebrew: Bool)
+
+    /// Throws if the pack couldn't be used. `isNewHomebrew` only matters if it
+    /// isn't here yet.
+    private func readImport(
+        data: Data,
+        isNewHomebrew: Bool,
+        loaded: Snapshot,
+    ) throws -> (pack: Pack, existing: InstalledPack?) {
+        let pack = try StrictJSON.read(Pack.self, data: data)
+        guard pack.id != Self.srd.id else { throw ContentError("the SRD is already included") }
+        // It's in the API's paths, next to these.
+        guard
+            pack.id.wholeMatch(of: /[A-Za-z0-9._-]+/) != nil,
+            ![".", "..", "check", "enabled", "import", "replace"].contains(pack.id)
+        else { throw ContentError("a pack's ID can't be '\(pack.id)'") }
+        let installed = loaded.books.map { (file: $0.file, pack: $0.pack, isHomebrew: false) }
+            + loaded.packs.map { (file: $0.file, pack: $0.pack, isHomebrew: true) }
+        let existing = installed.first { $0.pack.id == pack.id }
+        try checkNew(pack, isHomebrew: existing?.isHomebrew ?? isNewHomebrew, loaded: loaded)
+        return (pack, existing)
+    }
+
+    private func checkNew(_ pack: Pack, isHomebrew: Bool, loaded: Snapshot) throws {
+        let books = loaded.books.map { $0.pack }.filter { $0.id != pack.id }
+            + (isHomebrew ? [] : [pack])
+        let packs = loaded.packs.map { $0.pack }.filter { $0.id != pack.id }
+            + (isHomebrew ? [pack] : [])
+        // Checked even if it's off, so that it can be turned on.
+        let disabledPacks = loaded.settings.disabledPacks.filter { $0 != pack.id }
+        var problems = newProblems(
+            books: books,
+            packs: packs,
+            disabledPacks: disabledPacks,
+            loaded: loaded,
+        )
+        if problems.isEmpty {
+            // Another pack with its name might already have the same problems.
+            let content = content(
+                books: books,
+                packs: packs,
+                disabledPacks: disabledPacks,
+                loaded: loaded,
+            )
+            if !content.packs.contains(where: { $0.id == pack.id }) {
+                problems = content.problems.filter { $0.source == pack.name }
+                    .flatMap { problem in problem.issues.map { "\(problem.source): \($0)" } }
+            }
+        }
         guard problems.isEmpty else {
             let more = problems.count > 5 ? ["and \(problems.count - 5) more"] : []
             let list = (problems.prefix(5).map { "\($0)" } + more).joined(separator: "; ")
-            throw ContentError("This pack can't be used: \(list)")
+            let isOwn = problems.contains { $0.hasPrefix("\(pack.name): ") }
+            let summary = isOwn ? "This pack can't be used" : "This would break others"
+            throw ContentError("\(summary): \(list)")
         }
-        let folder = isBook ? booksDirectory : homebrewDirectory
-        let file = existing?.file ?? unusedFile(name: isBook ? pack.id : pack.name, directory: folder)
-        if let existing { try keepRemoved(file: existing.file) }
-        try write(pack, file: file, loaded: loaded)
-        return PackImport(name: pack.name, isAdded: true, existing: existing?.pack.name)
+    }
+
+    /// Makes a homebrew pack from any other, for editing. Characters keep using
+    /// the original.
+    func copyPack(id: String) throws -> PackCopy {
+        let loaded = load()
+        let all = (loaded.books + loaded.packs).map { $0.pack }
+        guard let original = all.first(where: { $0.id == id }) else { throw Self.noSuchPack }
+        let suffixes = ["(copy)"] + (2...all.count + 2).map { "(copy \($0))" }
+        let names = suffixes.map { "\(original.name) \($0)" }
+        let name = names.first { name in !all.contains { $0.name == name } } ?? names[0]
+        let copy = try original.copy(name: name)
+        try checkNew(copy, isHomebrew: true, loaded: loaded)
+        let file = unusedFile(name: copy.name, directory: homebrewDirectory)
+        try write(copy, file: file, loaded: loaded)
+        return PackCopy(id: copy.id, name: copy.name)
     }
 
     /// Stops using a pack. Its file goes in `removed/`, in case it's the only
@@ -384,7 +473,8 @@ actor ContentStore {
     /// Only what works in any system's file names.
     private static func fileName(_ name: String) -> String {
         let words = name.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
-        return words.isEmpty ? "pack" : words.joined(separator: "-")
+        // Leaves room for a number and an extension.
+        return words.isEmpty ? "pack" : String(words.joined(separator: "-").prefix(200))
     }
 
     private func unusedFile(name: String, directory: URL) -> URL {
@@ -519,9 +609,19 @@ struct PackList: Encodable, Sendable {
     let problems: [ContentProblem]
 }
 
-struct PackImport: Encodable, Sendable {
+/// What importing a pack would do.
+struct PackCheck: Encodable, Sendable {
+    struct Existing: Encodable, Sendable {
+        let name: String
+        let isHomebrew: Bool
+    }
+
     let name: String
-    /// False if the player has to agree to replace `existing` first.
-    let isAdded: Bool
-    let existing: String?
+    /// The one it would replace.
+    let existing: Existing?
+}
+
+struct PackCopy: Encodable, Sendable {
+    let id: String
+    let name: String
 }

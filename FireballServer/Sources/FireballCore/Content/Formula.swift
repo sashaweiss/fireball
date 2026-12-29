@@ -43,6 +43,14 @@ struct Formula: StringCodable {
         expression = try parser.parse()
     }
 
+    /// Only scaling values refer to entries.
+    func replacing(_ ids: [EntryID: EntryID]) throws -> Formula {
+        try Formula(string: string.replacing(#/(scale\s*\(\s*)([^()#\s]+)#/#) { match in
+            let id = EntryID(trusted: String(match.output.2))
+            return "\(match.output.1)\(id.replacing(ids).string)#"
+        })
+    }
+
     /// The parts that aren't made of other parts.
     var leaves: [Expression] {
         Self.leaves(expression, isInFunction: false).map { $0.leaf }

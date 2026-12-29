@@ -779,6 +779,8 @@ dialog > header button.plain:hover { background: var(--soft); }
 .new-choices:not(:empty) { margin-top: var(--space-2); }
 .new-choices input { flex: 1; }
 
+/* Narrow windows put the buttons below the name. */
+.packs .grow { min-width: 180px; }
 .packs li { padding: var(--space-3) 0; border-top: 1px solid var(--hairline); }
 
 .level { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }

@@ -86,7 +86,10 @@ struct ContentSummary: Encodable {
                 )
             }
         }
+        // A copy of a pack has the same one.
+        var seen: Set<String> = []
         attributions = content.packs.compactMap { $0.attribution }
+            .filter { seen.insert($0).inserted }
         problems = content.problems
         broken = rejected.filter { !$0.issues.isEmpty }
             .map { Sheet.Reference(id: $0.entry.id, name: $0.entry.name) }

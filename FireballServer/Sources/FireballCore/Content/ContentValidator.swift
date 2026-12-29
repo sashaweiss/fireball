@@ -641,7 +641,7 @@ struct ContentValidator {
 
     // MARK: - Lookups
 
-    /// Nil for homebrew.
+    /// Nil if it's a UUID.
     private static func book(id: EntryID) -> Substring? {
         let parts = id.string.split(separator: ":", maxSplits: 1)
         return parts.count == 2 ? parts[0] : nil

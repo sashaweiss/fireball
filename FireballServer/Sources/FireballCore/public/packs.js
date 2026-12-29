@@ -23,6 +23,27 @@ export function newPack(onMade) {
   });
 }
 
+// Shows a dialog, and waits for what's passed to `answer`, or undefined if the
+// player closes it.
+const ask = (title, build) => new Promise((resolve) => {
+  let answer;
+  showDialog(title, (close) => build((x) => { answer = x; close(); })).addEventListener("close", () => resolve(answer));
+});
+
+const askKind = (name) => ask(`Add ${name}?`, (answer) => {
+  const option = (kind, label, hint, isDefault) => h("p", {},
+    h("button", { type: "button", class: isDefault && "primary", onclick: () => answer(kind) }, label), " ", h("span", { class: "muted small" }, hint));
+  return [
+    option("book", "Add as a book", "Read-only, but you can edit a copy.", true),
+    option("homebrew", "Add to my homebrew", "Editable."),
+  ];
+});
+
+const askReplace = ({ name, isHomebrew }, file) => ask(`Replace ${name}?`, (answer) => [
+  h("p", {}, `You already have this pack. Replacing it uses the version in ${file}${isHomebrew ? ", and loses any changes you made to the one you have" : ""}.`),
+  h("button", { type: "button", class: "primary", onclick: () => answer(true) }, "Replace it"),
+]);
+
 export async function packsPage() {
   document.title = "Packs · Fireball";
   const page = h("main", { class: "medium" });
@@ -45,29 +66,38 @@ export async function packsPage() {
     }
   };
 
-  const file = h("input", { type: "file", accept: ".json,application/json", multiple: true, hidden: true, onchange: () => importFiles([...file.files]) });
+  const file = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: () => { if (file.files[0]) importFile(file.files[0]); } });
 
-  async function importFiles(files) {
+  async function importFile(x) {
     // Picking the same file again counts as a change.
     file.value = "";
-    for (const x of files) {
-      try {
-        await importPack(x);
-      } catch (error) {
-        showDialog(`Couldn't import ${x.name}`, () => h("p", {}, error instanceof SyntaxError ? "It isn't a Fireball pack." : error.message));
-      }
+    try {
+      const pack = JSON.parse(await x.text());
+      const { name, existing } = await post("packs/check", pack);
+      const kind = existing ? undefined : await askKind(name);
+      if (existing ? !await askReplace(existing, x.name) : !kind) return;
+      await post(existing ? "packs/replace" : `packs/import/${kind}`, pack);
+      await refresh();
+      toast(`Added ${name}`);
+    } catch (error) {
+      showDialog(`Couldn't import ${x.name}`, () => h("p", {}, error instanceof SyntaxError ? "It isn't a Fireball pack." : error.message));
     }
-    await refresh();
   }
 
-  async function importPack(x) {
-    const pack = JSON.parse(await x.text());
-    const { isAdded, existing, name } = await post("packs/import", pack);
-    if (isAdded) return toast(`Added ${name}`);
-    return showDialog(`Replace ${existing}?`, (close) => [
-      h("p", {}, `You already have this pack. Replacing it uses the version in ${x.name}, and loses any changes made to homebrew in the one you have.`),
-      h("button", { type: "button", class: "primary", onclick: () => { close(); change(() => post("packs/replace", pack)); } }, "Replace it"),
-    ]);
+  async function copy(pack) {
+    let made;
+    if (!await change(async () => { made = await post(`packs/${encodeURIComponent(pack.id)}/copy`); })) return;
+    if (!pack.isEnabled) {
+      toast(`Made ${made.name}`);
+      return;
+    }
+    if (await ask(`Made ${made.name}`, (answer) => [
+      h("p", {}, `Turn off ${pack.name}, so that choices don't list everything twice?`),
+      h("p", {}, "Characters that use it won't switch to the copy. What they picked from it does nothing while it's off."),
+      h("div", { class: "row" },
+        h("button", { type: "button", class: "primary", onclick: () => answer(false) }, "Keep both on"),
+        h("button", { type: "button", onclick: () => answer(true) }, "Turn it off")),
+    ])) await setEnabled([pack], false);
   }
 
   function edit(pack) {
@@ -77,7 +107,7 @@ export async function packsPage() {
       return h("form", {
         onsubmit: async (event) => {
           event.preventDefault();
-          if (await change(() => post(`packs/${pack.id}`, { name: name.value, author: author.value }))) close();
+          if (await change(() => post(`packs/${encodeURIComponent(pack.id)}`, { name: name.value, author: author.value }))) close();
         },
       },
       h("label", { class: "field" }, "Name", name), h("label", { class: "field" }, "Author", author),
@@ -90,7 +120,7 @@ export async function packsPage() {
       h("p", {}, "Characters that use it keep their choices, but those won't do anything until it's back."),
       h("p", {}, "The file isn't deleted. It moves to the “removed” folder, and you can import it again from there."),
       h("button", { type: "button", class: "primary danger", onclick: async () => {
-        if (await change(() => remove(`packs/${pack.id}`))) close();
+        if (await change(() => remove(`packs/${encodeURIComponent(pack.id)}`))) close();
       } }, "Remove"),
     ]);
   }
@@ -110,9 +140,11 @@ export async function packsPage() {
           onchange: async (event) => { if (!await setEnabled([pack], event.target.checked)) render(); },
         }),
         pack.isEnabled ? h("a", { class: "grow", href: `/content?source=${encodeURIComponent(pack.id)}` }, pack.name) : h("span", { class: "grow muted" }, pack.name),
-        pack.kind === "homebrew" && h("button", { type: "button", "aria-label": `Rename ${pack.name}`, onclick: () => edit(pack) }, "Rename"),
-        h("a", { class: "button", href: `/api/packs/${pack.id}/file`, download: "", "aria-label": `Export ${pack.name}` }, "Export"),
-        pack.kind !== "srd" && h("button", { type: "button", "aria-label": `Remove ${pack.name}`, onclick: () => confirmRemove(pack) }, "Remove")),
+        h("div", { class: "row" },
+          pack.kind === "homebrew" && h("button", { type: "button", "aria-label": `Rename ${pack.name}`, onclick: () => edit(pack) }, "Rename"),
+          pack.kind !== "srd" && h("button", { type: "button", "aria-label": `Make a copy of ${pack.name}`, onclick: () => copy(pack) }, "Make a copy"),
+          h("a", { class: "button", href: `/api/packs/${encodeURIComponent(pack.id)}/file`, download: "", "aria-label": `Export ${pack.name}` }, "Export"),
+          pack.kind !== "srd" && h("button", { type: "button", "aria-label": `Remove ${pack.name}`, onclick: () => confirmRemove(pack) }, "Remove"))),
       h("div", { class: "muted small" }, facts),
       pack.isEnabled && !pack.isInUse && h("p", { class: "issue" }, "Not in use, because of the problems above."));
   }
@@ -136,9 +168,9 @@ export async function packsPage() {
       h("p", {}, "Clear a pack's checkbox to turn it off for every character. They keep what they picked from it, for when it's back on."),
       list.problems.length > 0 && h("div", { class: "warnings", role: "alert" }, h("strong", {}, "Some content couldn't be used"),
         h("ul", {}, list.problems.map((x) => h("li", {}, `${x.source}: `, x.issues.slice(0, 5).map((y) => [y.path, y.message].filter(Boolean).join(": ")).join("; "))))),
-      group("Homebrew", "What you make goes in one of these.", list.packs.filter((x) => x.kind === "homebrew"),
+      group("Homebrew", "What you make goes in one of these. Only these can be edited.", list.packs.filter((x) => x.kind === "homebrew"),
         h("button", { type: "button", "data-key": "new-pack", onclick: () => newPack(() => refresh()) }, "New pack…")),
-      group("Books", undefined, list.packs.filter((x) => x.kind !== "homebrew")),
+      group("Books", "Read-only. To change something, make a copy.", list.packs.filter((x) => x.kind !== "homebrew")),
       h("p", { class: "muted small" }, "Files are in ", h("code", {}, list.directory)),
     ]);
   }

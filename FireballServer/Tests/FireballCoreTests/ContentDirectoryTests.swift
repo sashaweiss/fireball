@@ -18,7 +18,7 @@ struct ContentDirectoryTests {
             .filter { $0.pathExtension == "json" && $0.lastPathComponent != "srd.json" }
     }()
 
-    private static let books = files.compactMap {
+    static let books = files.compactMap {
         try? StrictJSON.read(Pack.self, data: Data(contentsOf: $0))
     }
 

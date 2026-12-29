@@ -102,11 +102,9 @@ struct ContentAPITests {
         #expect((file["entries"] as? [Any])?.count == 1)
         #expect(try await send("DELETE", "packs/\(first)").status == 200)
         #expect(names("removed") == ["tides.json"] && names("packs/homebrew") == ["tides-2.json"])
-        #expect(try await send("POST", "packs/import", file).body["isAdded"] as? Bool == true)
+        #expect(try await send("POST", "packs/import/homebrew", file).status == 201)
         #expect(names("packs/homebrew") == ["reefs.json", "tides-2.json"])
-        let again = try await send("POST", "packs/import", file).body
-        #expect(again["isAdded"] as? Bool == false && again["existing"] as? String == "Reefs")
-        #expect(try await send("POST", "packs/replace", file).body["isAdded"] as? Bool == true)
+        #expect(try await send("POST", "packs/replace", file).status == 200)
         #expect(names("packs/homebrew").count == 2 && names("removed").count == 2)
     }
 
@@ -176,8 +174,8 @@ struct ContentAPITests {
             let packs = try #require(list["packs"] as? [[String: Any]])
             return try #require(packs.first { $0["id"] as? String == "tides" })
         }
-        let imported = try await send("POST", "packs/import", book())
-        #expect(imported.status == 200, "\(imported.body)")
+        let imported = try await send("POST", "packs/import/book", book())
+        #expect(imported.status == 201, "\(imported.body)")
         // The only item that the variant fits is in the book.
         let user = feature(grants: [["type": "entry", "entry": used]])
         var variant = feature(grants: [])
@@ -209,7 +207,7 @@ struct ContentAPITests {
         // Importing it again after removing it turns it on.
         try await turn(on: false)
         #expect(try await send("DELETE", "packs/tides").status == 200)
-        #expect(try await send("POST", "packs/import", book()).status == 200)
+        #expect(try await send("POST", "packs/import/book", book()).status == 201)
         #expect(try await listed()["isInUse"] as? Bool == true)
     }
 
@@ -221,8 +219,8 @@ struct ContentAPITests {
             "name": "Book of Tides",
             "entries": [feature(id: "tides:feature/a", grants: [])],
         ]
-        #expect(try await send("POST", "packs/import", book).status == 200)
-        #expect(names("packs") == ["tides.json"])
+        #expect(try await send("POST", "packs/import/book", book).status == 201)
+        #expect(names("packs") == ["book-of-tides.json"])
         var changed = feature(id: "tides:feature/a", grants: [])
         changed["name"] = "Changed"
         let refused = try await save(changed)
@@ -234,11 +232,316 @@ struct ContentAPITests {
         var broken = book
         broken["id"] = "broken"
         broken["entries"] = [feature(id: "broken:x", grants: [["type": "entry", "entry": "broken:y"]])]
-        #expect(try await send("POST", "packs/import", broken).status == 400)
+        #expect(try await send("POST", "packs/import/book", broken).status == 400)
         broken["id"] = "srd"
-        #expect(try await send("POST", "packs/import", broken).status == 400)
+        #expect(try await send("POST", "packs/import/book", broken).status == 400)
         #expect(try await send("DELETE", "packs/srd").status == 400)
-        #expect(names("packs") == ["tides.json"])
+        #expect(names("packs") == ["book-of-tides.json"])
+    }
+
+    // MARK: - Importing and copying packs
+
+    private func pack(
+        id: String = UUID().uuidString,
+        name: String = "Reefs",
+        entries: [[String: Any]] = [],
+    ) -> [String: Any] {
+        ["schemaVersion": 1, "id": id, "name": name, "entries": entries]
+    }
+
+    private func listed(_ id: Any?) async throws -> [String: Any]? {
+        let list = try await send("GET", "packs").body
+        #expect((list["problems"] as? [Any])?.isEmpty == true)
+        return (list["packs"] as? [[String: Any]])?.first { $0["id"] as? String == id as? String }
+    }
+
+    /// The kind is what the player picked, whatever the IDs look like.
+    @Test(arguments: ["book", "homebrew"], [true, false])
+    func importsEitherKind(kind: String, isUUID: Bool) async throws {
+        let id = isUUID ? UUID().uuidString : "reefs"
+        let used = isUUID ? UUID().uuidString : "reefs:a"
+        let file = pack(id: id, entries: [feature(id: used, grants: [])])
+        let folder = kind == "book" ? "packs" : "packs/homebrew"
+
+        let check = try await send("POST", "packs/check", file)
+        #expect(check.status == 200 && check.body["name"] as? String == "Reefs")
+        #expect(check.body["existing"] == nil && names(folder) == [])
+        #expect(try await send("POST", "packs/replace", file).status == 400)
+        #expect(try await send("POST", "packs/import", file).status != 200)
+        #expect(try await send("POST", "packs/import/srd", file).status != 200)
+        #expect(try await send("POST", "packs/import/\(kind)", file).status == 201)
+        #expect(names("packs").count + names("packs/homebrew").count == 1)
+        #expect(names(folder) == ["reefs.json"])
+        #expect(try await listed(id)?["kind"] as? String == kind)
+
+        // The other kind can't take its place, and neither can another file.
+        for other in ["book", "homebrew"] {
+            #expect(try await send("POST", "packs/import/\(other)", file).status == 400)
+        }
+        var changed = feature(id: used, grants: [])
+        changed["name"] = "Changed"
+        #expect(try await save(changed).status == (kind == "book" ? 400 : 200))
+        let isHomebrew = try await send("GET", "entries/\(used)").body["isHomebrew"] as? Bool
+        #expect(isHomebrew == (kind == "homebrew"))
+
+        // Replacing it keeps its kind and its file, and keeps the old one.
+        let newer = pack(id: id, name: "Reefs 2", entries: [feature(id: used, grants: [])])
+        let existing = try await send("POST", "packs/check", newer).body["existing"]
+        #expect((existing as? [String: Any])?["name"] as? String == "Reefs")
+        #expect((existing as? [String: Any])?["isHomebrew"] as? Bool == (kind == "homebrew"))
+        let before = names(folder)
+        #expect(try await send("POST", "packs/replace", newer).status == 200)
+        #expect(names(folder) == before && names("removed").count == 1)
+        #expect(try await listed(id)?["kind"] as? String == kind)
+        #expect(try await listed(id)?["name"] as? String == "Reefs 2")
+        #expect(try await entry(used)["name"] as? String == "Test")
+
+        // What uses it works while it's off.
+        let user = feature(grants: [["type": "entry", "entry": used]])
+        #expect(try await save(user).status == 200)
+        let off: [String: Any] = ["packs": [id], "isEnabled": false]
+        #expect(try await send("POST", "packs/enabled", off).status == 200)
+        #expect(try await listed(id)?["isInUse"] as? Bool == false)
+        #expect(try await send("GET", "entries/\(user["id"]!)").status == 200)
+    }
+
+    @Test
+    func readsPacksInEitherFolder() async throws {
+        let id = UUID().uuidString
+        for (path, file) in [
+            ("packs/book.json", pack(id: id, entries: [feature(grants: [])])),
+            ("packs/homebrew/mine.json", pack(id: "mine", entries: [feature(id: "mine:a", grants: [])])),
+        ] {
+            try directory.write(try JSONSerialization.data(withJSONObject: file), path: path)
+        }
+        #expect(try await listed(id)?["kind"] as? String == "book")
+        #expect(try await listed("mine")?["kind"] as? String == "homebrew")
+        #expect(try await save(feature(id: "mine:a", grants: [])).status == 200)
+    }
+
+    /// Someone's pack might need another of theirs, whichever kind each is.
+    @Test
+    func booksCanReferToHomebrew() async throws {
+        let used = UUID().uuidString
+        let homebrew = pack(entries: [feature(id: used, grants: [])])
+        let book = pack(name: "Tides", entries: [
+            feature(grants: [["type": "entry", "entry": used]]),
+        ])
+        #expect(try await send("POST", "packs/check", book).status == 400)
+        #expect(try await send("POST", "packs/import/homebrew", homebrew).status == 201)
+        #expect(try await send("POST", "packs/import/book", book).status == 201)
+        #expect(try await listed(book["id"])?["isInUse"] as? Bool == true)
+    }
+
+    /// Homebrew never stops a book that works without it.
+    @Test
+    func homebrewCannotBreakBooks() async throws {
+        let grants: [[String: Any]] = [["type": "entry", "entry": "reefs:x"]]
+        let book = pack(id: "tides", name: "Tides", entries: [feature(id: "tides:a", grants: grants)])
+        try directory.write(
+            try JSONSerialization.data(withJSONObject: book),
+            path: "packs/tides.json",
+        )
+        let loop: [[String: Any]] = [["type": "entry", "entry": "tides:a"]]
+        for entry in [
+            feature(id: "reefs:y", grants: []),
+            feature(id: "reefs:x", grants: loop),
+            feature(id: "tides:a", grants: []),
+        ] {
+            let homebrew = pack(id: "reefs", entries: [entry])
+            try directory.write(
+                try JSONSerialization.data(withJSONObject: homebrew),
+                path: "packs/homebrew/reefs.json",
+            )
+            let list = try await send("GET", "packs").body
+            let packs = try #require(list["packs"] as? [[String: Any]])
+            let tides = try #require(packs.first { $0["id"] as? String == "tides" })
+            #expect(tides["isInUse"] as? Bool == true, "\(entry["id"] ?? "")")
+        }
+    }
+
+    /// A book that needs homebrew comes after it.
+    @Test
+    func booksThatNeedHomebrewCannotBreakIt() throws {
+        func read(_ id: String, _ entry: String, uses used: String? = nil) throws -> Pack {
+            let grants = used.map { [["type": "entry", "entry": $0]] } ?? []
+            let file = pack(id: id, name: id, entries: [feature(id: entry, grants: grants)])
+            let data = try JSONSerialization.data(withJSONObject: file)
+            return try StrictJSON.read(Pack.self, data: data)
+        }
+        let used = UUID().uuidString
+        let content = Content(
+            srd: ContentStore.srd,
+            books: [try read("tides", "tides:a", uses: used)],
+            homebrew: [try read("reefs", "reefs:a", uses: "tides:z"), try read("base", used)],
+        )
+        #expect(content.packs.dropFirst().map { $0.id } == ["reefs", "base", "tides"])
+        #expect(content.bookIDs == ["srd", "tides"])
+        let without = Content(
+            srd: ContentStore.srd,
+            books: [try read("tides", "tides:a", uses: used)],
+            homebrew: [try read("base", used)],
+        )
+        #expect(without.problems == [] && without.bookIDs == ["srd", "tides"])
+    }
+
+    /// Homebrew that lacks what a book refers to doesn't stop its import.
+    @Test
+    func checksWhetherEitherKindWorks() async throws {
+        let homebrew = pack(id: "reefs", entries: [feature(id: "reefs:y", grants: [])])
+        let grants: [[String: Any]] = [["type": "entry", "entry": "reefs:x"]]
+        let book = pack(id: "tides", name: "Tides", entries: [feature(id: "tides:a", grants: grants)])
+        #expect(try await send("POST", "packs/import/homebrew", homebrew).status == 201)
+        #expect(try await send("POST", "packs/check", book).status == 200)
+        #expect(try await send("POST", "packs/import/book", book).status == 201)
+    }
+
+    /// The book's file is broken, so the other one is used, and can be edited.
+    @Test
+    func usesHomebrewInsteadOfABrokenBookWithItsID() async throws {
+        let missing: [[String: Any]] = [["type": "entry", "entry": "tides:missing"]]
+        for (path, grants) in [("packs/tides.json", missing), ("packs/homebrew/tides.json", [])] {
+            let file = pack(id: "tides", entries: [feature(id: "tides:a", grants: grants)])
+            try directory.write(try JSONSerialization.data(withJSONObject: file), path: path)
+        }
+        let used = try await send("GET", "entries/tides:a").body
+        #expect(used["isHomebrew"] as? Bool == true)
+    }
+
+    @Test
+    func deletesEntriesWhoseIDsStartOthers() async throws {
+        let link = feature(id: "tides:c", grants: []).merging(["text": "[A](tides:a-b)"]) { $1 }
+        let file = pack(id: "tides", entries: [
+            feature(id: "tides:a", grants: []),
+            feature(id: "tides:a-b", grants: []),
+            link,
+        ])
+        #expect(try await send("POST", "packs/import/homebrew", file).status == 201)
+        #expect(try await send("DELETE", "entries/tides:a").status == 200)
+        #expect(try await send("DELETE", "entries/tides:a-b").status == 400)
+    }
+
+    @Test(arguments: ["../entries/x", "a/b", "a?b", "..", "", "check", "import"])
+    func refusesPackIDsThatPathsCannotHave(id: String) async throws {
+        #expect(try await send("POST", "packs/check", pack(id: id)).status == 400)
+        #expect(try await send("POST", "packs/import/book", pack(id: id)).status == 400)
+    }
+
+    @Test
+    func blamesTheRightPackWhenReplacing() async throws {
+        let grants: [[String: Any]] = [["type": "entry", "entry": "reefs:x"]]
+        let whole = pack(id: "reefs", entries: [feature(id: "reefs:x", grants: [])])
+        let user = pack(id: "tides", name: "Tides", entries: [feature(id: "tides:a", grants: grants)])
+        for file in [whole, user] {
+            #expect(try await send("POST", "packs/import/book", file).status == 201)
+        }
+        let partial = pack(id: "reefs", entries: [feature(id: "reefs:y", grants: [])])
+        let error = try await send("POST", "packs/check", partial).body["error"] as? String
+        #expect(error?.hasPrefix("This would break others: Tides: ") == true)
+    }
+
+    @Test
+    func copiesPacksWithLongNamesAndAttributions() async throws {
+        let name = String(repeating: "a", count: 300)
+        var file = pack(id: "long", name: name, entries: [feature(id: "long:a", grants: [])])
+        file["attribution"] = "By Ana"
+        #expect(try await send("POST", "packs/import/book", file).status == 201)
+        #expect(try await send("POST", "packs/long/copy").status == 201)
+        let shown = try await send("GET", "content").body["attributions"] as? [String]
+        #expect(shown?.count { $0 == "By Ana" } == 1)
+    }
+
+    @Test
+    func refusesBrokenPacksWithTheNameOfAnother() async throws {
+        let missing = UUID().uuidString
+        func broken(_ id: String) -> [String: Any] {
+            pack(id: id, entries: [feature(grants: [["type": "entry", "entry": missing]])])
+        }
+        let data = try JSONSerialization.data(withJSONObject: broken("first"))
+        try directory.write(data, path: "packs/first.json")
+        #expect(try await send("POST", "packs/check", broken("second")).status == 400)
+        #expect(try await send("POST", "packs/import/book", broken("second")).status == 400)
+        #expect(names("packs") == ["first.json"])
+    }
+
+    @Test
+    func copiesPacks() async throws {
+        let used = "reefs:a"
+        var original = pack(id: "reefs", entries: [
+            feature(id: used, grants: []),
+            feature(id: "reefs:b", grants: [["type": "entry", "entry": used]]),
+        ])
+        original["author"] = "Ana"
+        #expect(try await send("POST", "packs/import/book", original).status == 201)
+        let file = directory.url.appendingPathComponent("packs/reefs.json")
+        let saved = try Data(contentsOf: file)
+
+        var ids: [String] = []
+        for name in ["Reefs (copy)", "Reefs (copy 2)"] {
+            let made = try await send("POST", "packs/reefs/copy")
+            #expect(made.status == 201 && made.body["name"] as? String == name)
+            ids.append(try #require(made.body["id"] as? String))
+        }
+        #expect(names("packs/homebrew") == ["reefs-copy-2.json", "reefs-copy.json"])
+        #expect(try Data(contentsOf: file) == saved)
+        #expect(try await listed(ids[0])?["kind"] as? String == "homebrew")
+        #expect(try await listed(ids[0])?["author"] as? String == "Ana")
+
+        // Its entries can be changed without changing the original's.
+        let copy = try await send("GET", "packs/\(ids[0])/file").body
+        var first = try #require((copy["entries"] as? [[String: Any]])?.first)
+        #expect(first["copiedFrom"] as? [String] == [used])
+        first["name"] = "Changed"
+        #expect(try await save(first).status == 200)
+        #expect(try await entry(used)["name"] as? String == "Test")
+
+        // A copy of homebrew, and of one that's off, which stays off.
+        let off: [String: Any] = ["packs": [ids[0], "reefs"], "isEnabled": false]
+        #expect(try await send("POST", "packs/enabled", off).status == 200)
+        let again = try await send("POST", "packs/\(ids[0])/copy").body
+        #expect(again["name"] as? String == "Reefs (copy) (copy)")
+        #expect(try await listed(again["id"])?["isInUse"] as? Bool == true)
+        #expect(try await listed(ids[0])?["isEnabled"] as? Bool == false)
+
+        // Copies work without the original.
+        #expect(try await send("POST", "packs/enabled", [
+            "packs": ["reefs"],
+            "isEnabled": true,
+        ]).status == 200)
+        #expect(try await send("DELETE", "packs/reefs").status == 200)
+        #expect(try await listed(again["id"])?["isInUse"] as? Bool == true)
+
+        for id in ["srd", "nope"] {
+            #expect(try await send("POST", "packs/\(id)/copy").status == 400)
+        }
+    }
+
+    /// What a copied pack needs from others stays as it is.
+    @Test
+    func copiesPacksThatNeedOthers() async throws {
+        let used = UUID().uuidString
+        let base = pack(name: "Base", entries: [feature(id: used, grants: [])])
+        let user = pack(id: "tides", name: "Tides", entries: [
+            feature(id: "tides:a", grants: [
+                ["type": "entry", "entry": used],
+                ["type": "entry", "entry": "missing:book"],
+            ]),
+        ])
+        #expect(try await send("POST", "packs/import/book", base).status == 201)
+        #expect(try await send("POST", "packs/import/book", user).status == 201)
+        func grants(_ id: Any?) async throws -> [String?] {
+            let file = try await send("GET", "packs/\(id ?? "")/file").body
+            let entry = try #require((file["entries"] as? [[String: Any]])?.first)
+            return try #require(entry["grants"] as? [[String: Any]]).map { $0["entry"] as? String }
+        }
+        let copy = try await send("POST", "packs/tides/copy")
+        #expect(copy.status == 201, "\(copy.body)")
+        #expect(try await grants(copy.body["id"]) == [used, "missing:book"])
+
+        let off: [String: Any] = ["packs": [base["id"]!], "isEnabled": false]
+        #expect(try await send("POST", "packs/enabled", off).status == 200)
+        let second = try await send("POST", "packs/tides/copy")
+        #expect(second.status == 201, "\(second.body)")
     }
 
     @Test

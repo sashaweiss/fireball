@@ -1,11 +1,11 @@
 import Foundation
 
-/// A set of rules content: the SRD, or someone's homebrew.
+/// A set of rules content: the SRD, another book, or homebrew.
 struct Pack: VersionedFile, Equatable, Sendable {
     static let currentSchemaVersion = 1
 
     let schemaVersion: Int
-    /// A UUID for homebrew. For the SRD and other books, a short name that their
+    /// A UUID for what's made here. Books usually have a short name that their
     /// entries' IDs start with, such as `srd`.
     let id: String
     var name: String

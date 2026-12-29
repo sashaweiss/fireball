@@ -283,11 +283,17 @@ public struct Router: Sendable {
         case ("POST", nil, _):
             let profile = try StrictJSON.decode(PackProfile.self, data: request.body)
             return .json(["id": try await content.addPack(name: profile.name)], status: 201)
-        case ("POST", "import", 1), ("POST", "replace", 1):
-            return .json(try await content.importPack(
+        case ("POST", "check", 1):
+            return .json(try await content.checkImport(data: request.body))
+        case ("POST", "import", 2) where ["book", "homebrew"].contains(path[1]):
+            try await content.importPack(
                 data: request.body,
-                isReplacing: path[0] == "replace",
-            ))
+                isHomebrew: path[1] == "homebrew",
+            )
+            return .json(["ok": true], status: 201)
+        case ("POST", "replace", 1):
+            try await content.replacePack(data: request.body)
+            return .json(["ok": true])
         case ("POST", "enabled", 1):
             let change = try StrictJSON.decode(PacksEnabled.self, data: request.body)
             try await content.setPacks(ids: change.packs, isEnabled: change.isEnabled)
@@ -295,6 +301,8 @@ public struct Router: Sendable {
         case ("GET", let id?, 2) where path[1] == "file":
             let (name, data) = try await content.exportPack(id: id)
             return .download(name: name, body: data)
+        case ("POST", let id?, 2) where path[1] == "copy":
+            return .json(try await content.copyPack(id: id), status: 201)
         case ("POST", let id?, 1):
             let profile = try StrictJSON.decode(PackProfile.self, data: request.body)
             try await content.updatePack(id: id, name: profile.name, author: profile.author)

@@ -2,9 +2,9 @@ import Foundation
 
 /// All loaded rules content.
 struct Content: Sendable {
-    /// The SRD, other books, then homebrew.
+    /// The SRD, other books, then homebrew. Those that need later ones are last.
     let packs: [Pack]
-    /// The packs that aren't homebrew, whose entries can't be changed.
+    /// The packs in use that aren't homebrew, whose entries can't be changed.
     let bookIDs: Set<String>
     /// Every pack's entries.
     let entries: [EntryID: Entry]
@@ -22,17 +22,29 @@ struct Content: Sendable {
     ) {
         let isOff = { (pack: Pack) in disabledPacks.contains(pack.id) }
         let turnedOff = Self.index(packs: (books + homebrew).filter { isOff($0) })
-        var problems = problems
-        var packs = [srd]
-        for group in [books.filter { !isOff($0) }, homebrew.filter { !isOff($0) }] {
-            packs += Self.valid(
-                packs: group,
-                known: packs,
-                turnedOff: turnedOff,
-                problems: &problems,
-            )
+        func check(_ packs: [CheckedPack], known: [Pack]) -> [CheckedPack] {
+            Self.check(packs: packs, known: known, turnedOff: turnedOff)
         }
-        bookIDs = Set(([srd] + books).map { $0.id })
+        // Books come first, then homebrew. Any that need others that came later
+        // can't break those.
+        let sound = check(
+            books.filter { !isOff($0) }.map { (pack: $0, isBook: true, problem: nil) },
+            known: [srd],
+        )
+        let own = check(
+            homebrew.filter { !isOff($0) }.map { (pack: $0, isBook: false, problem: nil) },
+            known: [srd] + sound.filter { $0.problem == nil }.map { $0.pack },
+        )
+        let valid = (sound + own).filter { $0.problem == nil }
+        let rest = check(
+            (sound + own).filter { $0.problem != nil },
+            known: [srd] + valid.map { $0.pack },
+        )
+
+        let used = valid + rest.filter { $0.problem == nil }
+        let packs = [srd] + used.map { $0.pack }
+        bookIDs = Set([srd.id] + used.filter { $0.isBook }.map { $0.pack.id })
+        let problems = problems + rest.compactMap { $0.problem }
 
         entries = Self.index(packs: packs)
         self.packs = packs
@@ -64,27 +76,36 @@ struct Content: Sendable {
 
     private typealias Rejection = (index: Int, issues: [ContentIssue])
 
+    /// `problem` is nil if it's valid.
+    private typealias CheckedPack = (pack: Pack, isBook: Bool, problem: ContentProblem?)
+
     /// Packs can refer to each other, so this checks each against all the
-    /// others, until those left are all valid.
-    private static func valid(
-        packs: [Pack],
+    /// others, until those left are all valid. Those that had a problem before
+    /// and still do keep it.
+    private static func check(
+        packs: [CheckedPack],
         known: [Pack],
         turnedOff: [EntryID: Entry],
-        problems: inout [ContentProblem],
-    ) -> [Pack] {
-        var pending = packs
+    ) -> [CheckedPack] {
+        var pending = Array(packs.indices)
+        var problems: [Int: ContentProblem] = [:]
         while
-            let rejected = invalid(packs: pending, known: known, turnedOff: turnedOff)
-            ?? firstClash(packs: pending).map({ [$0] })
+            let rejected = invalid(
+                packs: pending.map { packs[$0].pack },
+                known: known,
+                turnedOff: turnedOff,
+            ) ?? firstClash(packs: pending.map { packs[$0].pack }).map({ [$0] })
         {
             for (index, issues) in rejected {
-                problems.append(ContentProblem(source: pending[index].name, issues: issues))
+                let source = packs[pending[index]].pack.name
+                problems[pending[index]] = ContentProblem(source: source, issues: issues)
             }
-            let indices = Set(rejected.map { $0.index })
-            pending = pending.enumerated().filter { !indices.contains($0.offset) }
-                .map { $0.element }
+            pending.removeAll { problems[$0] != nil }
         }
-        return pending
+        return packs.enumerated().map { index, item in
+            let problem = problems[index].map { item.problem ?? $0 }
+            return (pack: item.pack, isBook: item.isBook, problem: problem)
+        }
     }
 
     /// Packs with issues of their own, or nil if there are none.
