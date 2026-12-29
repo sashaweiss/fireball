@@ -653,4 +653,316 @@ struct SheetRuleTests {
         try change.apply(to: &fighter, content: content)
         #expect((0...5).contains(fighter.resourcesUsed[charges] ?? 0))
     }
+
+    // MARK: - Effects that outlast their source
+
+    private func set(
+        _ effect: String,
+        isActive: Bool,
+        character: inout PlayerCharacter,
+        content: Content,
+    ) throws {
+        let change = CharacterChange.SetEffect(
+            effect: try PartReference(string: effect),
+            isActive: isActive,
+        )
+        try CharacterChange.setEffect(change).apply(to: &character, content: content)
+    }
+
+    private func character(_ classes: (id: String, level: Int)...) -> PlayerCharacter {
+        var character = PlayerCharacter(name: "Test")
+        character.classes = classes.map { .init(id: EntryID(trusted: $0.id), level: $0.level) }
+        return character
+    }
+
+    @Test
+    func effectsFromOthersStayOnWithTheCharactersOwn() throws {
+        let content = try content()
+        let reckless = "srd:feature/reckless-attack#reckless"
+        var fighter = character(("srd:class/fighter", 5))
+        try set(reckless, isActive: true, character: &fighter, content: content)
+        let sheet = Sheet.derive(character: fighter, content: content)
+        #expect(sheet.effects.map { $0.isApplied } == [true])
+
+        fighter.classes = character(("srd:class/barbarian", 5)).classes
+        func own() -> [Sheet.Effect] {
+            Sheet.derive(character: fighter, content: content).effects
+                .filter { $0.id.string == reckless }
+        }
+        #expect(own().map { $0.isActive } == [true] && own().map { $0.isApplied } == [false])
+        // One click ends both.
+        try set(reckless, isActive: true, character: &fighter, content: content)
+        try set(reckless, isActive: false, character: &fighter, content: content)
+        #expect(own().map { $0.isActive } == [false])
+        #expect(fighter.activeEffects.isEmpty && fighter.appliedEffects == nil)
+    }
+
+    /// Whether the class has the effect, gives the feature, or lets the player
+    /// pick it, even in another feature.
+    @Test(arguments: ["tinker", "gadget", "pick"])
+    func effectsOutlastTheirClass(source: String) throws {
+        let effect = """
+        {"type": "effect", "id": "fx", "name": "Effect", "level": 3, "grants": [
+          {"type": "modifier", "stat": "armorClass", "operation": "add", "amount": "classLevel"}]}
+        """
+        let content = try content(
+            entry("tinker", #"{"kind": "class", "hitDie": 8, "primaryAbilities": []}"#, grants: """
+            {"type": "entry", "entry": "gadget"}, {"type": "entry", "entry": "tricks"}, \(effect)
+            """),
+            entry("gadget", #"{"kind": "classFeature"}"#, grants: effect),
+            entry("tricks", #"{"kind": "classFeature"}"#, grants: """
+            {"type": "choice", "id": "trick", "name": "Trick", "count": "1",
+             "from": {"type": "entries", "kind": "classFeature", "tags": ["trick"]}}
+            """),
+            """
+            {"id": "pick", "name": "Pick", "text": "", "tags": ["trick"],
+             "details": {"kind": "classFeature"}, "grants": [\(effect)]}
+            """,
+        )
+        var tinker = character(("tinker", 5), ("srd:class/fighter", 10))
+        tinker.activeEffects = [try PartReference(string: "\(source)#fx")]
+        if source == "pick" { tinker.answers[try ChoiceKey(string: "tricks#trick")] = ["pick"] }
+        func sheet() -> Sheet { Sheet.derive(character: tinker, content: content) }
+        #expect(sheet().armorClass.total == 15)
+        // Below the level that gives it, then without the class.
+        tinker.classes[0].level = 2
+        #expect(sheet().effects.filter { $0.isActive }.count == 1)
+        #expect(sheet().armorClass.total == 13)
+        tinker.classes.removeFirst()
+        #expect(sheet().effects.map { $0.isActive } == [true])
+        #expect(sheet().armorClass.total > 10)
+        try set("\(source)#fx", isActive: false, character: &tinker, content: content)
+        #expect(sheet().effects.isEmpty && sheet().armorClass.total == 10)
+    }
+
+    /// Without attunement, it's no longer the character's to use.
+    @Test
+    func leftoverInfusedItemsUseTheInfusersClass() throws {
+        func caster(_ ability: String, grants: String = "") -> String {
+            entry(ability, """
+            {"kind": "class", "hitDie": 8, "primaryAbilities": [],
+             "spellcasting": {"ability": "\(ability)", "slots": "full"}}
+            """, grants: grants)
+        }
+        let content = try content(
+            caster("wis"),
+            caster("cha", grants: #"{"type": "entry", "entry": "forge"}"#),
+            entry("forge", #"{"kind": "classFeature"}"#),
+            entry("ring", #"{"kind": "gear", "requiresAttunement": true}"#, grants: """
+            {"type": "effect", "id": "glow", "name": "Glow", "grants": [
+              {"type": "action", "id": "burn", "name": "Burn", "activation": "action",
+               "save": {"ability": "dex", "dc": "spellDC"},
+               "damage": [{"amount": "classLevel", "type": "fire"}]}]}
+            """),
+        )
+        var caster = character(("wis", 3), ("cha", 1))
+        caster.baseAbilities[.cha] = 18
+        caster.inventory = [item("ring")]
+        caster.inventory[0].infusion = .init(
+            feature: EntryID(trusted: "forge"),
+            isOwnItem: true,
+            isCarriedByOther: false,
+        )
+        caster.activeEffects = [try PartReference(string: "ring#glow")]
+        let sheet = Sheet.derive(character: caster, content: content)
+        let burn = try #require(sheet.actions.first { $0.name == "Burn" })
+        #expect(burn.save?.dc == 14 && burn.damage[0].amount.string == "1")
+    }
+
+    /// Whatever order they were turned on in.
+    @Test
+    func leftoverTogglesApplyOnce() throws {
+        let content = try content(
+            entry("outer", #"{"kind": "classFeature"}"#, grants: """
+            {"type": "effect", "id": "fx", "name": "Effect", "grants": [
+              {"type": "entry", "entry": "inner"}]}
+            """),
+            entry("inner", #"{"kind": "classFeature"}"#, grants: """
+            {"type": "modifier", "stat": "armorClass", "operation": "add", "amount": "2",
+             "isSituational": true}
+            """),
+        )
+        var fighter = character(("srd:class/fighter", 5))
+        for effects in [["inner#situational", "outer#fx"], ["outer#fx", "inner#situational"]] {
+            fighter.activeEffects = try effects.map { try PartReference(string: $0) }
+            #expect(Sheet.derive(character: fighter, content: content).armorClass.total == 12)
+        }
+    }
+
+    @Test
+    func ragesOutlastTheirClass() throws {
+        let content = try content()
+        let rage = try PartReference(string: "srd:feature/rage#raging")
+        var barbarian = character(("srd:class/barbarian", 5), ("srd:class/fighter", 12))
+        let action = CharacterChange.Use(
+            action: try #require(Sheet.derive(character: barbarian, content: content)
+                .actions.first { $0.name == "Rage" }).id,
+            healing: nil,
+            amount: nil,
+            slot: nil,
+            regained: nil,
+        )
+        try CharacterChange.use(action).apply(to: &barbarian, content: content)
+        #expect(barbarian.activeEffects == [rage])
+        barbarian.classes.removeFirst()
+        func sheet() -> Sheet { Sheet.derive(character: barbarian, content: content) }
+        #expect(sheet().effects.map { $0.isActive } == [true])
+        #expect(sheet().resistances.contains(.slashing))
+        try set(rage.string, isActive: false, character: &barbarian, content: content)
+        #expect(sheet().effects.isEmpty && sheet().resistances.isEmpty)
+    }
+
+    /// Only grants that could have been on.
+    @Test
+    func leftoverSituationalGrantsKeepTheirLevels() throws {
+        let content = try content(entry("sense", #"{"kind": "classFeature"}"#, grants: """
+        {"type": "immunity", "damageType": "cold", "isSituational": true, "level": 3},
+        {"type": "resistance", "damageType": "fire", "isSituational": true, "level": 9}
+        """))
+        let grants = [try grant(#"{"type": "entry", "entry": "sense"}"#)]
+        for level in [5, 2] {
+            var fighter = character(("srd:class/fighter", 5))
+            fighter.grants = grants
+            try set("sense#situational", isActive: true, character: &fighter, content: content)
+            fighter.grants = []
+            fighter.classes[0].level = level
+            let sheet = Sheet.derive(character: fighter, content: content)
+            #expect(sheet.immunities == [.cold] && sheet.resistances.isEmpty)
+        }
+    }
+
+    /// Nothing on the sheet could turn them off.
+    @Test
+    func effectsThatCannotBeShownEnd() throws {
+        let content = try content(entry("stance", #"{"kind": "classFeature"}"#, grants: """
+        {"type": "choice", "id": "pick", "name": "Pick", "count": "1", "from": {"type": "options",
+          "options": [{"id": "a", "name": "A", "grants": [
+            {"type": "immunity", "damageType": "cold", "isSituational": true}]}]}}
+        """))
+        var fighter = character(("srd:class/fighter", 5))
+        fighter.grants = [try grant(#"{"type": "entry", "entry": "stance"}"#)]
+        let choice = try #require(Sheet.derive(character: fighter, content: content).choices
+            .first { $0.name == "Pick" }).id
+        try CharacterChange.answer(.init(choice: choice, answer: ["a"]))
+            .apply(to: &fighter, content: content)
+        try set("stance#situational", isActive: true, character: &fighter, content: content)
+        // Turning something else off leaves alone what isn't installed.
+        let missing = try PartReference(string: "gone#gone")
+        fighter.activeEffects.append(missing)
+        #expect(Sheet.derive(character: fighter, content: content).immunities == [.cold])
+        try CharacterChange.answer(.init(choice: choice, answer: []))
+            .apply(to: &fighter, content: content)
+        #expect(fighter.activeEffects == [missing])
+        // Its place is with others' effects.
+        fighter.activeEffects = [try PartReference(string: "srd:spell/bane#bane-effect")]
+        #expect(Sheet.derive(character: fighter, content: content).effects.isEmpty)
+    }
+
+    /// Ones inside an effect that ends do too, even if they'd last by themselves.
+    @Test
+    func longRestsEndEffectsInsideOthers() throws {
+        let content = try content(entry("form", #"{"kind": "classFeature"}"#, grants: """
+        {"type": "effect", "id": "outer", "name": "Outer", "grants": [
+          {"type": "effect", "id": "inner", "name": "Inner", "outlastsRest": true, "grants": []}]}
+        """))
+        var fighter = character(("srd:class/fighter", 5))
+        fighter.grants = [try grant(#"{"type": "entry", "entry": "form"}"#)]
+        try set("form#outer", isActive: true, character: &fighter, content: content)
+        try set("form#inner", isActive: true, character: &fighter, content: content)
+        try CharacterChange.rest(.init(kind: .long, hitDice: nil, healing: nil))
+            .apply(to: &fighter, content: content)
+        #expect(fighter.activeEffects.isEmpty)
+    }
+
+    /// Someone else has the other one.
+    @Test
+    func removingAnItemEndsItsEffectIfTheOtherIsLent() throws {
+        let content = try content(entry("ring", #"{"kind": "gear"}"#, grants: """
+        {"type": "effect", "id": "glow", "name": "Glow", "grants": []}
+        """))
+        var fighter = character(("srd:class/fighter", 5))
+        fighter.inventory = [item("ring"), item("ring")]
+        fighter.inventory[1].infusion = .init(
+            feature: EntryID(trusted: "ring"),
+            isOwnItem: true,
+            isCarriedByOther: true,
+        )
+        try set("ring#glow", isActive: true, character: &fighter, content: content)
+        let change = CharacterChange.UpdateItem(
+            item: fighter.inventory[0].id,
+            quantity: 0,
+            note: nil,
+        )
+        try CharacterChange.updateItem(change).apply(to: &fighter, content: content)
+        #expect(fighter.activeEffects.isEmpty)
+    }
+
+    // MARK: - Modifiers
+
+    /// Heavy armor stops slowing them once other grants raise their Strength.
+    @Test
+    func conditionsUseTheFinalScores() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        fighter.baseAbilities[.str] = 8
+        let slow = try grant("""
+        {"type": "proficiency", "proficiency": "skill.arcana", "conditions": ["slowedByArmor"]}
+        """)
+        func isProficient() -> Bool? {
+            Sheet.derive(character: fighter, content: content).skills
+                .first { $0.name == "Arcana" }?.isProficient
+        }
+        fighter.grants = [slow]
+        #expect(isProficient() == true)
+        fighter.grants.append(try grant("""
+        {"type": "modifier", "stat": "abilityScore.str", "operation": "atLeast", "amount": "19"}
+        """))
+        #expect(isProficient() == false)
+    }
+
+    /// The same for stats that several modifiers can name.
+    @Test
+    func settingReplacesOtherChangesToSaves() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        fighter.grants = try [("all", "add", 4), ("wis", "set", 1), ("wis", "add", 2)].map {
+            try grant("""
+            {"type": "modifier", "stat": "savingThrow.\($0.0)", "operation": "\($0.1)",
+             "amount": "\($0.2)"}
+            """)
+        }
+        let save = Sheet.derive(character: fighter, content: content).abilities
+            .first { $0.id == .wis }?.save
+        #expect(save?.total == 1)
+    }
+
+    @Test
+    func situationalDamageStaysOutOfTheTotal() throws {
+        let content = try content()
+        var fighter = try exampleFighter()
+        func attack() -> Sheet.Attack {
+            Sheet.derive(character: fighter, content: content).attacks[0]
+        }
+        let usual = attack().damage.amount.string
+        fighter.grants = [try grant("""
+        {"type": "hitDamage", "amount": "7", "isSituational": true}
+        """)]
+        #expect(attack().damage.amount.string == usual)
+        let extra = attack().extraDamage.filter { $0.isSituational }
+        #expect(extra.map { $0.damage.amount.string } == ["7"])
+    }
+
+    @Test
+    func grantsForLaterClassesSkipTheFirst() throws {
+        let content = try content(entry("tinker", """
+        {"kind": "class", "hitDie": 8, "primaryAbilities": []}
+        """, grants: """
+        {"type": "proficiency", "proficiency": "tool.Drum", "classUse": "additional"}
+        """))
+        func tools(_ character: PlayerCharacter) -> [String] {
+            Sheet.derive(character: character, content: content).proficiencies.tools
+        }
+        #expect(tools(character(("tinker", 1), ("srd:class/fighter", 1))).isEmpty)
+        #expect(tools(character(("srd:class/fighter", 1), ("tinker", 1))) == ["Drum"])
+    }
 }

@@ -212,8 +212,10 @@ enum CharacterChange: Sendable {
         switch self {
         case .equip(let change):
             try Self.equip(change, character: &character, content: content)
+            Self.endHiddenEffects(character: &character, content: content)
         case .attune(let change):
             try Self.attune(change, character: &character, content: content)
+            Self.endHiddenEffects(character: &character, content: content)
         case .hitPoints(let change):
             try Self.check(change.amount)
             switch change.kind {
@@ -227,18 +229,22 @@ enum CharacterChange: Sendable {
         case .cast(let change):
             try Self.cast(change, character: &character, content: content)
         case .setEffect(let change):
-            let sheet = Sheet.derive(character: character, content: content)
-            if sheet.effects.contains(where: { $0.id == change.effect && !$0.isApplied }) {
-                Self.set(effect: change.effect, isActive: change.isActive, character: &character)
+            guard change.isActive else {
+                // It might be both the character's own and from others.
+                Self.set(effect: change.effect, isActive: false, character: &character)
+                let applied = character.appliedEffects?.filter { $0 != change.effect } ?? []
+                character.appliedEffects = applied.isEmpty ? nil : applied
+                Self.endHiddenEffects(character: &character, content: content)
                 return
             }
-            guard !change.isActive || content.effect(change.effect) != nil else {
-                throw Rejection("no such effect")
+            let sheet = Sheet.derive(character: character, content: content)
+            if sheet.effects.contains(where: { $0.id == change.effect && !$0.isApplied }) {
+                Self.set(effect: change.effect, isActive: true, character: &character)
+                return
             }
-            var applied = character.appliedEffects ?? []
-            applied.removeAll { $0 == change.effect }
-            if change.isActive { applied.append(change.effect) }
-            character.appliedEffects = applied.isEmpty ? nil : applied
+            guard content.effect(change.effect) != nil else { throw Rejection("no such effect") }
+            let others = character.appliedEffects?.filter { $0 != change.effect } ?? []
+            character.appliedEffects = others + [change.effect]
         case .setSpellSlots(let change):
             let sheet = Sheet.derive(character: character, content: content)
             let slots = sheet.spellSlots.first {
@@ -306,11 +312,16 @@ enum CharacterChange: Sendable {
             if change.isCarriedByOther {
                 character.inventory[index].isEquipped = false
                 character.inventory[index].isAttuned = false
+                let item = character.inventory[index].item
+                if !character.inventory.contains(where: { $0.item == item && !$0.isElsewhere }) {
+                    character.activeEffects.removeAll { $0.entry == item }
+                }
             }
         case .updateItem(let change):
             try Self.update(item: change, character: &character)
         case .answer(let change):
             character.answers[change.choice] = change.answer.isEmpty ? nil : change.answer
+            Self.endHiddenEffects(character: &character, content: content)
         case .setGrants(let change):
             let entry = Entry(
                 id: ActiveGrants.ownID,
@@ -325,10 +336,12 @@ enum CharacterChange: Sendable {
                 .filter { issue in !known.contains { issue.path.hasPrefix($0) } }
             guard issues.isEmpty else { throw ContentError(issues: issues) }
             character.grants = change.grants
+            Self.endHiddenEffects(character: &character, content: content)
         case .setLayout(let change):
             character.layout = change.layout
         case .profile(let change):
             try Self.update(profile: change, character: &character, content: content)
+            Self.endHiddenEffects(character: &character, content: content)
         }
     }
 
@@ -362,10 +375,28 @@ enum CharacterChange: Sendable {
             item.quantity = quantity
         }
         if item.quantity == 0 {
-            character.inventory.remove(at: index)
+            remove(itemAt: index, character: &character)
         } else {
             character.inventory[index] = item
         }
+    }
+
+    /// The next one starts with all its uses.
+    @discardableResult
+    private static func remove(
+        itemAt index: Int,
+        keepingEffects: Bool = false,
+        character: inout PlayerCharacter,
+    ) -> PlayerCharacter.InventoryItem {
+        let item = character.inventory.remove(at: index)
+        let others = character.inventory.filter { $0.item == item.item }
+        if others.isEmpty {
+            character.resourcesUsed = character.resourcesUsed.filter { $0.key.entry != item.item }
+        }
+        if !keepingEffects, others.allSatisfy({ $0.isElsewhere }) {
+            character.activeEffects.removeAll { $0.entry == item.item }
+        }
+        return item
     }
 
     private static func equip(
@@ -516,12 +547,7 @@ enum CharacterChange: Sendable {
         index: Int,
         character: inout PlayerCharacter,
     ) -> PlayerCharacter.InventoryItem? {
-        let item = character.inventory.remove(at: index)
-        // The next one starts with all its charges.
-        if !character.inventory.contains(where: { $0.item == item.item }) {
-            character.resourcesUsed = character.resourcesUsed.filter { $0.key.entry != item.item }
-            character.activeEffects.removeAll { $0.entry == item.item }
-        }
+        let item = remove(itemAt: index, character: &character)
         guard item.infusion?.isOwnItem == true, let base = item.base else { return nil }
         if let stack = character.inventory.firstIndex(where: {
             $0.item == base && $0.infusion == nil && $0.isEquipped == item.isEquipped
@@ -618,7 +644,7 @@ enum CharacterChange: Sendable {
             if character.inventory[index].quantity > 1 {
                 character.inventory[index].quantity -= 1
             } else {
-                character.inventory.remove(at: index)
+                remove(itemAt: index, keepingEffects: true, character: &character)
             }
         }
         try finish(
@@ -731,6 +757,16 @@ enum CharacterChange: Sendable {
         if isActive { character.activeEffects.append(effect) }
     }
 
+    /// Turns off effects that nothing can turn on or off anymore, such as those
+    /// inside one that ended. Keeps those of content that isn't here.
+    private static func endHiddenEffects(character: inout PlayerCharacter, content: Content) {
+        let shown = Set(Sheet.derive(character: character, content: content).effects.map { $0.id })
+        character.activeEffects.removeAll { id in
+            guard let entry = id.entry, !shown.contains(id) else { return false }
+            return entry == ActiveGrants.ownID || content.entries[entry] != nil
+        }
+    }
+
     private static func rest(
         _ change: Rest,
         character: inout PlayerCharacter,
@@ -766,6 +802,7 @@ enum CharacterChange: Sendable {
             let lasting = Set(sheet.effects.filter { $0.outlastsRest }.map { $0.id })
             character.activeEffects.removeAll { !lasting.contains($0) }
             character.appliedEffects?.removeAll { !lasting.contains($0) }
+            endHiddenEffects(character: &character, content: content)
             triggers = [.shortRest, .longRest]
         case .dawn:
             triggers = [.dawn]

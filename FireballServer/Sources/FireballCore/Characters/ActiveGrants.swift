@@ -10,7 +10,7 @@ struct ActiveEntry: Sendable {
     /// The class it came from, if any.
     let characterClass: EntryID?
     /// The level its grants and scaling go by.
-    let level: Int
+    var level: Int
     /// Whether it's from a feat, which goes by the character's level even if a
     /// class let them pick it.
     var isFromFeat = false
@@ -120,11 +120,7 @@ struct ActiveGrants {
                 addMissing(id: id)
             }
             guard let entry = content.entries[item.item], !item.isElsewhere else { continue }
-            // An infused item goes by the level and spells of the class that
-            // infused it.
-            let characterClass = item.infusion.flatMap { infusion in
-                entries.first { $0.entry.id == infusion.feature }?.characterClass
-            }
+            let characterClass = infuser(item: item)
             let isActive = entry.details.item?.requiresAttunement != true || item.isAttuned
             if item.isEquipped, isActive {
                 follow(id: item.item, source: "Inventory", characterClass: characterClass)
@@ -142,8 +138,12 @@ struct ActiveGrants {
         )
         entries.append(own)
         apply(grants: character.grants, owner: own)
-        applyLeftoverSpellEffects(owner: own)
         for id in character.appliedEffects ?? [] { apply(effect: id) }
+        applyLeftoverEffects()
+
+        for id in character.activeEffects + (character.appliedEffects ?? []) {
+            if let entry = id.entry, self.entry(entry) == nil { addMissing(id: entry) }
+        }
 
         markRepeats()
 
@@ -200,15 +200,75 @@ struct ActiveGrants {
         }
     }
 
-    /// Effects can outlast having the spell, and the player needs to see them to
-    /// turn them off.
-    private mutating func applyLeftoverSpellEffects(owner: ActiveEntry) {
-        for id in character.activeEffects where !hasEffect(id) {
-            guard
-                let entry = content.effect(id)?.entry,
-                case .spell = entry.details
-            else { continue }
-            applyEffects(spell: entry.id, owner: owner, isPrepared: false)
+    /// Effects can outlast what gave them, such as a potion, and the player
+    /// needs to see them to turn them off.
+    private mutating func applyLeftoverEffects() {
+        // Outer effects first, since those lead to the ones inside, and to
+        // entries that have toggles.
+        let leftovers = character.activeEffects.filter { !hasEffect($0) }
+            .compactMap { id -> (id: PartReference, entry: Entry, found: Entry.FoundEffect?)? in
+                guard let entryID = id.entry, let entry = entry(entryID) else { return nil }
+                return (id, entry, entry.effect(id.part))
+            }.sorted { ($0.found?.enclosing.count ?? .max) < ($1.found?.enclosing.count ?? .max) }
+        for (id, entry, found) in leftovers where !hasEffect(id) {
+            // The character had the level that gives it.
+            if let found {
+                // Ending an effect ends the ones inside it.
+                let isEnclosed = found.enclosing.allSatisfy {
+                    isOn(PartReference(entry: entry.id, part: $0))
+                }
+                guard isEnclosed, !found.effect.isForOthers else { continue }
+                let owner = owner(leftover: entry, minimumLevel: found.level)
+                add(found.effect, owner: owner, isActive: true)
+            } else if id.part == .situational {
+                let toggled = entry.grants.filter { $0.isToggled }
+                let minimumLevel = toggled.map { $0.level ?? 1 }.min() ?? 1
+                let owner = owner(leftover: entry, minimumLevel: minimumLevel)
+                apply(grants: toggled.filter { $0.level ?? 1 <= owner.level }.map {
+                    var grant = $0
+                    grant.level = nil
+                    return grant
+                }, owner: owner)
+            }
+        }
+    }
+
+    private func entry(_ id: EntryID) -> Entry? {
+        id == Self.ownID ? entries.first { $0.entry.id == id }?.entry : content.entries[id]
+    }
+
+    private func isOn(_ effect: PartReference) -> Bool {
+        character.activeEffects.contains(effect)
+            || character.appliedEffects?.contains(effect) == true
+    }
+
+    /// The character might still have the entry, but not the part of it that
+    /// gives the effect.
+    private func owner(leftover entry: Entry, minimumLevel: Int) -> ActiveEntry {
+        if var owner = entries.first(where: { $0.entry.id == entry.id }) {
+            owner.level = max(owner.level, minimumLevel)
+            return owner
+        }
+        // What else it was from is gone, so amounts that depend on a class are
+        // approximate.
+        let characterClass = character.inventory.first { $0.item == entry.id }
+            .flatMap { infuser(item: $0) }
+        let classLevel = character.classes.first { $0.id == characterClass }?.level
+        return ActiveEntry(
+            entry: entry,
+            source: entry.name,
+            choice: nil,
+            characterClass: characterClass,
+            level: max(classLevel ?? character.level, minimumLevel),
+            depth: 0,
+        )
+    }
+
+    /// An infused item goes by the level and spells of the class that infused
+    /// it.
+    private func infuser(item: PlayerCharacter.InventoryItem) -> EntryID? {
+        item.infusion.flatMap { infusion in
+            entries.first { $0.entry.id == infusion.feature }?.characterClass
         }
     }
 
@@ -223,15 +283,24 @@ struct ActiveGrants {
             level: character.level,
             depth: 0,
         )
+        add(effect, owner: owner, isActive: true, isApplied: true)
+    }
+
+    private mutating func add(
+        _ effect: Effect,
+        owner: ActiveEntry,
+        isActive: Bool,
+        isApplied: Bool = false,
+    ) {
         effects.append(ActiveEffect(
-            id: id,
+            id: PartReference(entry: owner.entry.id, part: effect.id),
             name: effect.name,
             outlastsRest: effect.outlastsRest,
             owner: owner,
-            isActive: true,
-            isApplied: true,
+            isActive: isActive,
+            isApplied: isApplied,
         ))
-        apply(grants: effect.grants, owner: owner.nested)
+        if isActive { apply(grants: effect.grants, owner: owner.nested) }
     }
 
     /// What a reference means for this character: if they have a copy of its
@@ -373,16 +442,8 @@ struct ActiveGrants {
             case .effect(let effect):
                 let id = PartReference(entry: owner.entry.id, part: effect.id)
                 guard !effect.isForOthers, !hasEffect(id) else { continue }
-                let isActive = character.activeEffects.contains(id)
-                effects.append(ActiveEffect(
-                    id: id,
-                    name: effect.name,
-                    outlastsRest: effect.outlastsRest,
-                    owner: owner,
-                    isActive: isActive,
-                    isApplied: false,
-                ))
-                if isActive { apply(grants: effect.grants, owner: owner.nested) }
+                // Others can have put on one that the character has too.
+                add(effect, owner: owner, isActive: isOn(id))
             case .spell(let spell):
                 add(item, owner: owner)
                 givenSpells.append((spell.spell, owner, false))
@@ -418,7 +479,7 @@ struct ActiveGrants {
     private mutating func add(_ leveled: LeveledGrant, owner: ActiveEntry) {
         var isSituational = leveled.isSituational
         switch leveled.grant.situationalUse {
-        case .toggled where isSituational:
+        case .toggled where leveled.isToggled:
             guard isOn(owner: owner) else { return }
             isSituational = false
         case .toggled, .shown, nil: break
@@ -708,7 +769,7 @@ struct ActiveGrants {
                 let key = ChoiceKey(parent: owner.choice, entry: owner.entry.id, choice: choice)
                 return choices.first { $0.id == key }?.answer ?? character.answers[key] ?? []
             })
-            return options(content.entries.values.filter { entry in
+            return options((content.entriesByKind[filter.kind] ?? []).filter { entry in
                 guard
                     filter.matches(
                         entry,

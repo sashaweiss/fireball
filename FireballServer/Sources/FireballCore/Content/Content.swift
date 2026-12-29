@@ -8,6 +8,8 @@ struct Content: Sendable {
     let bookIDs: Set<String>
     /// Every pack's entries.
     let entries: [EntryID: Entry]
+    /// In no particular order.
+    let entriesByKind: [Details.Kind: [Entry]]
     /// Entries in books and homebrew that the player turned off.
     let turnedOff: [EntryID: Entry]
     let problems: [ContentProblem]
@@ -47,6 +49,7 @@ struct Content: Sendable {
         let problems = problems + rest.compactMap { $0.problem }
 
         entries = Self.index(packs: packs)
+        entriesByKind = Dictionary(grouping: entries.values) { $0.details.kind }
         self.packs = packs
         self.turnedOff = turnedOff
         self.problems = problems
@@ -65,11 +68,11 @@ struct Content: Sendable {
     }
 
     func effect(_ reference: PartReference) -> (effect: Effect, entry: Entry)? {
-        guard let entry = reference.entry.flatMap({ entries[$0] }) else { return nil }
-        return entry.allGrants.lazy.compactMap { grant in
-            guard case .effect(let effect) = grant else { return nil }
-            return effect.id == reference.part ? (effect, entry) : nil
-        }.first
+        guard
+            let entry = reference.entry.flatMap({ entries[$0] }),
+            let effect = entry.effect(reference.part)?.effect
+        else { return nil }
+        return (effect, entry)
     }
 
     // MARK: - Checks

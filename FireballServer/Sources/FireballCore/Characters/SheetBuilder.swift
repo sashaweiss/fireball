@@ -16,6 +16,10 @@ struct SheetBuilder {
     private let proficiencyBonus: Int
     private let equipped: [CarriedItem]
     private let equippedArmor: [EquippedArmor]
+    /// Those whose conditions are true.
+    private var grants: [ActiveGrant] = []
+    /// The modifiers in `grants`, which everything looks through.
+    private var modifierGrants: [(modifier: Modifier, owner: ActiveEntry)] = []
     private var proficiencies: Set<Proficiency> = []
     private var expertise: Set<Proficiency> = []
     private var resources: [Sheet.Resource] = []
@@ -69,12 +73,13 @@ struct SheetBuilder {
             scores[ability] = value
         }
         updateAbilityModifiers()
+        findGrants()
         // These amounts can use modifiers from before they apply.
         scores = Dictionary(uniqueKeysWithValues: Ability.allCases.map { ability in
             (ability, modified(scores[ability] ?? Sheet.Value(), stat: .abilityScore(ability)))
         })
         updateAbilityModifiers()
-        // After the scores, which heavy armor needs.
+        findGrants()
         for grant in grants.map({ $0.grant }) {
             switch grant {
             case .proficiency(let proficiency): proficiencies.insert(proficiency)
@@ -307,9 +312,13 @@ struct SheetBuilder {
         }
     }
 
-    /// Those whose conditions are true now.
-    private var grants: [ActiveGrant] {
-        active.grants.filter { $0.conditions.allSatisfy { applies($0) } }
+    /// Has to run again when the scores change, since armor can need Strength.
+    private mutating func findGrants() {
+        grants = active.grants.filter { $0.conditions.allSatisfy { applies($0) } }
+        modifierGrants = grants.compactMap { active in
+            guard case .modifier(let modifier) = active.grant else { return nil }
+            return (modifier, active.owner)
+        }
     }
 
     private var slowingArmor: EquippedArmor? {
@@ -323,11 +332,8 @@ struct SheetBuilder {
         stats: [Stat],
         spellsOf spellOwner: ActiveEntry? = nil,
     ) -> [(modifier: Modifier, label: String, amount: Int)] {
-        grants.compactMap { active in
-            let grant = active.grant
-            let owner = active.owner
+        modifierGrants.compactMap { modifier, owner in
             guard
-                case .modifier(let modifier) = grant,
                 stats.contains(modifier.stat),
                 spellOwner == nil || owner.characterClass == nil || owner.entry.details.item != nil
                 || owner.characterClass == spellOwner?.characterClass
@@ -591,7 +597,9 @@ struct SheetBuilder {
             switch proficiency {
             case .weapon, .martialWeapons, .namedWeapon: summary.weapons.append(proficiency.name)
             case .armor: summary.armor.append(proficiency.name)
-            case .tool: summary.tools.append(proficiency.name)
+            case .tool:
+                let isExpert = expertise.contains(proficiency)
+                summary.tools.append(proficiency.name + (isExpert ? " (Expertise)" : ""))
             case .language: summary.languages.append(proficiency.name)
             case .savingThrow, .skill: break
             }

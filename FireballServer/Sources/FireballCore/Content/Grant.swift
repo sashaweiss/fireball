@@ -292,6 +292,11 @@ extension Grant {
     }
 }
 
+extension LeveledGrant {
+    /// Whether it's only on when the player says so.
+    var isToggled: Bool { isSituational && grant.situationalUse == .toggled }
+}
+
 // MARK: - Modifiers and resources
 
 struct Modifier: Codable, Equatable, Sendable {
@@ -818,7 +823,8 @@ enum ChoiceSource: Codable, Equatable, Sendable {
                 case .spell(let spell) = entry.details,
                 !schools.isEmpty,
                 !schools.contains(spell.school) { return false }
-            return tags.isEmpty || (entry.tags + extraTags).contains { tags.contains($0) }
+            return tags.isEmpty
+                || tags.contains { entry.tags.contains($0) || extraTags.contains($0) }
         }
     }
 

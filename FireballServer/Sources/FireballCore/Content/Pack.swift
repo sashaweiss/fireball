@@ -86,6 +86,46 @@ struct Entry: Codable, Equatable, Sendable {
         }
     }
 
+    struct FoundEffect {
+        let effect: Effect
+        /// The effects it's inside, which it needs to be on.
+        let enclosing: [PartID]
+        /// The level that the entry gives it at.
+        let level: Int
+    }
+
+    func effect(_ id: PartID) -> FoundEffect? {
+        Self.effect(id, in: grants, enclosing: [], level: 1)
+    }
+
+    private static func effect(
+        _ id: PartID,
+        in grants: [LeveledGrant],
+        enclosing: [PartID],
+        level: Int,
+    ) -> FoundEffect? {
+        for leveled in grants {
+            let level = max(level, leveled.usesCharacterLevel ? 1 : leveled.level ?? 1)
+            let inner: [LeveledGrant]
+            var enclosing = enclosing
+            switch leveled.grant {
+            case .effect(let effect):
+                if effect.id == id {
+                    return FoundEffect(effect: effect, enclosing: enclosing, level: level)
+                }
+                inner = effect.grants
+                enclosing.append(effect.id)
+            case .choice(let choice):
+                guard case .options(let options) = choice.from else { continue }
+                inner = options.flatMap { $0.grants }
+            default: continue
+            }
+            let found = Self.effect(id, in: inner, enclosing: enclosing, level: level)
+            if let found { return found }
+        }
+        return nil
+    }
+
     /// Includes grants inside effects and choices' options.
     var allGrants: [Grant] { Self.allGrants(grants) }
 
