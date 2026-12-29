@@ -503,7 +503,7 @@ export async function buildPage(id) {
         try {
           await remove(`characters/${id}`);
           hasUnsaved = false;
-          location.href = "/";
+          location.replace("/");
         } catch (error) {
           toast(error.message);
         }

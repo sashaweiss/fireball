@@ -84,6 +84,7 @@ sealed class MainWindow : Form
     async Task ShowSite()
     {
         var view = new SiteView { Dock = DockStyle.Fill };
+        var toolbar = HistoryToolbar(view);
         view.TitleChanged += title => Text = title;
         view.WindowRequested += page => new MainWindow(page).Show();
         view.Closed += () =>
@@ -95,6 +96,7 @@ sealed class MainWindow : Form
         {
             site = null;
             view.Dispose();
+            toolbar.Dispose();
             OfferBrowser();
         };
         Controls.Add(view);
@@ -105,12 +107,47 @@ sealed class MainWindow : Form
         catch
         {
             view.Dispose();
+            toolbar.Dispose();
             throw;
         }
         site = view;
+        Controls.Add(toolbar);
         message.Hide();
         // Focusing it would also bring this window forward.
         if (ActiveForm == this) { view.Focus(); }
+    }
+
+    /// Back and forward buttons.
+    static ToolStrip HistoryToolbar(SiteView view)
+    {
+        var icons = new Font("Segoe MDL2 Assets", 10);
+        var back = new ToolStripButton("\uE72B", null, (sender, e) => view.GoBack())
+        {
+            AccessibleName = "Back",
+            Enabled = false,
+            Font = icons,
+            ToolTipText = "Back",
+        };
+        var forward = new ToolStripButton("\uE72A", null, (sender, e) => view.GoForward())
+        {
+            AccessibleName = "Forward",
+            Enabled = false,
+            Font = icons,
+            ToolTipText = "Forward",
+        };
+        view.HistoryChanged += () =>
+        {
+            back.Enabled = view.CanGoBack;
+            forward.Enabled = view.CanGoForward;
+        };
+        var toolbar = new ToolStrip
+        {
+            GripStyle = ToolStripGripStyle.Hidden,
+            RenderMode = ToolStripRenderMode.System,
+        };
+        toolbar.Items.Add(back);
+        toolbar.Items.Add(forward);
+        return toolbar;
     }
 
     void OfferBrowser()

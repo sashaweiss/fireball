@@ -7,6 +7,7 @@ let uiFiles: [String: Data] = [
     "style.css": Data(PackageResources.style_css),
     "app.js": Data(PackageResources.app_js),
     "api.js": Data(PackageResources.api_js),
+    "back.js": Data(PackageResources.back_js),
     "build.js": Data(PackageResources.build_js),
     "characters.js": Data(PackageResources.characters_js),
     "classes.js": Data(PackageResources.classes_js),

@@ -50,6 +50,7 @@ enum MainMenu {
         let window = NSMenu(title: "Window")
         add("Minimize", #selector(NSWindow.performMiniaturize(_:)), key: "m", to: window)
         add("Zoom", #selector(NSWindow.performZoom(_:)), to: window)
+        addTabShortcuts(to: window)
         NSApplication.shared.windowsMenu = window
 
         let main = NSMenu()
@@ -60,14 +61,41 @@ enum MainMenu {
         return main
     }
 
+    /// Safari's other shortcuts for tabs. AppKit adds items for ⌃Tab, unless
+    /// others have the same actions. These are hidden, and have their own.
+    private static func addTabShortcuts(to menu: NSMenu) {
+        var items = [
+            add(
+                "Show Previous Tab",
+                #selector(TabController.showPreviousTab(_:)),
+                key: "{",
+                to: menu,
+            ),
+            add("Show Next Tab", #selector(TabController.showNextTab(_:)), key: "}", to: menu),
+        ]
+        for number in 1...9 {
+            let title = number == 9 ? "Show Last Tab" : "Show Tab \(number)"
+            let action = #selector(TabController.selectTab(_:))
+            let item = add(title, action, key: "\(number)", to: menu)
+            item.tag = number
+            items.append(item)
+        }
+        for item in items {
+            item.isHidden = true
+            item.allowsKeyEquivalentWhenHidden = true
+        }
+    }
+
+    @discardableResult
     private static func add(
         _ title: String,
         _ action: Selector,
         key: String = "",
         modifiers: NSEvent.ModifierFlags = .command,
         to menu: NSMenu,
-    ) {
+    ) -> NSMenuItem {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
         item.keyEquivalentModifierMask = modifiers
+        return item
     }
 }

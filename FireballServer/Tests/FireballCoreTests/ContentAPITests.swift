@@ -78,6 +78,57 @@ struct ContentAPITests {
         #expect(try await send("GET", "entries/\(id)").status == 404)
     }
 
+    /// What a player makes from the sheet, and adds from the editor.
+    @Test
+    func addsSavedItemsToACharacter() async throws {
+        let character = try await send("POST", "characters", ["name": "Keanu"]).body
+        let path = "characters/\(try #require(character["id"] as? String))"
+        let kinds: [String: String] = [
+            "weapon": "srd:weapon/longsword",
+            "armor": "srd:armor/leather-armor",
+            "gear": "srd:magic-item/cloak-of-protection",
+            "variant": "srd:magic-item/flame-tongue",
+        ]
+        var ids: [String] = []
+        for (kind, original) in kinds {
+            var copy = try await entry(original)
+            let id = UUID().uuidString
+            copy.merge(["id": id, "name": "My \(kind)", "copiedFrom": [original]]) { $1 }
+            #expect(try await save(copy).status == 200)
+            let bases = try await send("GET", "entries/\(id)").body["bases"] as? [[String: Any]]
+            #expect((bases != nil) == (kind == "variant"))
+            var change: [String: Any] = ["item": id, "quantity": 1]
+            if let base = bases?.first?["id"] {
+                #expect(try await send("POST", "\(path)/add-item", change).status == 400)
+                change["base"] = base
+            }
+            #expect(try await send("POST", "\(path)/add-item", change).status == 200)
+            ids.append(id)
+
+            // Saving it again doesn't lose it, and changes its name there too.
+            copy["name"] = "Better \(kind)"
+            #expect(try await save(copy).status == 200)
+            let sheet = try await send("GET", path).body
+            let inventory = try #require(sheet["inventory"] as? [[String: Any]])
+            #expect(inventory.map { $0["entry"] as? String } == ids)
+            let name = try #require(inventory.last?["name"] as? String)
+            #expect(name.hasPrefix("Better \(kind)"))
+        }
+
+        let notItem = feature(grants: [])
+        #expect(try await save(notItem).status == 200)
+        let refused = try await send(
+            "POST",
+            "\(path)/add-item",
+            ["item": notItem["id"]!, "quantity": 1],
+        )
+        #expect(refused.status == 400)
+        #expect(try await send("DELETE", path).status == 200)
+        #expect(try await send("GET", path).status == 404)
+        let late = try await send("POST", "\(path)/add-item", ["item": ids[0], "quantity": 1])
+        #expect(late.status == 404)
+    }
+
     @Test
     func keepsHomebrewInPacks() async throws {
         let first = try #require(try await send("POST", "packs", ["name": "Tides"]).body["id"] as? String)

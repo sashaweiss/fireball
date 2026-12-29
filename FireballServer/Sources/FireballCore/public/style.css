@@ -244,6 +244,9 @@ main.narrow { max-width: 640px; }
 main.medium { max-width: 900px; }
 main.narrow > * + *, main.medium > * + * { margin-top: var(--space-4); }
 
+.back { max-width: 900px; margin: 0 auto; padding: var(--space-4) 20px 0; }
+.back:empty { display: none; }
+
 .panel, main > form > .form {
   padding: 14px var(--space-4) var(--space-4);
   border: 1px solid var(--border);
@@ -908,4 +911,5 @@ dialog > header button.plain:hover { background: var(--soft); }
 
 @media (max-width: 600px) {
   main { padding: var(--space-3); }
+  .back { padding: var(--space-3) var(--space-3) 0; }
 }

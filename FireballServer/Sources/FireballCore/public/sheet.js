@@ -1,5 +1,6 @@
 // The character sheet.
 import { get, post } from "./api.js";
+import { startItem } from "./content.js";
 import { h, redraw, showDialog, signed, toast } from "./dom.js";
 import { openEntry } from "./entry.js";
 import { blockNames, columnOrder, columns, completeLayout, moveBlock, pageColumns } from "./layout.js";
@@ -48,6 +49,19 @@ export function endedInfusions(infused, feature, maximum, target) {
   const others = infused.filter((x) => x.infusion.feature.id !== feature && x.id !== target);
   const extra = others.slice(0, Math.max(0, others.length + 1 - maximum));
   return infused.filter((x) => !others.includes(x) || extra.includes(x));
+}
+
+// Asks which kind of item one like Flame Tongue is, if it can be several, and
+// calls `add` with the item and that.
+export async function chooseBase(item, name, add) {
+  try {
+    const { bases } = await get(`entries/${item}`);
+    if (!bases) return add(item);
+    const choices = bases.map((x) => ({ value: x.id, name: x.name, about: x.id }));
+    return pick(`${name}: which kind?`, { choices, onPick: (base) => add(item, base.value) });
+  } catch (error) {
+    return toast(error.message);
+  }
 }
 
 function section(title, className, ...children) {
@@ -837,12 +851,8 @@ export async function sheetPage(id) {
       const add = (item, base) => change("add-item", { item, base, quantity: 1 });
       pick("Add an item", {
         choices: catalog.choices({ source: "entries", kinds: ["weapon", "armor", "gear", "variant"] }),
-        onPick: async ({ value: item, name }) => {
-          const { bases } = await get(`entries/${item}`);
-          if (!bases) return add(item);
-          const choices = bases.map((x) => ({ value: x.id, name: x.name, about: x.id }));
-          return pick(`${name}: which kind?`, { choices, onPick: (base) => add(item, base.value) });
-        },
+        onPick: ({ value: item, name }) => chooseBase(item, name, add),
+        last: { name: "Create a new item…", run: () => startItem(catalog.entries) },
       });
     } catch (error) {
       toast(error.message);

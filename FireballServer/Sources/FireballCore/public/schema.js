@@ -83,7 +83,8 @@ export function madeFrom(variant, base, id) {
   return { ...copyOf(variant, id), name: `${variant.name} (${base.name})`, details };
 }
 
-const itemKinds = ["weapon", "armor", "gear", "variant"];
+// What can go in an inventory.
+export const itemKinds = ["weapon", "armor", "gear", "variant"];
 
 // MARK: Types
 

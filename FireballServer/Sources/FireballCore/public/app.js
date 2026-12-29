@@ -1,3 +1,4 @@
+import { backBar, trackCharacter } from "./back.js";
 import { buildPage } from "./build.js";
 import { charactersPage } from "./characters.js";
 import { contentPage, editPage, newPage, tagsPage } from "./content.js";
@@ -24,24 +25,54 @@ async function page() {
   return charactersPage();
 }
 
+// What the page is about editing, if it's anything.
+const editedEntry = () => location.pathname.match(/^\/content\/edit\/(.+)/)?.[1];
+
 // Marks the part of the site this page is in.
 function markSection() {
   const path = location.pathname.startsWith("/content") ? "/content" : "/";
   document.querySelector(`.topbar a[href="${path}"]:not(.wordmark)`).setAttribute("aria-current", "true");
 }
 
+// Shows the way back to the character on Content's pages.
+async function showBackBar() {
+  document.querySelector(".back")?.remove();
+  const bar = location.pathname.startsWith("/content") && await backBar(editedEntry());
+  if (bar) document.querySelector("main").before(bar);
+}
+
 async function start() {
   const placeholder = document.querySelector("main");
+  trackCharacter();
+  await showBackBar();
   try {
     placeholder.replaceWith(await page());
+    if (history.state?.scrollY) {
+      scrollTo(0, history.state.scrollY);
+      history.replaceState(null, "");
+    }
   } catch (error) {
     placeholder.replaceChildren(h("h1", {}, "Something went wrong"), h("p", {}, error.message));
   }
 }
 
-// A page the browser kept might be out of date.
+// How far down the page was when the player left it.
+let leftAt;
+window.addEventListener("pagehide", () => { leftAt = scrollY; });
+
+// A page the browser kept might be out of date, but it can have changes that
+// aren't saved.
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted && location.pathname.startsWith("/characters/")) location.reload();
+  if (!event.persisted) return;
+  trackCharacter();
+  const hasChanges = !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  if (hasChanges) {
+    showBackBar();
+    return;
+  }
+  // The browser doesn't wait for the page to be drawn before it scrolls.
+  history.replaceState({ scrollY: leftAt }, "");
+  location.reload();
 });
 
 watchPresses();

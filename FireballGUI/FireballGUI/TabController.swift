@@ -2,13 +2,20 @@ import AppKit
 import UniformTypeIdentifiers
 import WebKit
 
+private extension NSToolbarItem.Identifier {
+    static let back = NSToolbarItem.Identifier("back")
+    static let forward = NSToolbarItem.Identifier("forward")
+}
+
+// MARK: -
+
 /// A web view of the site, in a window that can be a tab of another.
 final class TabController: NSWindowController, NSWindowDelegate, WKNavigationDelegate,
-    WKUIDelegate, WKDownloadDelegate
+    WKUIDelegate, WKDownloadDelegate, NSToolbarDelegate
 {
     private unowned let appDelegate: AppDelegate
     private let webView: WKWebView
-    private var titleObservation: NSKeyValueObservation?
+    private var observations: [NSKeyValueObservation] = []
     /// The player agreed to lose any unsaved changes.
     private var isClosing = false
 
@@ -35,12 +42,18 @@ final class TabController: NSWindowController, NSWindowDelegate, WKNavigationDel
         window.delegate = self
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        titleObservation = webView.observe(\.title) { [weak window] webView, _ in
+        observations.append(webView.observe(\.title) { [weak window] webView, _ in
             MainActor.assumeIsolated {
                 guard let title = webView.title, !title.isEmpty else { return }
                 window?.title = title
             }
-        }
+        })
+
+        let toolbar = NSToolbar(identifier: "Main")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
+        window.toolbarStyle = .unifiedCompact
     }
 
     @available(*, unavailable)
@@ -91,6 +104,25 @@ final class TabController: NSWindowController, NSWindowDelegate, WKNavigationDel
         NSWorkspace.shared.open(webView.url ?? AppDelegate.home)
     }
 
+    /// Goes to a tab by its number, from the menu item's tag. 9 is the last tab.
+    @objc
+    func selectTab(_ sender: NSMenuItem) {
+        guard let tabs = window?.tabGroup?.windows else { return }
+        let index = sender.tag == 9 ? tabs.count - 1 : sender.tag - 1
+        guard tabs.indices.contains(index) else { return }
+        tabs[index].makeKeyAndOrderFront(nil)
+    }
+
+    @objc
+    func showPreviousTab(_ sender: Any?) {
+        window?.selectPreviousTab(sender)
+    }
+
+    @objc
+    func showNextTab(_ sender: Any?) {
+        window?.selectNextTab(sender)
+    }
+
     @objc
     func resetZoom(_ sender: Any?) {
         webView.pageZoom = 1
@@ -104,6 +136,67 @@ final class TabController: NSWindowController, NSWindowDelegate, WKNavigationDel
     @objc
     func zoomOut(_ sender: Any?) {
         webView.pageZoom = max(webView.pageZoom / 1.1, 0.5)
+    }
+
+    // MARK: - NSToolbarDelegate
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.back, .forward]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.back, .forward]
+    }
+
+    func toolbar(
+        _ toolbar: NSToolbar,
+        itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar flag: Bool,
+    ) -> NSToolbarItem? {
+        switch itemIdentifier {
+        case .back:
+            historyItem(
+                identifier: .back,
+                label: "Back",
+                symbol: "chevron.backward",
+                action: #selector(WKWebView.goBack(_:)),
+                isEnabled: \.canGoBack,
+            )
+        case .forward:
+            historyItem(
+                identifier: .forward,
+                label: "Forward",
+                symbol: "chevron.forward",
+                action: #selector(WKWebView.goForward(_:)),
+                isEnabled: \.canGoForward,
+            )
+        default: nil
+        }
+    }
+
+    private func historyItem(
+        identifier: NSToolbarItem.Identifier,
+        label: String,
+        symbol: String,
+        action: Selector,
+        isEnabled: KeyPath<WKWebView, Bool>,
+    ) -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        item.label = label
+        item.toolTip = label
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        item.isBordered = true
+        item.isNavigational = true
+        item.target = webView
+        item.action = action
+        item.autovalidates = false
+        observations.append(webView
+            .observe(isEnabled, options: [.initial, .new]) { [weak item] _, change in
+                MainActor.assumeIsolated {
+                    item?.isEnabled = change.newValue ?? false
+                }
+            })
+        return item
     }
 
     // MARK: - NSWindowDelegate

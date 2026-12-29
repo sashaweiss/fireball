@@ -23,6 +23,8 @@ sealed class SiteView : WebView2
     /// The page agreed to close.
     public event Action Closed;
     public event Action Failed;
+    /// Whether it can go back or forward might have changed.
+    public event Action HistoryChanged;
     /// Asked to show a page of the site in another window.
     public event Action<string> WindowRequested;
 
@@ -47,6 +49,7 @@ sealed class SiteView : WebView2
         {
             if (CoreWebView2.Source != blank) { TitleChanged?.Invoke(CoreWebView2.DocumentTitle); }
         };
+        CoreWebView2.HistoryChanged += (sender, e) => HistoryChanged?.Invoke();
         CoreWebView2.NavigationStarting += (sender, e) =>
         {
             if (e.Uri == blank || e.Uri.StartsWith(Server.Url)) { return; }

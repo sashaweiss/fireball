@@ -78,14 +78,22 @@ export async function tagsPage() {
 
 const findTemplate = (id) => templates.flatMap((x) => x.items).find((x) => x.id === id);
 
+// Asks for a kind of item, and what to make it from.
+export function startItem(entries) {
+  const { items } = templates.find((x) => x.label === "Items");
+  showDialog("Create a new item", (close) => h("div", { class: "row" }, items.map((x) => h("button", {
+    type: "button", onclick: () => { close(); start(x, entries); },
+  }, x.name))));
+}
+
 // Asks what to make something new from.
 function start(template, entries) {
   const name = template.name.toLowerCase();
-  const similar = entries.filter((x) => isSimilar(x, template));
+  const similar = entries.filter((x) => isSimilar(x, template)).sort((a, b) => a.name.localeCompare(b.name));
   pick(`New ${name}`, {
     first: { name: "Start from scratch", run: () => { location.href = `/content/new?make=${template.id}`; } },
     hint: "Or start from:",
-    choices: similar.map((x) => ({ value: x.id, name: x.name, note: x.note, about: x.id, spellLevel: x.spellLevel })),
+    choices: similar.map((x) => ({ value: x.id, name: x.name, note: describe(x), about: x.id, spellLevel: x.spellLevel })),
     onPick: (x) => { location.href = copyPath(x.value); },
   });
 }
@@ -120,7 +128,16 @@ export async function newPage(query) {
 // Infusions need one that can be any of them.
 function basesPage(entry, bases) {
   document.title = `${entry.name} · Fireball`;
-  const link = (name, rest) => h("li", {}, h("a", { href: `${copyPath(entry.id)}&${rest}` }, name));
+  const link = (name, rest) => {
+    const path = `${copyPath(entry.id)}&${rest}`;
+    // Going back from the editor skips this question.
+    const open = (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      location.replace(path);
+    };
+    return h("li", {}, h("a", { href: path, onclick: open }, name));
+  };
   return h("main", { class: "medium" }, h("h1", {}, `${entry.name}: which kind?`),
     h("section", { class: "panel", "aria-label": "Kinds" }, h("ul", { class: "entries" },
       bases.map((x) => link(x.name, `base=${encodeURIComponent(x.id)}`)), link("Any of these, for an infusion", "any"))));
@@ -211,10 +228,11 @@ async function editor({ entry, isNew = false, issues, packID, template, note }) 
   // Filling in defaults isn't a change.
   saved = JSON.stringify(entry);
 
-  // Goes to another page without asking about changes.
+  // Goes to another page without asking about changes, in place of this one, so
+  // that going back leads to what was before it.
   const leave = (path) => {
     window.removeEventListener("beforeunload", warn);
-    location.href = path;
+    location.replace(path);
   };
 
   const submit = async (event) => {
