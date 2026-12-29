@@ -478,7 +478,7 @@ struct Sheet: Encodable, Sendable {
     let infusions: [Infusion]
     let maximumInfusedItems: Value
     let carriedWeight: Double
-    let copper: Int
+    let coins: PlayerCharacter.Coins
     let choices: [Choice]
     let notes: String
     /// Nil for the usual layout.

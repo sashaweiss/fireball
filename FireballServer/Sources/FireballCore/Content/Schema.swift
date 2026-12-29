@@ -12,6 +12,7 @@ enum Schema {
         // Version 3: modifiers can have `spellClasses`, and choices of spells a
         // `castingLevel`. Nothing older has them.
         { _ in },
+        { try separateCoins(&$0) },
     ]
 
     static let currentVersion = steps.count + 1
@@ -106,6 +107,25 @@ enum Schema {
                 throw issue("\(path).range", "must be melee or ranged")
             }
         }
+    }
+
+    /// Version 4: characters have a number of each kind of coin, instead of their
+    /// worth in copper.
+    private static func separateCoins(_ file: inout JSONValue) throws {
+        // Packs don't have it at the top level.
+        guard let value = file["copper"] else { return }
+        guard case .integer(let copper) = value else {
+            throw issue("copper", "must be a whole number")
+        }
+        guard file["coins"] == nil else { throw issue("copper", "unknown field") }
+        file["copper"] = nil
+        file["coins"] = .object([
+            "platinum": .integer(0),
+            "gold": .integer(copper / 100),
+            "electrum": .integer(0),
+            "silver": .integer(copper % 100 / 10),
+            "copper": .integer(copper % 10),
+        ])
     }
 
     private static func issue(_ path: String, _ message: String) -> ContentError {

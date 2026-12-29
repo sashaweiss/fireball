@@ -44,6 +44,10 @@ struct FormatMigrationTests {
     private func fighter(version: Int = 1) throws -> Data {
         var file = try JSONDecoder().decode(JSONValue.self, from: exampleFighterData())
         file["schemaVersion"] = .integer(version)
+        if version < 4 {
+            file["coins"] = nil
+            file["copper"] = .integer(12_345)
+        }
         if version == 1 {
             file["grants"] = try JSONDecoder().decode(JSONValue.self, from: Data("""
             [{"type": "hitDamage", "amount": "2", "includesUnarmed": true}]
@@ -123,6 +127,29 @@ struct FormatMigrationTests {
         let after = try files()
         try migration.run()
         #expect(try files() == after)
+    }
+
+    @Test(arguments: [
+        (12_345, [123, 4, 5]),
+        (0, [0, 0, 0]),
+        (9, [0, 0, 9]),
+        (70, [0, 7, 0]),
+        (1_000_000_000, [10_000_000, 0, 0]),
+    ])
+    func separatesCoins(copper: Int, expected: [Int]) throws {
+        var file = try JSONDecoder().decode(JSONValue.self, from: fighter(version: 3))
+        file["copper"] = .integer(copper)
+        let coins = try PlayerCharacter.read(data: StrictJSON.write(file)).coins
+        #expect([coins.gold, coins.silver, coins.copper] == expected)
+        #expect(coins.platinum == 0 && coins.electrum == 0)
+    }
+
+    @Test(arguments: [#""1""#, "-1", "1.5", "null"])
+    func rejectsBrokenMoney(copper: String) throws {
+        var file = try JSONDecoder().decode(JSONValue.self, from: fighter(version: 3))
+        file["copper"] = try JSONDecoder().decode(JSONValue.self, from: Data(copper.utf8))
+        let data = try StrictJSON.write(file)
+        #expect(throws: ContentError.self) { try PlayerCharacter.read(data: data) }
     }
 
     /// Through 0.5.2, homebrew was somewhere else too.

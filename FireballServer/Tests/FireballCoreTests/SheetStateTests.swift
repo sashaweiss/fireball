@@ -94,7 +94,7 @@ struct SheetStateTests {
                 background: background.map { EntryID(trusted: $0) },
                 classes: classes.map { [.init(id: EntryID(trusted: $0), level: Self.level)] },
                 baseAbilities: nil,
-                copper: nil,
+                coins: nil,
                 notes: nil,
             )))
         }

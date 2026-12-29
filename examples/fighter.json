@@ -36,7 +36,13 @@
       "level" : 1
     }
   ],
-  "copper" : 400,
+  "coins" : {
+    "copper" : 0,
+    "electrum" : 0,
+    "gold" : 4,
+    "platinum" : 0,
+    "silver" : 0
+  },
   "damageTaken" : 0,
   "grants" : [
 
@@ -75,7 +81,7 @@
   "resourcesUsed" : {
 
   },
-  "schemaVersion" : 3,
+  "schemaVersion" : 4,
   "spellSlotsUsed" : {
 
   },

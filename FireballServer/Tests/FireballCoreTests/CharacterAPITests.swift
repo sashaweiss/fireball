@@ -258,7 +258,9 @@ struct CharacterAPITests {
         for body in [
             #"{"name": ""}"#,
             #"{"race": "srd:class/fighter"}"#,
-            #"{"copper": -1}"#,
+            #"{"coins": {"platinum": 0, "gold": -1, "electrum": 0, "silver": 0, "copper": 0}}"#,
+            #"{"coins": {"gold": 1}}"#,
+            #"{"copper": 1}"#,
             #"{"classes": [{"id": "srd:class/fighter", "level": 21}]}"#,
             #"{"nmae": "x"}"#,
             #"{"baseAbilities": {"str": 10}}"#,
@@ -338,15 +340,21 @@ struct CharacterAPITests {
 
     @Test
     func addsEquipmentTogether() async throws {
-        let body = #"{"items": [{"item": "srd:weapon/dagger", "quantity": 2}], "copper": 500,"#
+        let body = #"{"items": [{"item": "srd:weapon/dagger", "quantity": 2}], "copper": 1234,"#
             + #" "source": "srd:class/fighter"}"#
-        let before = try await change("profile", #"{"copper": 100}"#)["inventory"] as? [Any]
+        let coins = #"{"platinum": 1, "gold": 20, "electrum": 3, "silver": 40, "copper": 50}"#
+        let before = try await change("profile", #"{"coins": \#(coins)}"#)
+        #expect(before["coins"] as? [String: Int]
+            == ["platinum": 1, "gold": 20, "electrum": 3, "silver": 40, "copper": 50])
         let sheet = try await change("add-equipment", body)
         let file = await send("GET", "characters/\(fighter.id)/file")
         let character = try JSONDecoder().decode(PlayerCharacter.self, from: file.body)
         #expect(character.takenEquipment == [EntryID(trusted: "srd:class/fighter")])
-        #expect(sheet["copper"] as? Int == 600)
-        #expect((sheet["inventory"] as? [Any])?.count == (before?.count ?? 0) + 1)
+        // Coins stay as they are, however many there are.
+        #expect(sheet["coins"] as? [String: Int]
+            == ["platinum": 1, "gold": 32, "electrum": 3, "silver": 43, "copper": 54])
+        #expect((sheet["inventory"] as? [Any])?.count
+            == ((before["inventory"] as? [Any])?.count ?? 0) + 1)
         let partly = #"{"items": [{"item": "srd:weapon/dagger", "quantity": 1},"#
             + #" {"item": "nope", "quantity": 1}], "copper": 5}"#
         #expect(await rejects("add-equipment", partly))

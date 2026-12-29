@@ -768,7 +768,7 @@ export async function sheetPage(id) {
       infusedItems(),
       items.length ? scrolling("Inventory", h("ul", {}, items.map((x) => itemRow(x)))) : h("p", { class: "muted" }, sheet.inventory.length ? "Nothing else." : "Nothing here."),
       h("div", { class: "row" },
-        h("p", { class: "muted small grow" }, `${money(sheet.copper)} · ${sheet.carriedWeight} lb. carried`),
+        h("p", { class: "muted small grow" }, `${coinsText(sheet.coins)} · ${sheet.carriedWeight} lb. carried`),
         h("button", { type: "button", onclick: changeMoney }, "Money"),
         h("button", { type: "button", onclick: addItem }, "Add item")));
   }
@@ -921,18 +921,19 @@ export async function sheetPage(id) {
 
   function changeMoney() {
     showDialog("Money", (close) => {
-      const amount = h("input", { type: "number", min: 0, step: 0.01, "aria-label": "Amount in GP" });
-      const add = (sign) => async () => {
-        const copper = sheet.copper + sign * Math.round(Number(amount.value) * 100);
-        if (copper < 0) toast("You don't have that much");
-        else if (await change("profile", { copper })) close();
+      const inputs = coinNames.map(([name]) => h("input", { type: "number", min: 0, step: 1, inputmode: "numeric", "aria-label": `Amount of ${name}` }));
+      const add = async (sign) => {
+        const coins = Object.fromEntries(coinNames.map(([name], index) => [name, sheet.coins[name] + sign * Number(inputs[index].value)]));
+        const short = coinNames.find(([name]) => coins[name] < 0);
+        if (short) toast(`You don't have that much ${short[0]}`);
+        else if (await change("profile", { coins })) close();
       };
-      return [
-        h("p", {}, `You have ${money(sheet.copper)}.`),
-        h("div", { class: "row" }, h("label", {}, "GP", amount),
-          h("button", { type: "button", class: "primary", onclick: add(1) }, "Gain"),
-          h("button", { type: "button", onclick: add(-1) }, "Spend")),
-      ];
+      return h("form", { onsubmit: (event) => { event.preventDefault(); add(event.submitter?.value === "spend" ? -1 : 1); } },
+        h("div", { class: "coins" }, coinNames.map(([name, unit], index) => h("label", { class: "field" },
+          capitalize(name), inputs[index], h("span", { class: "muted small" }, `Have ${sheet.coins[name]} ${unit}`)))),
+        h("div", { class: "row" },
+          h("button", { type: "submit", class: "primary", value: "gain" }, "Gain"),
+          h("button", { type: "submit", value: "spend" }, "Spend")));
     });
   }
 
@@ -973,6 +974,13 @@ export async function sheetPage(id) {
   return page;
 }
 
+const coinNames = [["platinum", "PP"], ["gold", "GP"], ["electrum", "EP"], ["silver", "SP"], ["copper", "CP"]];
+
+export function coinsText(coins) {
+  return coinNames.filter(([name]) => coins[name] > 0).map(([name, unit]) => `${coins[name]} ${unit}`).join(", ") || "0 GP";
+}
+
+// For prices, which are in copper.
 export function money(copper) {
   const parts = [[Math.floor(copper / 100), "GP"], [Math.floor((copper % 100) / 10), "SP"], [copper % 10, "CP"]];
   return parts.filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}`).join(", ") || "0 GP";

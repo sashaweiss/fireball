@@ -149,7 +149,7 @@ enum CharacterChange: Sendable {
         let background: EntryID?
         let classes: [PlayerCharacter.ClassLevel]?
         let baseAbilities: [Ability: Int]?
-        let copper: Int?
+        let coins: PlayerCharacter.Coins?
         let notes: String?
     }
 
@@ -323,7 +323,11 @@ enum CharacterChange: Sendable {
             for item in change.items {
                 try CharacterChange.addItem(item).apply(to: &character, content: content)
             }
-            character.copper += change.copper
+            character.coins = character.coins + PlayerCharacter.Coins(
+                gold: change.copper / 100,
+                silver: change.copper % 100 / 10,
+                copper: change.copper % 10,
+            )
             if let source = change.source, character.takenEquipment?.contains(source) != true {
                 character.takenEquipment = (character.takenEquipment ?? []) + [source]
             }
@@ -940,11 +944,12 @@ enum CharacterChange: Sendable {
             }
             character.baseAbilities = abilities
         }
-        if let copper = profile.copper {
-            guard (0...1_000_000_000).contains(copper) else {
-                throw Rejection("money can't be negative")
+        if let coins = profile.coins {
+            let counts = [coins.platinum, coins.gold, coins.electrum, coins.silver, coins.copper]
+            guard counts.allSatisfy({ (0...1_000_000_000).contains($0) }) else {
+                throw Rejection("each kind of coin must be 0 to 1000000000")
             }
-            character.copper = copper
+            character.coins = coins
         }
         if let notes = profile.notes { character.notes = notes }
     }

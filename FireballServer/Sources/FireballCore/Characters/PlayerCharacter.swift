@@ -38,6 +38,25 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         var isCarriedByOther: Bool
     }
 
+    /// How many of each. They're only exchanged when the player does.
+    struct Coins: Codable, Equatable, Sendable {
+        var platinum = 0
+        var gold = 0
+        var electrum = 0
+        var silver = 0
+        var copper = 0
+
+        static func +(left: Coins, right: Coins) -> Coins {
+            Coins(
+                platinum: left.platinum + right.platinum,
+                gold: left.gold + right.gold,
+                electrum: left.electrum + right.electrum,
+                silver: left.silver + right.silver,
+                copper: left.copper + right.copper,
+            )
+        }
+    }
+
     let schemaVersion: Int
     private(set) var id: UUID
     var name: String
@@ -50,7 +69,7 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     /// Answers to the choices that entries grant.
     var answers: [ChoiceKey: [String]]
     var inventory: [InventoryItem]
-    var copper: Int
+    var coins: Coins
     /// The class and background whose starting equipment was added.
     var takenEquipment: [EntryID]?
     /// The player's own adjustments, for anything the rules content misses.
@@ -92,7 +111,7 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         baseAbilities = Dictionary(uniqueKeysWithValues: Ability.allCases.map { ($0, 10) })
         answers = [:]
         inventory = []
-        copper = 0
+        coins = Coins()
         grants = []
         notes = ""
         damageTaken = 0
@@ -174,7 +193,15 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         for (index, item) in inventory.enumerated() {
             check(item.quantity, 1...1_000_000, path: "inventory[\(index)].quantity")
         }
-        check(copper, amounts, path: "copper")
+        for (count, coin) in [
+            (coins.platinum, "platinum"),
+            (coins.gold, "gold"),
+            (coins.electrum, "electrum"),
+            (coins.silver, "silver"),
+            (coins.copper, "copper"),
+        ] {
+            check(count, amounts, path: "coins.\(coin)")
+        }
         check(damageTaken, amounts, path: "damageTaken")
         check(temporaryHitPoints, amounts, path: "temporaryHitPoints")
         if let hitPointModifier {

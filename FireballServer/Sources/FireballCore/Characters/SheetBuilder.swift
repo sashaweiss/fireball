@@ -232,7 +232,7 @@ struct SheetBuilder {
             infusions: infusions(),
             maximumInfusedItems: maximumInfusedItems,
             carriedWeight: inventory.reduce(0) { $0 + $1.weight },
-            copper: character.copper,
+            coins: character.coins,
             choices: active.choices,
             notes: character.notes,
             layout: character.layout,
