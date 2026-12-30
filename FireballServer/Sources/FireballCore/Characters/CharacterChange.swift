@@ -180,6 +180,11 @@ enum CharacterChange: Sendable {
         let baseAbilities: [Ability: Int]?
         let coins: PlayerCharacter.Coins?
         let notes: String?
+        /// Empty clears it.
+        var backstory: String? = nil
+        /// Empty clears it.
+        var description: String? = nil
+        var notesTab: PlayerCharacter.NotesTab? = nil
     }
 
     case equip(Equip)
@@ -1072,5 +1077,12 @@ enum CharacterChange: Sendable {
             character.coins = coins
         }
         if let notes = profile.notes { character.notes = notes }
+        if let backstory = profile.backstory {
+            character.backstory = backstory.isEmpty ? nil : backstory
+        }
+        if let description = profile.description {
+            character.description = description.isEmpty ? nil : description
+        }
+        if let notesTab = profile.notesTab { character.notesTab = notesTab }
     }
 }

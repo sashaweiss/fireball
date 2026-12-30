@@ -506,6 +506,9 @@ struct Sheet: Encodable, Sendable {
     let coins: PlayerCharacter.Coins
     let choices: [Choice]
     let notes: String
+    let backstory: String?
+    let description: String?
+    let notesTab: PlayerCharacter.NotesTab?
     /// Nil for the usual layout.
     let layout: SheetLayout?
     let appearance: PlayerCharacter.Appearance?

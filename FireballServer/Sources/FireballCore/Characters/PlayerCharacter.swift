@@ -51,6 +51,13 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         var isCarriedByOther: Bool
     }
 
+    /// The tabs of the sheet's Notes panel.
+    enum NotesTab: String, Codable, Sendable {
+        case backstory
+        case description
+        case notes
+    }
+
     /// How the sheet looks.
     struct Appearance: Codable, Equatable, Sendable {
         enum Theme: String, Codable, Sendable {
@@ -127,6 +134,12 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     /// The player's own adjustments, for anything the rules content misses.
     var grants: [LeveledGrant]
     var notes: String
+    /// The player's own. Nil instead of empty.
+    var backstory: String?
+    /// How the character looks, in the player's words. Nil instead of empty.
+    var description: String?
+    /// The one last shown. Nil for Notes.
+    var notesTab: NotesTab?
     /// Nil for the usual layout.
     var layout: SheetLayout?
     /// Nil for the usual look.

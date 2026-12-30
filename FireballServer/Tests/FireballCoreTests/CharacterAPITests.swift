@@ -235,6 +235,22 @@ struct CharacterAPITests {
     }
 
     @Test
+    func keepsBackstoryDescriptionAndTheOpenTab() async throws {
+        let sheet = try await change(
+            "profile",
+            #"{"backstory": "Raised by wolves.", "description": "Tall.", "notesTab": "backstory"}"#,
+        )
+        #expect(sheet["backstory"] as? String == "Raised by wolves.")
+        #expect(sheet["description"] as? String == "Tall." && sheet["notesTab"] as? String == "backstory")
+        let saved = try await CharacterStore(directory: directory.url).character(id: fighter.id)
+        #expect(saved.backstory == "Raised by wolves." && saved.notesTab == .backstory)
+
+        let cleared = try await change("profile", #"{"backstory": ""}"#)
+        #expect(cleared["backstory"] == nil && cleared["description"] as? String == "Tall.")
+        #expect(await rejects("profile", #"{"notesTab": "spells"}"#))
+    }
+
+    @Test
     func keepsImagesInFilesAndExportsThemInside() async throws {
         let png = "data:image/png;base64,\(Data([0x89, 0x50, 0x4E, 0x47, 1, 2]).base64EncodedString())"
         let sheet = try await change(

@@ -1047,11 +1047,19 @@ export async function sheetPage(id) {
   }
 
   function notes() {
+    const tabs = [["backstory", "Backstory"], ["description", "Description"], ["notes", "General"]];
+    const open = sheet.notesTab ?? "notes";
+    const name = tabs.find(([key]) => key === open)[1];
     const input = h("textarea", {
-      rows: 6, "aria-label": "Notes", "data-key": "notes", value: sheet.notes,
-      onchange: () => change("profile", { notes: input.value }),
+      rows: 6, "aria-label": name, "data-key": `notes-${open}`, value: sheet[open] ?? "",
+      onchange: () => change("profile", { [open]: input.value }),
     });
-    return section("Notes", "notes", input);
+    return section("Notes", "notes",
+      h("div", { class: "row groups", role: "group", "aria-label": "Tabs" }, tabs.map(([key, label]) => h("button", {
+        type: "button", "data-key": `notes-tab-${key}`, "aria-pressed": String(key === open),
+        onclick: () => change("profile", { notesTab: key }),
+      }, label))),
+      input);
   }
 
   render();

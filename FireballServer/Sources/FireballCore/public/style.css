@@ -518,7 +518,7 @@ dd + dt { margin-top: var(--space-2); }
 .inventory .attuned { grid-column: 3; }
 .inventory .equipped { grid-column: 4; }
 .inventory .elsewhere { grid-column: 3 / -1; }
-.inventory > .groups { margin: var(--space-2) 0; }
+.inventory > .groups, .notes > .groups { margin: var(--space-2) 0; }
 .inventory > .groups + .muted { margin-top: 0; }
 .tab-names li + li { margin-top: var(--space-2); }
 .tab-names:empty, .tab-names:not(:empty) + .no-tabs { display: none; }
