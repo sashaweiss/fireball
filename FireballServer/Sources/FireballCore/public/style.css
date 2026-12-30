@@ -518,6 +518,9 @@ summary .reminder { flex-basis: 100%; padding-left: 16px; font-weight: 400; }
 
 .spellcasting { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); padding-bottom: var(--space-2); }
 .spellcasting .stat { gap: var(--space-2); }
+.modifiers .grid { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-1) var(--space-5); }
+.modifiers .spellcasting { display: contents; }
+.modifiers .stat { white-space: nowrap; }
 .slots li { padding: 3px 0; }
 .spells h3, .actions h3 { margin-top: var(--space-4); padding-bottom: var(--space-1); border-bottom: 1px solid var(--border); }
 .actions h3:first-child { margin-top: 0; }

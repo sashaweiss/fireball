@@ -221,6 +221,7 @@ struct SheetBuilder {
             spells: spells,
             givenSpells: givenSpells(),
             spellcasting: spellcasting(),
+            featureDCs: featureDCs(),
             spellSlots: spellSlots,
             resources: resources,
             features: features(),
@@ -1266,6 +1267,31 @@ struct SheetBuilder {
     }
 
     /// By what they take, then in the order of what gives them.
+    private func featureDCs() -> [Sheet.FeatureDC] {
+        let spellcasting: [Formula.Expression] = [.variable(.spellDC), .variable(.spellMod)]
+        var list: [Sheet.FeatureDC] = []
+        for active in grants {
+            let owner = active.owner
+            guard
+                case .action(let action) = active.grant,
+                let save = action.save,
+                !isPartOfCasting(action, owner: owner),
+                !save.dc.leaves.contains(where: { spellcasting.contains($0) })
+            else { continue }
+            let name = owner.characterClass.map { content.name(id: $0) } ?? action.name
+            let dc = save.dc.evaluate(context: fullContext(owner: owner)).bonus
+            let source = Sheet.Reference(id: owner.entry.id, name: owner.entry.name)
+            if let index = list.firstIndex(where: { $0.name == name && $0.dc == dc }) {
+                guard !list[index].sources.contains(where: { $0.id == source.id }) else { continue }
+                let sources = list[index].sources + [source]
+                list[index] = Sheet.FeatureDC(name: name, sources: sources, dc: dc)
+            } else {
+                list.append(Sheet.FeatureDC(name: name, sources: [source], dc: dc))
+            }
+        }
+        return list
+    }
+
     private func actions() -> [Sheet.Action] {
         var seen: Set<PartReference> = []
         let actions: [Sheet.Action] = grants.compactMap { active in

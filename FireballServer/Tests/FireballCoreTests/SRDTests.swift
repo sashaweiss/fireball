@@ -547,6 +547,27 @@ struct SRDTests {
         #expect(wizard.spellcasting.map { $0.source.id.string } == ["srd:class/wizard"])
     }
 
+    /// Such as a monk's Ki save DC. Those that use a spellcasting ability are
+    /// in `spellcasting` instead.
+    @Test
+    func featureDCsGoByClass() throws {
+        let monk = try sheet(character(
+            [("monk", 17)],
+            race: "dragonborn",
+            abilities: [.wis: 16, .con: 14],
+            answers: [
+                "feature/monk-subclass#subclass": ["srd:subclass/way-of-the-open-hand"],
+                "feature/draconic-ancestry#dragon": ["red"],
+            ],
+        ))
+        #expect(monk.featureDCs.map { "\($0.name) \($0.dc)" } == ["Breath Weapon 16", "Monk 17"])
+        #expect(Set(monk.featureDCs[1].sources.map { $0.name })
+            == ["Stunning Strike", "Open Hand Technique", "Quivering Palm"])
+
+        let cleric = try sheet(character([("cleric", 5)]))
+        #expect(cleric.actions.contains { $0.save != nil } && cleric.featureDCs.isEmpty)
+    }
+
     private func slotLines(_ classes: [(String, Int)]) throws -> [String] {
         try sheet(character(classes)).slotGrowth.map { growth in
             let changes = growth.changes.map { "\($0.slotLevel): \($0.from) → \($0.to)" }

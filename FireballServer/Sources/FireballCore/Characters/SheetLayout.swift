@@ -11,6 +11,7 @@ struct SheetLayout: Codable, Equatable, Sendable {
             case actions
             case resources
             case spells
+            case modifiers
             case features
             case inventory
             case notes

@@ -18,7 +18,7 @@ test("every layout has every block once", () => {
 test("adds missing blocks to their usual columns", () => {
   assert.deepEqual(completeLayout({ left: ["spells"], middle: ["skills"], right: ["notes"] }), {
     left: ["spells", "abilities", "proficiencies"],
-    middle: ["skills", "effects", "attacks", "actions", "resources"],
+    middle: ["skills", "effects", "attacks", "modifiers", "actions", "resources"],
     right: ["notes", "features", "inventory"],
   });
 });
@@ -29,5 +29,5 @@ test("moves blocks", () => {
   assert.deepEqual(moveBlock(layout, "abilities", "left", 1).left, ["skills", "abilities", "proficiencies"]);
   const moved = moveBlock(layout, "spells", "right", 9);
   assert.deepEqual(moved.right, ["features", "inventory", "notes", "spells"]);
-  assert.deepEqual(moved.middle, ["effects", "attacks", "actions", "resources"]);
+  assert.deepEqual(moved.middle, ["effects", "attacks", "modifiers", "actions", "resources"]);
 });

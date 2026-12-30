@@ -253,6 +253,15 @@ struct Sheet: Encodable, Sendable {
     }
 
     /// What a class's own spells use.
+    /// A save DC for actions that aren't spells, and don't use a spellcasting
+    /// ability.
+    struct FeatureDC: Encodable, Sendable {
+        /// The class the actions come from, or else the action.
+        let name: String
+        let sources: [Reference]
+        let dc: Int
+    }
+
     struct Spellcasting: Encodable, Sendable {
         /// A class, or an entry that sets the ability for its own spells.
         let source: Reference
@@ -478,6 +487,7 @@ struct Sheet: Encodable, Sendable {
     /// For each class that casts spells, or whose subclass does, then each
     /// entry that sets the ability for its own spells.
     let spellcasting: [Spellcasting]
+    let featureDCs: [FeatureDC]
     let spellSlots: [SpellSlots]
     let resources: [Resource]
     let features: [Feature]

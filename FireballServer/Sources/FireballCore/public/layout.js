@@ -1,7 +1,7 @@
 // Where the sheet's blocks go. Characters save a layout once the player changes it.
 export const blockNames = {
   abilities: "Abilities", skills: "Skills", proficiencies: "Proficiencies",
-  effects: "Effects", attacks: "Attacks", actions: "Actions", resources: "Resources", spells: "Spells",
+  effects: "Effects", attacks: "Attacks", actions: "Actions", resources: "Resources", spells: "Spells", modifiers: "Modifiers and DCs",
   features: "Features", inventory: "Inventory", notes: "Notes",
 };
 
@@ -9,7 +9,7 @@ export const columns = ["left", "middle", "right"];
 
 const usual = {
   left: ["abilities", "skills", "proficiencies"],
-  middle: ["effects", "attacks", "actions", "resources", "spells"],
+  middle: ["effects", "attacks", "modifiers", "actions", "resources", "spells"],
   right: ["features", "inventory", "notes"],
 };
 
@@ -35,7 +35,7 @@ export function moveBlock(layout, block, column, index) {
 export function pageColumns(saved, isSingleColumn) {
   if (isSingleColumn && !saved) {
     return [
-      ["effects", "attacks", "actions", "abilities", "skills"],
+      ["effects", "attacks", "modifiers", "actions", "abilities", "skills"],
       ["resources", "spells", "features", "inventory", "proficiencies", "notes"],
     ];
   }

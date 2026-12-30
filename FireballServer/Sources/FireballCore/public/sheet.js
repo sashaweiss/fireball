@@ -109,7 +109,7 @@ export async function sheetPage(id) {
   const entryLink = (id, name) => (id === "character" ? name : h("button", { type: "button", class: "link", onclick: () => openEntry(id) }, name));
 
   const blocks = {
-    abilities, skills, proficiencies, effects, attacks, actions, resources, spells, features, inventory, notes,
+    abilities, skills, proficiencies, effects, attacks, actions, resources, spells, modifiers, features, inventory, notes,
   };
 
   function header() {
@@ -595,20 +595,30 @@ export async function sheetPage(id) {
   // Which way of casting is picked, by spell.
   const pickedCastings = new Map();
 
+  const spellcasting = () => sheet.spellcasting.map((x) => {
+    const attack = `${x.source.name} spell attack`;
+    return h("div", { class: "spellcasting" },
+      h("span", {}, x.source.name, " ", abilityTag(x.ability)),
+      stat("Spell attack", value(x.attack, {
+        label: attack, text: signed(x.attack.total), rollMode: x.attackMode,
+        onclick: () => rollTest(attack, x.attack.total, { rollMode: x.attackMode, criticalFrom: 20 }),
+      })),
+      stat("Save DC", value(x.saveDC, { label: `${x.source.name} spell save DC` })));
+  });
+
+  function modifiers() {
+    if (!sheet.spellcasting.length && !sheet.featureDCs.length) return false;
+    return section("Modifiers and DCs", "modifiers", h("div", { class: "grid" }, spellcasting(),
+      sheet.featureDCs.map((x) => h("div", { class: "spellcasting" },
+        h("span", {}, x.name, x.sources.some((y) => y.name !== x.name) && h("span", { class: "muted small" }, ` ${x.sources.map((y) => y.name).join(", ")}`)),
+        h("span"),
+        stat("Save DC", h("span", { class: "value" }, String(x.dc)))))));
+  }
+
   function spells() {
     if (!sheet.spells.length && !sheet.spellSlots.length) return false;
     const levels = [...new Set(sheet.spells.map((spell) => spell.details.level))];
-    return section("Spells", "spells",
-      sheet.spellcasting.map((x) => {
-        const attack = `${x.source.name} spell attack`;
-        return h("div", { class: "spellcasting" },
-          h("span", {}, x.source.name, " ", abilityTag(x.ability)),
-          stat("Spell attack", value(x.attack, {
-            label: attack, text: signed(x.attack.total), rollMode: x.attackMode,
-            onclick: () => rollTest(attack, x.attack.total, { rollMode: x.attackMode, criticalFrom: 20 }),
-          })),
-          stat("Save DC", value(x.saveDC, { label: `${x.source.name} spell save DC` })));
-      }),
+    return section("Spells", "spells", spellcasting(),
       sheet.spellSlots.length > 0 && h("ul", { class: "slots" }, sheet.spellSlots.map((slots) => {
         const name = slots.isPact ? `Pact slots (level ${slots.level})` : `Level ${slots.level} slots`;
         const set = (used) => change("spell-slots", { level: slots.level, isPact: slots.isPact, used });
