@@ -33,9 +33,9 @@ The code is the reference: read the types and their comments before writing gran
 `packs/srd.json` has an example of nearly everything. Before writing a kind of entry, print a few similar ones from it.
 
 - A book's `id` is a short name (`phb`), and its entries' IDs are `<book>:<kind>/<name>`. Characters save these IDs, so keep them the same when redoing an import.
-- `author`, `license`, and `attribution` come from the source's own copyright page. Don't fill them in from memory, or credit a site that only hosts the text.
-- Don't repeat an entry that another pack has. Refer to it by its ID.
-- `text` is the full rules text in Markdown, with links to other entries as `[Shield](srd:spell/shield)`. `public/markdown.js` shows what's supported.
+- `author`, `license`, and `attribution` come from the source's own copyright page. If it has none, use the source's own record of the book, such as 5etools' `books.json`. Don't fill them in from memory.
+- Don't repeat an entry that an older book's pack has. Refer to it by its ID, but only if its grants suit this book too: the same text can come with different numbers.
+- `text` is the full rules text in Markdown, with links to other entries as `[Shield](srd:spell/shield)`. `public/markdown.js` shows what's supported. Its list items can't hold a table or a second paragraph: end the list there instead.
 - `tags` are how choices find their options. A new wizard spell needs `wizard-spell` to be offered to wizards.
 - `prose` grants are for players' homebrew. Don't use them in an import.
 - Any grant can have a `level`. Some can have `conditions`, or `isSituational` if they only apply sometimes, such as advantage on saves against being frightened. `Grant.situationalUse` says which. Situational damage, such as Sneak Attack, is an action with the activation `free`.
@@ -43,7 +43,7 @@ The code is the reference: read the types and their comments before writing gran
 
 ## Steps
 
-1. **Look at the source first.** Count its entries by kind, and list every field and markup tag that appears. Unexpected ones cause most of the errors later.
+1. **Look at the source first.** Find every file that has the book's records, since a book is often spread across more of them than expected. Count its entries by kind, and list every field and markup tag that appears. Unexpected ones cause most of the errors later.
    - For a PDF, go by its bookmarks: find the pages that have anything for a pack, and don't extract the rest. Render those pages and look at them, since some text is only in pictures.
    - List the rules that are new to Fireball. Those stay as text.
    - If it's for the 2024 rules, look for the author's own conversion to 2014. Use their replacements, and add their general conversion text to the entries it affects. Never write your own.
@@ -58,7 +58,7 @@ The code is the reference: read the types and their comments before writing gran
 
 Automatic:
 
-- `swift test --package-path FireballServer --filter ContentDirectoryTests` validates the packs in `packs/`, together and each on its own with the SRD, then builds characters with each subclass.
+- `swift test --package-path FireballServer --filter ContentDirectoryTests` validates the packs in `packs/`, together and each on its own with the SRD, then builds characters with each subclass. Run it in a copy of the repo, with the packs in the copy's `packs/`.
 - `node --test tests/*.test.mjs` checks that the editor's forms cover every field.
 - If the format or `srd.json` changed, run all the tests with `make test`.
 
@@ -68,12 +68,13 @@ A valid pack can still be wrong, so also:
 - **Compare the text both ways**, as only letters and digits. Every sentence in the pack should be in the source, and the other way around.
 - **Read every entry from start to end.** Paragraphs that ran on into the wrong entry pass the comparison above. Check the longest entries and the last one of each chapter first.
 - **Scan the text** for leftover markup (`{@`, `{#`, `{=`, `<`), `undefined`, text that's empty where the source has some, sentences that stop midway, doubled paragraphs, and mentions of the source's own interface.
+- **Compare coverage.** For each kind of entry, compare how many have grants with `srd.json`. A kind with far fewer, such as spells without actions, was probably skipped.
 - **Compare numbers.** For each entry with grants, compare its dice, uses, ranges, and rest types with the ones in its text.
 - **Compare class tables by script** with the sheet's numbers, at every level with every subclass.
 - **Check every class's Ability Score Improvements.** Compare their levels with its table: usually 4, 8, 12, 16, and 19, but some classes have more. Each has to be a choice, as in the SRD's classes, and not only text.
 - **Check what other packs should say about this one.** An optional feature that takes the place of others lists them in `replaces`, across books: a new subclass can belong in the list on a feature in an older pack.
 - **Check that spells can be picked.** Every spell needs a class's tag, or a feature that grants it. For a new class, compare what the picker offers at each level with the printed list.
-- **Use everything once through the API**, on a scratch server: every action, potion, item, feat, option, and spell. Validation doesn't catch an action that can't be used, or an effect that does nothing.
+- **Use everything once through the API**, on a scratch server: every action, potion, item, feat, option, and spell. Validation doesn't catch an action that can't be used, or an effect that does nothing. The server's config folder needs `packs/homebrew/`, or it moves every pack there.
 - **Export the pack, and import the export** on a clean server. If someone else will use it, import it into the latest release too.
 - **Get a second read.** If the user agrees, have a new sub-agent compare each part of the pack with its source, including page images for a PDF. Every import so far had mistakes that only this found. Ask for page numbers, and check each finding: some are wrong.
 - **Build characters** in the app: one that uses a new race, one with a new subclass, and one that casts spells. Put the packs in the `packs/` folder of the config directory to load them.
@@ -84,11 +85,9 @@ A valid pack can still be wrong, so also:
 
 - One invalid entry rejects its whole book, so fix every error, not just the ones in entries you need.
 - A book can refer to another that isn't there: those references are ignored. A wrong ID in a book that is there is an error.
-- For an expansion to another book, refer to that book's entries and don't repeat them. Test with it and without it.
-- `ContentDirectoryTests` fails for a subclass that grants something from a book that isn't there. Run it with that book too.
-- The IDs of an entry's parts (choices, options, resources, scaling values) have to be unique within it. A scaling value and a resource with the same name often clash.
+- For an expansion to another book, refer to that book's entries and don't repeat them. Test with that book and without it.
+- The IDs of an entry's parts (choices, options, resources, actions, effects, scaling values) have to be unique within it, across all the options of its choices too. A resource and its action, or a scaling value, with the same name often clash.
 - Subclass short names repeat across classes (War, Wild Magic, Shadow). Key them by class too.
-- Ignore case when looking up items and spells by name.
 - Generic items ("a musical instrument", "any martial weapon") need a choice, not an entry.
 - An item that comes in several kinds, such as +1, +2, and +3, needs an entry for each.
 
@@ -101,24 +100,24 @@ A valid pack can still be wrong, so also:
 - "Regains at dawn" is `dawn`, not `longRest`. "Regains 1d6 + 4 charges" needs that `amount`, or it regains all of them.
 - A spell that's always prepared is an `entry` grant. One that's cast without a slot is a `spell` grant, usually with a `resource` for its uses. If it's limited but still uses a slot, give it a `spellSlot` too.
 - A race's traits sometimes appear twice in a source, once as fields and once as text. Grant them once.
-- An action on an item only shows while the item is equipped. For what a potion lets you do later, put the action inside its effect.
+- For what a potion lets you do later, put the action inside its effect.
 - An action that lasts for several turns and costs a use needs a second action without the cost, to keep it going.
-- Casting a spell turns on every effect that its actions name. For a spell with several forms, name one, and leave the others to turn on by hand.
-- `healing` on an action heals the character who uses it. For healing others, use `roll`.
+- `healing` on an action heals the character who uses it, by an amount the player can edit. Use it when the user can be the one healed, as in Lay on Hands, and `roll` when only others can.
 - A fixed number of prepared spells is a choice with the ID `prepared`, whose `count` is a scaling value.
-- `attacksPerAction` with `add` applies before Extra Attack's `atLeast`, so they don't stack. For senses, `atLeast` applies before `add`.
-- Expertise without proficiency only gives a warning. Grant both if the text gives both.
 - Resistance to only nonmagical damage can't be expressed. Leave it as text instead of granting all of it.
-- A pack can't raise the maximum of another pack's resource. Add a separate resource, with its own copy of each action.
+- A speed "equal to your walking speed" is the formula `speed`, not a number.
+- A DC or attack that uses "the ability increased by this feat" needs a `spellcastingAbility` choice of the same abilities, and `spellDC` or `spellMod`. Taking the highest of them is wrong.
+- A source's fields can disagree with its text, such as an item whose text changes its base weapon's damage type or properties, or starting money in the wrong unit. The text wins; report the field as a source mistake.
 - Optional rules, and tables that a GM rolls on, are `rule` entries.
+- How grants combine on the sheet isn't always what their names suggest: which ones show when, which stack, and what casting turns on. Read `ActiveGrants.swift` and `SheetBuilder.swift` before relying on it.
 
 ### 5etools data
 
 - Class lists for spells are in `generated/gendata-spell-source-lookup.json`. A `classVariant` defined in the spell's own book is an ordinary class spell. One defined in another book is an optional addition.
 - A tag's display text can matter: `{@quickref Cover||3||half cover}` is "half cover", not "Cover".
-- Feats keep their score increase in `ability`, not in their text.
+- Some text isn't in the data, because the site builds it when it shows an entry: a feat's prerequisite and score increase, for example. Copy the wording from its renderer (`js/render.js`), in its classic style for the 2014 rules, and don't write your own. Read it there rather than running it.
 - Filter by `source`. `XPHB`, `XDMG`, and `XMM` are the 2024 rules.
-- `_copy` entries only hold their differences from another entry. Resolve them first.
+- `_copy` entries only hold their differences from another entry. Resolve them first, exactly as `js/utils.js` does: an `insertArr` index of -1 appends, for example.
 - `srd` can be `true` or a string: the SRD's own name for the entry.
 - Fields can be missing or change type: a class without `classTableGroups`, subraces without a name, prerequisites that are lists.
 - `gainSubclassFeature` marks a level where a subclass feature arrives, but the entry itself can be an ordinary class feature.
