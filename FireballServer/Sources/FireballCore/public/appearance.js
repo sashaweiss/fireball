@@ -40,31 +40,6 @@ export function editAppearance(current, change) {
     return button;
   };
 
-  const imageField = (label, key, size, isSquare) => {
-    const image = current()[key];
-    const input = h("input", {
-      type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: true,
-      onchange: async (event) => {
-        const file = event.target.files[0];
-        if (!file) return;
-        let data;
-        try {
-          data = await shrink(file, size, isSquare);
-        } catch {
-          toast("That file can't be read as an image.");
-          return;
-        }
-        set({ [key]: data });
-      },
-    });
-    return h("div", { class: "image-field" },
-      h("span", { class: "grow" }, label),
-      image && h("img", { class: key, src: imageURL(image), alt: "" }),
-      h("button", { type: "button", "aria-label": `Choose ${label.toLowerCase()}`, onclick: () => input.click() }, image ? "Replace…" : "Choose…"),
-      image && h("button", { type: "button", "aria-label": `Remove ${label.toLowerCase()}`, onclick: () => set({ [key]: undefined }) }, "Remove"),
-      input);
-  };
-
   function draw() {
     const appearance = current();
     const isCustom = appearance.accent && !accents.some(([, color]) => color === appearance.accent);
@@ -80,13 +55,41 @@ export function editAppearance(current, change) {
             type: "color", class: isCustom ? "chosen" : null, title: "Another color", "aria-label": "Another color",
             value: appearance.accent ?? "#d9531e", onchange: (event) => set({ accent: event.target.value }),
           }))),
-      imageField("Portrait", "portrait", 512, true),
-      imageField("Background", "background", 2400, false),
+      imageField("Background", "background", appearance.background, (background) => set({ background })),
     ]);
   }
 
   draw();
   showDialog("Appearance", () => body);
+}
+
+// How large each kind of image is kept, and whether it's cropped to a square.
+const imageSizes = { portrait: [512, true], background: [2400, false] };
+
+// Buttons to choose, replace, or remove an image, which is a file name or a
+// `data:` URL. `set` gets a `data:` URL, or undefined to remove it.
+export function imageField(label, key, image, set) {
+  const input = h("input", {
+    type: "file", accept: "image/*", hidden: true,
+    onchange: async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      let data;
+      try {
+        data = await shrink(file, ...imageSizes[key]);
+      } catch {
+        toast("That file can't be read as an image.");
+        return;
+      }
+      set(data);
+    },
+  });
+  return h("div", { class: "image-field" },
+    h("span", { class: "grow" }, label),
+    image && h("img", { class: key, src: image.startsWith("data:") ? image : imageURL(image), alt: "" }),
+    h("button", { type: "button", "aria-label": `Choose ${label.toLowerCase()}`, onclick: () => input.click() }, image ? "Replace…" : "Choose…"),
+    image && h("button", { type: "button", "aria-label": `Remove ${label.toLowerCase()}`, onclick: () => set(undefined) }, "Remove"),
+    input);
 }
 
 // A JPEG `data:` URL at most `size` across. A portrait is cropped to a square.

@@ -184,13 +184,14 @@ final class Server: Sendable {
     }
 }
 
-/// Only same-origin (this server) is allowed, and no other site may frame us.
+/// Only same-origin (this server) is allowed, and images not yet saved. No
+/// other site may frame us.
 private let contentSecurityPolicy = [
     "default-src 'none'",
     "style-src 'self'",
     "script-src 'self'",
     "connect-src 'self'",
-    "img-src 'self'",
+    "img-src 'self' data:",
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",

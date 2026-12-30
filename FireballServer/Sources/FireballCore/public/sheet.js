@@ -1,6 +1,6 @@
 // The character sheet.
 import { get, imageURL, post } from "./api.js";
-import { applyAppearance, editAppearance } from "./appearance.js";
+import { applyAppearance, editAppearance, imageField } from "./appearance.js";
 import { startItem } from "./content.js";
 import { h, redraw, showDialog, signed, toast, uses } from "./dom.js";
 import { openEntry } from "./entry.js";
@@ -124,7 +124,7 @@ export async function sheetPage(id) {
       h("div", { class: "row" },
         sheet.appearance?.portrait && h("img", { class: "portrait", src: imageURL(sheet.appearance.portrait), alt: "" }),
         h("div", { class: "grow title" }, h("h1", {}, sheet.name),
-          h("button", { type: "button", class: "plain", "data-key": "rename", "aria-label": "Rename", title: "Rename", onclick: rename }, "✎")),
+          h("button", { type: "button", class: "plain", "data-key": "rename", "aria-label": "Name and portrait", title: "Name and portrait", onclick: rename }, "✎")),
         !isRearranging && warnings(),
         !isRearranging && h("button", {
           type: "button", "data-key": "rearrange", "data-next": "rearrange-done", onclick: () => rearrange(true),
@@ -140,15 +140,25 @@ export async function sheetPage(id) {
   }
 
   function rename() {
-    showDialog("Rename", (close) => {
+    showDialog("Name and portrait", (close) => {
       const name = h("input", { type: "text", value: sheet.name, required: true });
+      let portrait = sheet.appearance?.portrait;
+      const portraitField = h("div");
+      const drawPortrait = () => redraw(portraitField, [imageField("Portrait", "portrait", portrait, (image) => {
+        portrait = image;
+        drawPortrait();
+      })]);
+      drawPortrait();
       return h("form", {
         onsubmit: async (event) => {
           event.preventDefault();
-          if (await change("profile", { name: name.value.trim() })) close();
+          if (!await change("profile", { name: name.value.trim() })) return;
+          if (portrait !== sheet.appearance?.portrait && !await change("appearance", { ...sheet.appearance, portrait })) return;
+          close();
         },
       },
       h("label", { class: "field" }, "Name", name),
+      portraitField,
       h("button", { type: "submit", class: "primary" }, "Save"));
     }).querySelector("input").select();
   }

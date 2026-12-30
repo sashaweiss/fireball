@@ -24,6 +24,11 @@ final class TabController: NSWindowController, NSWindowDelegate, WKNavigationDel
         let configuration = WKWebViewConfiguration()
         // It could ask others about addresses, and they're all on this Mac.
         configuration.preferences.isFraudulentWebsiteWarningEnabled = false
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: Self.noteAccepted,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true,
+        ))
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.allowsBackForwardNavigationGestures = true
 
@@ -304,9 +309,32 @@ final class TabController: NSWindowController, NSWindowDelegate, WKNavigationDel
         guard let window else { return nil }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-        // WebKit doesn't say what the page accepts: characters, packs, and images.
-        panel.allowedContentTypes = [.json, .image]
+        let accepted = try? await webView.evaluateJavaScript(Self.readAccepted) as? String
+        panel.allowedContentTypes = Self.contentTypes(accepted: accepted ?? "")
         return await panel.beginSheetModal(for: window) == .OK ? panel.urls : nil
+    }
+
+    // WebKit doesn't say what a file input accepts, so the page notes it when
+    // one is clicked.
+    private static let noteAccepted = """
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof HTMLInputElement && event.target.type === "file") {
+        window.fireballAccepted = event.target.accept;
+      }
+    }, true);
+    """
+    private static let readAccepted = "window.fireballAccepted ?? ''"
+
+    /// From an `accept` attribute, such as `.json,application/json` or
+    /// `image/*`. Empty for any file.
+    private static func contentTypes(accepted: String) -> [UTType] {
+        accepted.split(separator: ",").compactMap {
+            let type = $0.trimmingCharacters(in: .whitespaces)
+            if type == "image/*" { return .image }
+            return type.hasPrefix(".")
+                ? UTType(filenameExtension: String(type.dropFirst()))
+                : UTType(mimeType: type)
+        }
     }
 
     // MARK: - WKDownloadDelegate
