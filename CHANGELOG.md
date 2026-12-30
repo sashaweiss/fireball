@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0
+
+**Note:** The first time you open this version, it updates your characters and packs to a new format. Older versions of Fireball can't read them afterward.
+
+### Characters
+
+- Character customization! Themes, accent colors, portrait and background images.
+- A new "Modifiers and DCs" panel on the sheet.
+- Backstory and Description notes tabs.
+- Free-form prose inventory items.
+
 ## 0.6.2
 
 **Note:** This version updates your characters and packs to a new format the first time you open it. Older versions of Fireball can't read them afterward.
