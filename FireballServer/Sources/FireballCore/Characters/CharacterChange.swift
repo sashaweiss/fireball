@@ -203,6 +203,7 @@ enum CharacterChange: Sendable {
     case answer(Answer)
     case setGrants(SetGrants)
     case setLayout(SetLayout)
+    case setAppearance(PlayerCharacter.Appearance)
     case profile(Profile)
 
     /// Nil if there's no change with this name.
@@ -238,6 +239,8 @@ enum CharacterChange: Sendable {
         case "answer": self = .answer(try StrictJSON.decode(Answer.self, data: data))
         case "grants": self = .setGrants(try StrictJSON.decode(SetGrants.self, data: data))
         case "layout": self = .setLayout(try StrictJSON.decode(SetLayout.self, data: data))
+        case "appearance":
+            self = .setAppearance(try StrictJSON.decode(PlayerCharacter.Appearance.self, data: data))
         case "profile": self = .profile(try StrictJSON.decode(Profile.self, data: data))
         default: return nil
         }
@@ -422,6 +425,9 @@ enum CharacterChange: Sendable {
             Self.endHiddenEffects(character: &character, content: content)
         case .setLayout(let change):
             character.layout = change.layout
+        case .setAppearance(let appearance):
+            guard appearance.issues.isEmpty else { throw ContentError(issues: appearance.issues) }
+            character.appearance = appearance == PlayerCharacter.Appearance() ? nil : appearance
         case .profile(let change):
             try Self.update(profile: change, character: &character, content: content)
             Self.endHiddenEffects(character: &character, content: content)

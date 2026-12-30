@@ -1,5 +1,5 @@
 // The list of characters.
-import { get, post } from "./api.js";
+import { get, imageURL, post } from "./api.js";
 import { h, redraw, showDialog, toast } from "./dom.js";
 import { issueTexts } from "./schema.js";
 
@@ -84,8 +84,8 @@ export async function charactersPage() {
       characters.length
         ? h("ul", { class: "cards" }, characters.map((character) => h("li", {},
           h("a", { class: "grow", href: `/characters/${character.id}`, "data-key": `open ${character.id}` },
-            h("strong", {}, character.name),
-            h("span", { class: "muted" }, character.description)),
+            character.portrait && h("img", { class: "portrait", src: imageURL(character.portrait), alt: "" }),
+            h("span", {}, h("strong", {}, character.name), h("span", { class: "muted" }, character.description))),
           h("a", { class: "button", href: `/api/characters/${character.id}/file`, download: "", "data-key": `export ${character.id}`, "aria-label": `Export ${character.name}` }, "Export"))))
         : h("p", { class: "muted empty" }, "No characters yet."),
       form,

@@ -16,6 +16,8 @@ enum Schema {
         // Version 5: inventory items can have a `name` instead of an `item`.
         // Nothing older has them.
         { _ in },
+        // Version 6: characters can have an `appearance`. Nothing older has one.
+        { _ in },
     ]
 
     static let currentVersion = steps.count + 1

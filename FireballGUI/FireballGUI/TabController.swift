@@ -304,7 +304,8 @@ final class TabController: NSWindowController, NSWindowDelegate, WKNavigationDel
         guard let window else { return nil }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-        panel.allowedContentTypes = [.json]
+        // WebKit doesn't say what the page accepts: characters, packs, and images.
+        panel.allowedContentTypes = [.json, .image]
         return await panel.beginSheetModal(for: window) == .OK ? panel.urls : nil
     }
 

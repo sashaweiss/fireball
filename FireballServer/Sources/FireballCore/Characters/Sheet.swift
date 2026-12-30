@@ -508,6 +508,7 @@ struct Sheet: Encodable, Sendable {
     let notes: String
     /// Nil for the usual layout.
     let layout: SheetLayout?
+    let appearance: PlayerCharacter.Appearance?
     /// Whether the character uses content that isn't installed.
     let isMissingContent: Bool
     /// Things that need the player's attention.

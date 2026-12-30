@@ -7,6 +7,7 @@ let uiFiles: [String: Data] = [
     "style.css": Data(PackageResources.style_css),
     "app.js": Data(PackageResources.app_js),
     "api.js": Data(PackageResources.api_js),
+    "appearance.js": Data(PackageResources.appearance_js),
     "back.js": Data(PackageResources.back_js),
     "build.js": Data(PackageResources.build_js),
     "characters.js": Data(PackageResources.characters_js),
@@ -43,6 +44,8 @@ struct CharacterSummary: Encodable {
     let id: UUID
     let name: String
     let description: String
+    /// An image's file name.
+    let portrait: String?
 }
 
 struct CharacterList: Encodable {
@@ -191,8 +194,7 @@ public struct Router: Sendable {
             var character = PlayerCharacter(name: name)
             try await CharacterChange.profile(profile)
                 .apply(to: &character, content: content.content())
-            try await characters.add(character)
-            return .json(await sheet(character), status: 201)
+            return .json(await sheet(try await characters.add(character)), status: 201)
         case ("GET", "characters", 2):
             guard let id else { throw CharacterError.notFound }
             return .json(await sheet(try await characters.character(id: id)))
@@ -202,8 +204,18 @@ public struct Router: Sendable {
             return .json(["ok": true])
         case ("GET", "characters", 3) where path[2] == "file":
             guard let id else { throw CharacterError.notFound }
-            let character = try await characters.character(id: id)
+            let character = try await characters.exported(id: id)
             return .download(name: "\(character.fileName).json", body: try StrictJSON.write(character))
+        case ("GET", "images", 2):
+            guard let image = await characters.image(name: path[1]) else {
+                return .error("not found", status: 404)
+            }
+            // A name always means the same image.
+            return Response(
+                contentType: image.contentType,
+                body: image.data,
+                headers: ["Cache-Control": "max-age=31536000, immutable"],
+            )
         case ("POST", "characters", 2):
             return try await importCharacter(data: request.body, method: path[1])
         case ("POST", "characters", 3):
@@ -291,6 +303,7 @@ public struct Router: Sendable {
             name: character.name,
             description: ([race].compactMap { $0 } + [classes.joined(separator: " / ")])
                 .joined(separator: " "),
+            portrait: character.appearance?.portrait,
         )
     }
 

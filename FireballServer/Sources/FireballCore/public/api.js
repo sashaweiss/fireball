@@ -18,5 +18,6 @@ async function request(method, path, body) {
 }
 
 export const get = (path) => request("GET", path);
+export const imageURL = (name) => `/api/images/${name}`;
 export const post = (path, body) => request("POST", path, body);
 export const remove = (path) => request("DELETE", path);

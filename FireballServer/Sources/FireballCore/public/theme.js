@@ -1,5 +1,6 @@
-// Applies the player's choice of light or dark. Loaded before the page is
-// drawn, so that it never starts in the wrong one.
+// Applies the player's choice of light or dark, unless the character on the
+// page has its own. Loaded before the page is drawn, so that it never starts
+// in the wrong one.
 {
   const key = "theme";
   let theme = "";
@@ -14,7 +15,8 @@
 
   const apply = () => {
     if (!["light", "dark"].includes(theme)) theme = "";
-    document.documentElement.dataset.theme = theme;
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.characterTheme || theme;
     const select = document.querySelector("#theme");
     if (select) select.value = theme;
   };
@@ -37,5 +39,6 @@
   });
   // Another tab changed it, or the browser kept this page from before.
   window.addEventListener("storage", reload);
+  document.addEventListener("charactertheme", apply);
   window.addEventListener("pageshow", reload);
 }

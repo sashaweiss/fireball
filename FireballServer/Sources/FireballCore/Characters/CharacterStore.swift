@@ -17,10 +17,12 @@ enum CharacterError: Error, CustomStringConvertible {
 actor CharacterStore {
     private let userFiles: UserFiles
     private let directory: URL
+    private let images: CharacterImages
 
     init(directory: URL) {
         userFiles = UserFiles(directory: directory)
         self.directory = directory.appendingPathComponent("characters")
+        images = CharacterImages(directory: self.directory.appendingPathComponent("images"))
     }
 
     /// All readable characters, by name, and what's wrong with the rest.
@@ -57,11 +59,16 @@ actor CharacterStore {
         try newest(id: id).character
     }
 
-    func add(_ character: PlayerCharacter) throws {
+    /// Returns it as saved, with its images in files.
+    @discardableResult
+    func add(_ character: PlayerCharacter) throws -> PlayerCharacter {
         guard files(id: character.id).isEmpty else { throw CharacterError.alreadyExists }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent("\(character.id.uuidString.lowercased()).json")
+        var character = character
+        try saveImages(character: &character)
         try write(character, file: file)
+        return character
     }
 
     /// Changes a character. Nothing is saved if `change` throws.
@@ -70,13 +77,53 @@ actor CharacterStore {
         change: @Sendable (inout PlayerCharacter) throws -> Void,
     ) throws -> PlayerCharacter {
         var (file, character) = try newest(id: id)
+        let images = character.appearance?.images ?? []
         try change(&character)
+        try saveImages(character: &character)
         try write(character, file: file)
+        removeUnused(images: images)
         return character
     }
 
     func delete(id: UUID) throws {
-        try FileManager.default.removeItem(at: newest(id: id).file)
+        let (file, character) = try newest(id: id)
+        try FileManager.default.removeItem(at: file)
+        removeUnused(images: character.appearance?.images ?? [])
+    }
+
+    /// With its images in it, so that the file is all there is to share.
+    func exported(id: UUID) throws -> PlayerCharacter {
+        var character = try character(id: id)
+        let portrait = character.appearance?.portrait.flatMap { images.dataURL(name: $0) }
+        let background = character.appearance?.background.flatMap { images.dataURL(name: $0) }
+        character.appearance?.portrait = portrait
+        character.appearance?.background = background
+        return character
+    }
+
+    func image(name: String) -> (data: Data, contentType: String)? {
+        images.read(name: name)
+    }
+
+    // MARK: - Images
+
+    /// Puts images that came as `data:` URLs into files.
+    private func saveImages(character: inout PlayerCharacter) throws {
+        if let portrait = character.appearance?.portrait, portrait.hasPrefix("data:") {
+            character.appearance?.portrait = try images.save(dataURL: portrait)
+        }
+        if let background = character.appearance?.background, background.hasPrefix("data:") {
+            character.appearance?.background = try images.save(dataURL: background)
+        }
+    }
+
+    /// Removes those that no character's file mentions, including copies and
+    /// files that can't be read.
+    private func removeUnused(images names: [String]) {
+        let texts = files().compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+        for name in names where !texts.contains(where: { $0.contains(name) }) {
+            images.remove(name: name)
+        }
     }
 
     // MARK: - Files

@@ -51,6 +51,43 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
         var isCarriedByOther: Bool
     }
 
+    /// How the sheet looks.
+    struct Appearance: Codable, Equatable, Sendable {
+        enum Theme: String, Codable, Sendable {
+            case light
+            case dark
+        }
+
+        /// Nil for the site's.
+        var theme: Theme?
+        /// Such as `#3a7bd5`. Nil for the usual one.
+        var accent: String?
+        /// Images in `characters/images/`, by file name. A `data:` URL instead
+        /// for one that isn't saved there yet, such as in an exported file.
+        var portrait: String?
+        var background: String?
+
+        var images: [String] { [portrait, background].compactMap { $0 } }
+
+        var issues: [ContentIssue] {
+            var issues: [ContentIssue] = []
+            if let accent, !Self.isColor(accent) {
+                issues.append(ContentIssue(path: "accent", message: "must be a color like #3a7bd5"))
+            }
+            for (image, path) in [(portrait, "portrait"), (background, "background")] {
+                guard let image, !CharacterImages.isName(image), !image.hasPrefix("data:") else {
+                    continue
+                }
+                issues.append(ContentIssue(path: path, message: "must be an image"))
+            }
+            return issues
+        }
+
+        private static func isColor(_ text: String) -> Bool {
+            text.count == 7 && text.first == "#" && text.dropFirst().allSatisfy { $0.isHexDigit }
+        }
+    }
+
     /// How many of each. They're only exchanged when the player does.
     struct Coins: Codable, Equatable, Sendable {
         var platinum = 0
@@ -92,6 +129,8 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
     var notes: String
     /// Nil for the usual layout.
     var layout: SheetLayout?
+    /// Nil for the usual look.
+    var appearance: Appearance?
 
     // Amounts used, not left, so that a new maximum needs no fix-up.
     var damageTaken: Int
@@ -236,6 +275,9 @@ struct PlayerCharacter: VersionedFile, Equatable, Identifiable, Sendable {
             check(used, amounts, path: "spellSlotsUsed.\(level)")
         }
         check(pactSlotsUsed, amounts, path: "pactSlotsUsed")
+        for issue in appearance?.issues ?? [] {
+            issues.append(ContentIssue(path: "appearance.\(issue.path)", message: issue.message))
+        }
         for (id, used) in resourcesUsed {
             check(used, amounts, path: "resourcesUsed.\(id.string)")
         }

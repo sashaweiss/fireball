@@ -244,6 +244,7 @@ struct SheetBuilder {
             choices: active.choices,
             notes: character.notes,
             layout: character.layout,
+            appearance: character.appearance,
             isMissingContent: !active.missing.isEmpty,
             warnings: warnings,
             notices: notices,

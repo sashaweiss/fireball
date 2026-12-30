@@ -38,6 +38,24 @@
 [data-theme="light"] { color-scheme: light; }
 [data-theme="dark"] { color-scheme: dark; }
 
+/* A character's own accent, from --pick: the usual colors' lightness, in its
+   hue. Neutrals get only a trace of it. */
+:root.custom-accent, .swatch {
+  --accent: light-dark(oklch(from var(--pick) 0.52 min(c, 0.17) h), oklch(from var(--pick) 0.76 min(c, 0.15) h));
+  --accent-text: light-dark(#ffffff, oklch(from var(--pick) 0.18 min(c, 0.035) h));
+}
+
+:root.custom-accent {
+  --bg: light-dark(oklch(from var(--pick) 0.958 min(c, 0.003) h), oklch(from var(--pick) 0.184 min(c, 0.005) h));
+  --panel: light-dark(#ffffff, oklch(from var(--pick) 0.226 min(c, 0.007) h));
+  --soft: light-dark(oklch(from var(--pick) 0.947 min(c, 0.005) h), oklch(from var(--pick) 0.286 min(c, 0.008) h));
+  --hairline: light-dark(oklch(from var(--pick) 0.923 min(c, 0.006) h), oklch(from var(--pick) 0.302 min(c, 0.008) h));
+  --border: light-dark(oklch(from var(--pick) 0.851 min(c, 0.01) h), oklch(from var(--pick) 0.386 min(c, 0.011) h));
+  --field-border: light-dark(oklch(from var(--pick) 0.617 min(c, 0.013) h), oklch(from var(--pick) 0.574 min(c, 0.011) h));
+  --text: light-dark(oklch(from var(--pick) 0.243 min(c, 0.006) h), oklch(from var(--pick) 0.934 min(c, 0.005) h));
+  --muted: light-dark(oklch(from var(--pick) 0.487 min(c, 0.012) h), oklch(from var(--pick) 0.724 min(c, 0.008) h));
+}
+
 * {
   box-sizing: border-box;
 }
@@ -232,6 +250,17 @@ label.field {
 }
 
 .topbar .theme { margin-left: auto; color: var(--muted); font-size: var(--size-small); }
+
+/* A character's background, dimmed so that what's on it stays readable. */
+body.backdrop::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(color-mix(in srgb, var(--bg) 55%, transparent), color-mix(in srgb, var(--bg) 55%, transparent)),
+    var(--backdrop) center / cover;
+}
 .topbar select { min-height: 28px; }
 
 main {
@@ -261,8 +290,8 @@ main.narrow > * + *, main.medium > * + * { margin-top: var(--space-4); }
 
 .cards .grow {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: var(--space-3);
   padding: 14px var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
@@ -272,6 +301,8 @@ main.narrow > * + *, main.medium > * + * { margin-top: var(--space-4); }
 }
 
 .cards .grow:hover { border-color: var(--accent); }
+.cards .grow > span { display: flex; flex-direction: column; gap: 2px; }
+.cards .portrait { width: 48px; height: 48px; }
 .cards strong { font: 700 var(--size-heading)/1.25 var(--serif); overflow-wrap: anywhere; }
 .cards + form input { flex: 1; min-width: 160px; }
 
@@ -312,6 +343,18 @@ html:has(.pinned) { scroll-padding-top: 72px; }
 .sheet-header p { margin-top: var(--space-1); }
 .sheet-header > .row { position: relative; }
 .sheet-header .title { min-width: min(100%, 220px); }
+.sheet-header > .row:has(.portrait) { align-items: center; }
+img.portrait { flex: none; width: 72px; height: 72px; border: 1px solid var(--border); border-radius: 50%; object-fit: cover; }
+
+.appearance { display: grid; gap: var(--space-4); }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.swatch { width: var(--control); min-height: 0; height: var(--control); padding: 0; border-radius: 50%; background: var(--accent); }
+.swatch.usual { background: light-dark(#b23a17, #ff8f63); }
+.swatch[aria-checked="true"], .swatches input.chosen { outline: 2px solid var(--text); outline-offset: 2px; }
+.swatches input[type="color"] { width: var(--control); height: var(--control); padding: 2px; }
+.image-field { display: flex; align-items: center; gap: var(--space-2); }
+.image-field img.portrait { width: 40px; height: 40px; }
+.image-field img.background { width: 64px; height: 40px; border-radius: var(--radius); object-fit: cover; }
 .popover > summary {
   align-items: center;
   min-height: var(--control);

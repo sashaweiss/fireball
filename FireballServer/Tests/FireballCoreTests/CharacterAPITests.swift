@@ -235,6 +235,43 @@ struct CharacterAPITests {
     }
 
     @Test
+    func keepsImagesInFilesAndExportsThemInside() async throws {
+        let png = "data:image/png;base64,\(Data([0x89, 0x50, 0x4E, 0x47, 1, 2]).base64EncodedString())"
+        let sheet = try await change(
+            "appearance",
+            ##"{"theme": "dark", "accent": "#3a7bd5", "portrait": "\##(png)"}"##,
+        )
+        let appearance = try #require(sheet["appearance"] as? [String: Any])
+        let name = try #require(appearance["portrait"] as? String)
+        #expect(CharacterImages.isName(name) && name.hasSuffix(".png"))
+        #expect(appearance["theme"] as? String == "dark")
+        let image = await send("GET", "images/\(name)")
+        #expect(image.status == 200 && image.contentType == "image/png" && image.body.count == 6)
+
+        // The export has the image itself, and importing a copy makes a new file.
+        let export = await send("GET", "characters/\(fighter.id)/file")
+        let exported = try PlayerCharacter.read(data: export.body)
+        #expect(exported.appearance?.portrait == png)
+        let copied = await send("POST", "characters/copy", String(decoding: export.body, as: UTF8.self))
+        let copy = try JSONSerialization.jsonObject(with: copied.body) as? [String: Any]
+        let copyID = try #require((copy?["id"] as? String).flatMap { UUID(uuidString: $0) })
+        let copyPortrait = try await CharacterStore(directory: directory.url)
+            .character(id: copyID).appearance?.portrait
+        #expect(copyPortrait != name && copyPortrait.map { CharacterImages.isName($0) } == true)
+
+        // Removing it deletes its file.
+        _ = try await change("appearance", ##"{"accent": "#3a7bd5"}"##)
+        #expect(await send("GET", "images/\(name)").status == 404)
+        let cleared = try await change("appearance", "{}")
+        #expect(cleared["appearance"] == nil)
+
+        #expect(await rejects("appearance", #"{"accent": "blue"}"#))
+        #expect(await rejects("appearance", #"{"portrait": "../fighter.json"}"#))
+        #expect(await rejects("appearance", #"{"portrait": "data:text/plain;base64,aGk="}"#))
+        #expect(await send("GET", "images/..%2Ffighter.json").status == 404)
+    }
+
+    @Test
     func rejectsItemsWithoutAnItemOrAName() throws {
         for item in [#""item": "srd:weapon/dagger", "name": "Dagger""#, ""] {
             var json = try JSONSerialization.jsonObject(with: StrictJSON.write(fighter)) as! [String: Any]

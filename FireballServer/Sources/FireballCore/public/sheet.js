@@ -1,5 +1,6 @@
 // The character sheet.
-import { get, post } from "./api.js";
+import { get, imageURL, post } from "./api.js";
+import { applyAppearance, editAppearance } from "./appearance.js";
 import { startItem } from "./content.js";
 import { h, redraw, showDialog, signed, toast, uses } from "./dom.js";
 import { openEntry } from "./entry.js";
@@ -89,6 +90,7 @@ export async function sheetPage(id) {
 
   function render() {
     document.title = `${sheet.name} · Fireball`;
+    applyAppearance(sheet.appearance);
     redraw(page, content());
   }
 
@@ -120,12 +122,17 @@ export async function sheetPage(id) {
     const open = sheet.choices.filter((x) => !x.isOptional && x.answer.length < x.count).length;
     return h("header", { class: "sheet-header" },
       h("div", { class: "row" },
+        sheet.appearance?.portrait && h("img", { class: "portrait", src: imageURL(sheet.appearance.portrait), alt: "" }),
         h("div", { class: "grow title" }, h("h1", {}, sheet.name),
           h("button", { type: "button", class: "plain", "data-key": "rename", "aria-label": "Rename", title: "Rename", onclick: rename }, "✎")),
         !isRearranging && warnings(),
         !isRearranging && h("button", {
           type: "button", "data-key": "rearrange", "data-next": "rearrange-done", onclick: () => rearrange(true),
         }, "Rearrange"),
+        !isRearranging && h("button", {
+          type: "button", "data-key": "appearance",
+          onclick: () => editAppearance(() => sheet.appearance ?? {}, (appearance) => change("appearance", appearance)),
+        }, "Appearance"),
         h("a", { class: "button", href: `/characters/${id}/build` },
           "Edit character", open > 0 && ` (${open} ${open === 1 ? "choice" : "choices"} to make)`)),
       h("p", { class: "muted" }, parts.flatMap((part, index) => (index ? [" · ", part] : [part]))),
